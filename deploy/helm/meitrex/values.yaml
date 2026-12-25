@@ -1,0 +1,303 @@
+# Values of the MEITREX chart. Two must be set: hosts.app and networkPolicy.ingressFrom. Guide: docs/operations/kubernetes.md
+# values.schema.json checks names and types, so a typing error stops the installation.
+
+nameOverride: ""
+fullnameOverride: ""
+
+hosts:
+  # Address of the application. Users, git clients and Keycloak share it.
+  app: ""
+  # Address of the object storage. Browsers upload and download files here with presigned URLs, so it needs a name
+  # and a certificate of its own. Default: files.<app>
+  files: ""
+  # Address of the bundled Keycloak. Default: the application's, below keycloak.path. For real users give it a name of its
+  # own below the same domain, e.g. auth.<app>: then a script that gets into the application can't use Keycloak's pages.
+  auth: ""
+# http only for trying things out: browsers refuse the sign-in on plain http except on localhost.
+scheme: https
+
+# Where a day begins and ends, for daily quests, streaks and leaderboards. Name from the IANA time zone database.
+timeZone: Europe/Berlin
+
+image:
+  # Our own images are <registry>/<name>:<tag>. The default is the version of the chart, with the digests of its release.
+  registry: ghcr.io/meitrex/meitrex
+  tag: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []        # [{name: regcred}]
+
+commonLabels: {}
+nodeSelector: {}
+tolerations: []
+storageClass: ""            # for all volumes that don't name one; empty: the cluster's default
+
+# ---------------------------------------------------------------- applications
+
+core:
+  # More than one is refused while programming is enabled: the git volume belongs to one pod.
+  replicas: 1
+  image: {name: core, tag: "", digest: ""}
+  resources:
+    requests: {cpu: 500m, memory: 1Gi}
+    limits: {memory: 2Gi}
+  # Any other property of the application, e.g. {logging: {level: {root: warn}}}
+  config: {}
+  extraEnv: []
+  podAnnotations: {}
+
+frontend:
+  replicas: 2
+  image: {name: frontend, tag: "", digest: ""}
+  resources:
+    requests: {cpu: 10m, memory: 16Mi}
+    limits: {memory: 128Mi}
+  extraEnv: []
+  podAnnotations: {}
+
+# Previews, page texts and video segments of uploaded files. Without it, uploads work, but there is no preview and
+# nothing to search in.
+docproc:
+  enabled: true
+  replicas: 1
+  image: {name: docproc, tag: "", digest: ""}
+  maxConcurrent: 2
+  documentTimeoutSeconds: 900
+  mediaTimeoutSeconds: 7200
+  workSize: 10Gi            # emptyDir for the files being processed
+  resources:
+    requests: {cpu: 500m, memory: 1Gi}
+    limits: {memory: 6Gi}   # docproc divides it among maxConcurrent requests
+  extraEnv: []
+  podAnnotations: {}
+
+# ---------------------------------------------------------------- features
+
+ai:
+  enabled: false
+  # An OpenAI-compatible API, e.g. a LiteLLM gateway, with /v1. The chart does not install one.
+  baseUrl: ""
+  # Secret with the key "api-key". Default: ai-api-key in the chart's secret
+  existingSecret: ""
+  # Model per role; an empty role switches off what needs it. Administrators can change models later.
+  models:
+    chat: ""
+    utility: ""
+    verifier: ""
+    embedding: ""
+    vision: ""
+    transcription: ""
+    rerank: ""
+  # Other keys below meitrex.ai, e.g. {max-concurrent-turns: 40, embedding-query-prefix: "query: "}
+  config: {}
+
+programming:
+  # Programming exercises with the integrated git server.
+  enabled: true
+  repositories:
+    storageClass: ""
+    size: 50Gi
+    accessMode: ReadWriteOnce
+    existingClaim: ""
+  tokenKey:
+    # Secret with the key "token-key": 32 random bytes, base64. Default: generated. A new key ends all git tokens.
+    existingSecret: ""
+  builds:                   # time, memory and CPU limits are settings of the administration page
+    allowEgress: false      # lets exercises ask for internet access during a build
+    # Address ranges of the cluster (pods, services, nodes) that builds with internet access must not reach. Needed where
+    # they are not private addresses, e.g. [203.0.113.0/24, "2001:db8::/48"]. Private ones are always closed.
+    egressExcept: []
+    # Names of images that exercises may use, besides the one of their language template, each with all its tags. An entry
+    # with "/" at the end allows everything below it. [] allows any image of any registry: course administrators then
+    # decide what the cluster pulls and runs.
+    allowedImages: [ghcr.io/meitrex/build-java, ghcr.io/meitrex/build-python]
+  # Runs the builds of student code, each as a Job in a namespace of its own.
+  buildAgent:
+    enabled: true
+    image: {name: build-agent, tag: "", digest: ""}
+    replicas: 1
+    slots: 2                # builds at the same time, per replica
+    executor: kubernetes
+    namespace: ""           # default: <fullname>-builds
+    createNamespace: true   # with Pod Security "restricted"; if false, create it and set the same labels yourself
+    runtimeClassName: ""    # e.g. gvisor
+    # Refuses to work if build pods can reach the network, i.e. if the cluster ignores NetworkPolicies.
+    networkProbe: true
+    helperImage: busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5  # copies files into build pods; any image with sh, tar, head and nc
+    nodeSelector: {}        # for build pods
+    imagePullSecrets: []    # names of secrets in the build namespace
+    resources:
+      requests: {cpu: 100m, memory: 384Mi}
+      limits: {memory: 768Mi}
+    extraEnv: []
+    podAnnotations: {}
+  # Opens exercises in an EduIDE installation of yours. Guide: docs/operations/eduide.md
+  eduide:
+    enabled: false
+    url: ""
+    persistence: volume
+    templates: {}           # language template -> EduIDE template; default: the standalone editions
+
+settings:
+  # Fixes settings of the administration page for this installation; administrators see them but can't change them.
+  # The keys are the ones shown there; an unknown key stops the start. Examples:
+  #   user.default-gamification: ALL_GAMIFICATION_DISABLED
+  #   programming.languages: java-gradle,python-pytest
+  #   ai.tutor.enabled: false
+  #   ai.limits.turns-per-day: 50
+  pinned: {}
+
+# ---------------------------------------------------------------- secrets
+
+# One Secret with all credentials. What is empty is generated at installation and read back on upgrades, which needs
+# access to the cluster while rendering: with Argo CD or `helm template | kubectl apply`, create the Secret yourself.
+secrets:
+  existingSecret: ""
+  # Fixed values, by the names listed in docs/operations/kubernetes.md, e.g. {ai-api-key: sk-...}
+  values: {}
+
+# ---------------------------------------------------------------- database, storage, sign-in
+
+postgres:
+  enabled: true
+  image: pgvector/pgvector:1.0.0-pg18@sha256:63e9cea029fb69c2afb405eadc3e39e40d0619028d7745d203c04fd3352d3f2d
+  size: 20Gi
+  storageClass: ""
+  parameters:               # server settings
+    shared_buffers: 256MB
+  resources:
+    requests: {cpu: 250m, memory: 512Mi}
+    limits: {memory: 2Gi}
+  podAnnotations: {}
+  # Used when enabled is false. PostgreSQL 18 with the extensions "vector" (0.7 or newer) and "pg_trgm" already created in the database.
+  external:
+    host: ""
+    port: 5432
+    database: meitrex
+    username: meitrex
+    sslMode: require
+    existingSecret: ""      # with the key "password"; default: postgres-password in the chart's secret
+
+rustfs:
+  enabled: true
+  image: rustfs/rustfs:1.1.0@sha256:2b7ab5b97481d4670de29826b09999ec809ad94e1825cec39642023477742620
+  size: 100Gi
+  storageClass: ""
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {memory: 2Gi}
+  podAnnotations: {}
+  # Used when enabled is false: any S3-compatible storage with path-style URLs. Its CORS rules must allow GET, HEAD and
+  # PUT from the application's address.
+  external:
+    endpoint: ""            # as seen from the cluster
+    publicEndpoint: ""      # as seen from browsers; default: endpoint
+    region: us-east-1
+    existingSecret: ""      # with the keys "access-key" and "secret-key"
+  bucketPrefix: ""          # for storage shared with others
+
+keycloak:
+  enabled: true
+  image: quay.io/keycloak/keycloak:26.8.4@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165
+  path: /keycloak
+  realm: meitrex
+  # Further clients of the realm whose tokens the API accepts, besides the web application's.
+  apiClients: []
+  # Lets everybody create an account. Needs a mail server, which you enter in Keycloak: people must confirm their address,
+  # because lecturers add members by address. Off: only administrators change e-mail addresses. Read when the realm is created.
+  registration: false
+  # Publishes the admin console. Off: reach it with kubectl port-forward, see docs/operations/kubernetes.md
+  exposeAdmin: false
+  # Lets MEITREX delete the account too when a user is deleted. Needs the role manage-users: whoever has the core's client
+  # secret can then also set passwords and roles, and Keycloak has no smaller right for it. Off: only the data goes.
+  # Read when the realm is created, see docs/operations/kubernetes.md for later changes.
+  deleteAccounts: true
+  # First administrator of MEITREX, created with the realm. The password must be changed at the first sign-in.
+  superUser:
+    username: admin
+    email: admin@example.org
+  # Sign-in pages in MEITREX design, copied from a small image of ours.
+  theme:
+    enabled: true
+    image: {name: keycloak-theme, tag: "", digest: ""}
+  # Database and user on the same server as the application's. Create both yourself on an external Postgres.
+  database: keycloak
+  extraEnv: []
+  # Addresses or ranges of the proxies whose X-Forwarded headers count, e.g. [10.244.0.0/16]. Empty: everybody who may
+  # connect, see networkPolicy.ingressFrom.
+  trustedProxies: []
+  # Egress rules (NetworkPolicyEgressRule) for LDAP, mail or other identity providers. Port 443 is open already, see
+  # networkPolicy.external.identityProviders.
+  extraEgress: []
+  resources:
+    requests: {cpu: 250m, memory: 768Mi}
+    limits: {memory: 1536Mi}
+  podAnnotations: {}
+  # Used when enabled is false. deploy/helm/meitrex/files/realm.json shows the clients and roles a realm needs.
+  external:
+    url: ""                 # https://auth.example.org, without /realms/...
+    clientId: frontend      # public client of the web application
+    coreClientId: meitrex-core  # client with a service account that may view users
+    deleteAccounts: false   # needs the role manage-users for that service account
+    existingSecret: ""      # with the key "client-secret" for coreClientId
+
+# ---------------------------------------------------------------- access from outside
+
+ingress:
+  enabled: true
+  className: ""
+  # nginx: adds the annotations ingress-nginx needs for uploads, git and subscriptions
+  preset: ""
+  annotations: {}           # e.g. {cert-manager.io/cluster-issuer: letsencrypt}
+  tls:
+    enabled: true
+    secretName: ""          # default: <fullname>-tls
+
+# Gateway API instead of the Ingress. The Gateway itself belongs to the cluster.
+gateway:
+  enabled: false
+  parentRefs: []            # [{name: public, namespace: gateways, sectionName: https}]
+  annotations: {}
+
+networkPolicy:
+  # Off only if something else keeps the pods apart. The build namespace is closed in any case.
+  enabled: true
+  # Required: who may connect to the application, Keycloak and the file storage, i.e. your ingress controller or Gateway
+  # (NetworkPolicyPeer), by the namespace its pods run in:
+  #   - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ingress-nginx}}
+  #   - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: envoy-gateway-system}}
+  ingressFrom: []
+  # Instead of ingressFrom, if the cluster runs nothing you don't trust: every pod may connect. That includes the
+  # interface of the build agents and the admin API of Keycloak, which are then protected by their passwords only.
+  allowAllIngress: false
+  # Where the DNS servers are (NetworkPolicyPeer), for ports 53 and 5353. The private addresses are for caches on the
+  # nodes; without such a cache, the namespace is enough.
+  dns:
+    - namespaceSelector: {matchExpressions: [{key: kubernetes.io/metadata.name, operator: In, values: [kube-system, openshift-dns]}]}
+    - ipBlock: {cidr: 169.254.0.0/16}
+    - ipBlock: {cidr: 10.0.0.0/8}
+    - ipBlock: {cidr: 172.16.0.0/12}
+    - ipBlock: {cidr: 192.168.0.0/16}
+    - ipBlock: {cidr: 100.64.0.0/10}
+    - ipBlock: {cidr: "fc00::/7"}
+  # Where services outside of this release are (NetworkPolicyPeer), e.g. storage: [{ipBlock: {cidr: 192.0.2.0/24}}].
+  # Empty: any address, on the port of the service. "storage" matters most, because document processing opens files of users.
+  external:
+    storage: []             # rustfs.external
+    postgres: []            # postgres.external
+    keycloak: []            # keycloak.external
+    ai: []                  # ai.baseUrl
+    identityProviders: []   # what the bundled Keycloak reaches on port 443
+    kubernetesApi: []       # for the build agents, on ports 443 and 6443
+  # Namespace of the Prometheus that may read the metrics ports.
+  monitoringNamespace: monitoring
+  # Further egress rules (NetworkPolicyEgressRule) of the core, e.g. for a proxy.
+  coreExtraEgress: []
+
+metrics:
+  serviceMonitor:
+    enabled: false
+    interval: 30s
+    labels: {}
+
+tests:
+  image: curlimages/curl:8.24.0@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c

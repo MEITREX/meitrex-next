@@ -1,0 +1,3 @@
+# Holes that don't concern MEITREX, for .github/scripts/scan-image.sh. Each entry needs a reason:
+#   - vulnerability: CVE-2026-0000   # the affected program is not started
+ignore: []

@@ -1,0 +1,17 @@
+extend type Query {
+  """
+  Get assignment by assessment ID.
+  If any of the assessment IDs are not found, the corresponding assignment will be null.
+  🔒 The user must be enrolled in the course the assignments belong to to access them. Otherwise null is returned for
+  an assignment if the user has no access to it.
+  """
+  findAssignmentsByAssessmentIds(assessmentIds: [UUID!]!): [Assignment]!
+  """
+  Get the gradings of one assignment. Tutors get those of all students, also incomplete ones; students without any credits
+  are left out. Other users get only their own, once it is complete.
+  🔒 The user must be enrolled in the course the assignment belongs to.
+  """
+  getGradingsForAssignment(assessmentId: UUID!): [Grading!]!
+  """Returns the UML exercise for the given assessment ID."""
+  getUmlExerciseByAssessmentId(assessmentId: UUID!): UmlExercise!
+}

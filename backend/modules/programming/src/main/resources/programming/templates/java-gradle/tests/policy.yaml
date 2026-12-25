@@ -1,0 +1,26 @@
+# What the student's code may do while the tests run. Everything that is not allowed here makes a test fail.
+# Ares enforces this, see https://github.com/ls1intum/Ares2. The tests themselves are in another package and may do everything.
+thisPolicyFileCompliesToThePolicyVersion: 1
+regardingTheSupervisedCode:
+  theFollowingProgrammingLanguageConfigurationIsUsed: JAVA_USING_GRADLE_ARCHUNIT_AND_INSTRUMENTATION
+  # If you change the package, change it also in build.gradle and in the annotation @Policy of the tests.
+  theSupervisedCodeUsesTheFollowingPackage: "exercise"
+  theFollowingClassesAreTestClasses: []
+  theFollowingResourceAccessesArePermitted:
+    regardingFileSystemInteractions:
+      # Without this, Ares also refuses new Scanner("some text").
+      - onThisPathAndAllPathsBelow: "."
+        readAllFiles: true
+        overwriteAllFiles: false
+        createAllFiles: false
+        executeAllFiles: false
+        deleteAllFiles: false
+    regardingNetworkConnections: []
+    regardingCommandExecutions: []
+    # For an exercise about threads:
+    #   - createTheFollowingNumberOfThreads: 10
+    #     ofThisClass: "java.lang.Thread"
+    regardingThreadCreations: []
+    regardingPackageImports:
+      - importTheFollowingPackage: "java"
+    regardingTimeouts: []

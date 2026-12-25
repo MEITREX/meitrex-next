@@ -1,0 +1,13 @@
+node_modules
+.pnpm-store
+.pnpm-debug.log
+
+# vite
+/dist/
+*.tsbuildinfo
+
+# graphql codegen
+__generated__
+
+.env*.local
+.DS_Store

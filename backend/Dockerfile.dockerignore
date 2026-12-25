@@ -1,0 +1,7 @@
+**/build
+# a source package of that name
+!**/src/**/build
+**/.gradle
+**/.kotlin
+**/.idea
+Dockerfile*

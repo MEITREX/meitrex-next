@@ -1,0 +1,156 @@
+@layer theme;
+@import "tailwindcss/theme.css" layer(theme);
+@import "./tokens.css";
+@import "./preflight.css";
+/*
+ * Utilities are deliberately not put in a cascade layer: MUI's styles are
+ * unlayered and would otherwise override every utility on a MUI component.
+ */
+@import "tailwindcss/utilities.css" source(none);
+@source "../app";
+@source "../components";
+@source "../src";
+@source "../index.html";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme inline {
+  /* `wide:` is the breakpoint of the shell (sidebar); `max-wide:` is below it */
+  --breakpoint-wide: 900px;
+
+  --color-canvas: var(--mx-canvas);
+  --color-surface: var(--mx-surface);
+  --color-surface-muted: var(--mx-surface-muted);
+  --color-surface-hover: var(--mx-surface-hover);
+
+  --color-line: var(--mx-line);
+  --color-line-strong: var(--mx-line-strong);
+  --color-line-control: var(--mx-line-control);
+
+  --color-fg: var(--mx-fg);
+  --color-fg-muted: var(--mx-fg-muted);
+  --color-fg-subtle: var(--mx-fg-subtle);
+  --color-fg-faint: var(--mx-fg-faint);
+
+  --color-brand: var(--mx-brand);
+  --color-nav-active: var(--mx-nav-active);
+  --color-nav-active-bg: var(--mx-nav-active-bg);
+  --color-focus: var(--mx-focus);
+
+  --color-primary: var(--mx-primary);
+  --color-primary-dark: var(--mx-primary-dark);
+  --color-primary-light: var(--mx-primary-light);
+  --color-primary-soft: var(--mx-primary-soft);
+  --color-on-primary: var(--mx-on-primary);
+  --color-secondary: var(--mx-secondary);
+  --color-secondary-dark: var(--mx-secondary-dark);
+  --color-secondary-light: var(--mx-secondary-light);
+  --color-secondary-soft: var(--mx-secondary-soft);
+  --color-on-secondary: var(--mx-on-secondary);
+  --color-success: var(--mx-success);
+  --color-success-dark: var(--mx-success-dark);
+  --color-success-light: var(--mx-success-light);
+  --color-success-soft: var(--mx-success-soft);
+  --color-on-success: var(--mx-on-success);
+  --color-warning: var(--mx-warning);
+  --color-warning-dark: var(--mx-warning-dark);
+  --color-warning-light: var(--mx-warning-light);
+  --color-warning-soft: var(--mx-warning-soft);
+  --color-on-warning: var(--mx-on-warning);
+  --color-error: var(--mx-error);
+  --color-error-dark: var(--mx-error-dark);
+  --color-error-light: var(--mx-error-light);
+  --color-error-soft: var(--mx-error-soft);
+  --color-on-error: var(--mx-on-error);
+  --color-info: var(--mx-info);
+  --color-info-dark: var(--mx-info-dark);
+  --color-info-light: var(--mx-info-light);
+  --color-info-soft: var(--mx-info-soft);
+  --color-on-info: var(--mx-on-info);
+
+  --color-media: var(--mx-media);
+  --color-media-soft: var(--mx-media-soft);
+  --color-quiz: var(--mx-quiz);
+  --color-quiz-soft: var(--mx-quiz-soft);
+  --color-assignment: var(--mx-assignment);
+  --color-assignment-soft: var(--mx-assignment-soft);
+  --color-flashcards: var(--mx-flashcards);
+  --color-flashcards-soft: var(--mx-flashcards-soft);
+
+  --radius-control: var(--mx-radius-control);
+  --radius-box: var(--mx-radius-box);
+  --radius-card: var(--mx-radius-card);
+  --radius-sheet: var(--mx-radius-sheet);
+
+  --shadow-float: var(--mx-shadow-float);
+  --shadow-popover: var(--mx-shadow-popover);
+
+  --spacing-tap: var(--mx-tap);
+
+  --font-sans: var(--mx-font-body);
+  --font-brand: var(--mx-font-brand);
+  --font-mono: var(--mx-font-mono);
+}
+
+body {
+  font-family: var(--mx-font-body);
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--mx-fg);
+  background-color: var(--mx-canvas);
+}
+
+a:focus-visible,
+button:focus-visible,
+summary:focus-visible,
+[role="button"]:focus-visible,
+[role="tab"]:focus-visible {
+  outline: 3px solid var(--mx-focus);
+  outline-offset: 2px;
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@utility thin-scrollbar {
+  scrollbar-width: thin;
+
+  &::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background-color: rgb(155 155 155 / 0.1);
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background-color: rgb(155 155 155 / 0.5);
+    border: transparent;
+  }
+}
+
+@utility appear-late {
+  animation: appear 200ms 150ms backwards;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes marquee {
+  0% {
+    transform: translateX(100%);
+  }
+
+  100% {
+    transform: translateX(-100%);
+  }
+}

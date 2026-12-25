@@ -1,0 +1,23 @@
+{{- /* Combinations that would install but not work. Types and names are checked by values.schema.json. */ -}}
+{{- $v := .Values -}}
+{{- if not $v.hosts.app }}{{ fail "hosts.app is required: the host name of the application, e.g. learn.example.org" }}{{ end -}}
+{{- if and $v.ingress.enabled $v.gateway.enabled }}{{ fail "Enable either ingress or gateway, not both." }}{{ end -}}
+{{- if and $v.networkPolicy.enabled (not $v.networkPolicy.ingressFrom) (not $v.networkPolicy.allowAllIngress) }}{{ fail (.Files.Get "files/ingress-from.txt") }}{{ end -}}
+{{- if and $v.networkPolicy.ingressFrom $v.networkPolicy.allowAllIngress }}{{ fail "Set either networkPolicy.ingressFrom or networkPolicy.allowAllIngress, not both." }}{{ end -}}
+{{- if and $v.programming.enabled $v.programming.buildAgent.enabled $v.programming.buildAgent.imagePullSecrets (not $v.programming.builds.allowedImages) }}{{ fail "programming.buildAgent.imagePullSecrets needs programming.builds.allowedImages: otherwise course administrators could run, and read, every image these secrets open." }}{{ end -}}
+{{- if and $v.gateway.enabled (not $v.gateway.parentRefs) }}{{ fail "gateway.parentRefs must name the Gateway to attach to." }}{{ end -}}
+{{- if and $v.ai.enabled (not $v.ai.baseUrl) }}{{ fail "ai.enabled needs ai.baseUrl, the address of an OpenAI-compatible API." }}{{ end -}}
+{{- if and $v.programming.enabled (gt (int $v.core.replicas) 1) }}{{ fail "core.replicas must be 1 while programming is enabled: only one pod may write to the git volume." }}{{ end -}}
+{{- if and $v.programming.eduide.enabled (not $v.programming.enabled) }}{{ fail "programming.eduide needs programming.enabled." }}{{ end -}}
+{{- if and $v.programming.eduide.enabled (not $v.programming.eduide.url) }}{{ fail "programming.eduide.enabled needs programming.eduide.url." }}{{ end -}}
+{{- if and (not $v.postgres.enabled) (not $v.postgres.external.host) }}{{ fail "postgres.external.host is required when postgres.enabled is false." }}{{ end -}}
+{{- if and (not $v.rustfs.enabled) (not $v.rustfs.external.endpoint) }}{{ fail "rustfs.external.endpoint is required when rustfs.enabled is false." }}{{ end -}}
+{{- if and (not $v.keycloak.enabled) (not $v.keycloak.external.url) }}{{ fail "keycloak.external.url is required when keycloak.enabled is false." }}{{ end -}}
+{{- if and $v.keycloak.enabled (eq (include "meitrex.keycloakPath" .) "") (eq (include "meitrex.authHost" .) $v.hosts.app) }}{{ fail "keycloak.path must not be / unless hosts.auth gives Keycloak a host of its own." }}{{ end -}}
+{{- /* generated credentials would be useless for a service that exists already */ -}}
+{{- if not $v.secrets.existingSecret -}}
+{{- if and (not $v.postgres.enabled) (not $v.postgres.external.existingSecret) (not (index $v.secrets.values "postgres-password")) }}{{ fail "An external Postgres needs postgres.external.existingSecret or secrets.values.postgres-password." }}{{ end -}}
+{{- if and (not $v.rustfs.enabled) (not $v.rustfs.external.existingSecret) (not (index $v.secrets.values "storage-secret-key")) }}{{ fail "An external object storage needs rustfs.external.existingSecret or secrets.values.storage-access-key and storage-secret-key." }}{{ end -}}
+{{- if and (not $v.keycloak.enabled) (not $v.keycloak.external.existingSecret) (not (index $v.secrets.values "keycloak-client-secret")) }}{{ fail "An external Keycloak needs keycloak.external.existingSecret or secrets.values.keycloak-client-secret." }}{{ end -}}
+{{- if and $v.keycloak.enabled (not $v.postgres.enabled) (not (index $v.secrets.values "keycloak-db-password")) }}{{ fail "The bundled Keycloak needs a database on the external Postgres: secrets.values.keycloak-db-password." }}{{ end -}}
+{{- end -}}

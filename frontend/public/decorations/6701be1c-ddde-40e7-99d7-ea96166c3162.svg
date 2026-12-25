@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600">
+    <path d="M 0 0 l 100 100 l 400 0 l 100 -100" fill="#9b9c9c" />
+    <path d="M 0 0 l 100 100 l 0 400 l -100 100" fill="#bfbfbf" />
+    <path d="M 0 600 l 100 -100 l 400 0 l 100 100" fill="#e2e3e4" />
+    <path d="M 600 0 l -100 100 l 0 400 l 100 100" fill="#bfbfbf" />
+</svg>

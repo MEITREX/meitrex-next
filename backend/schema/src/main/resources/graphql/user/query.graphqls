@@ -1,0 +1,23 @@
+extend type Query {
+  """
+  Gets the publicly available information for a list of users with the specified IDs.
+  If a user does not exist or has never used MEITREX, null is returned for that user.
+  """
+  findPublicUserInfos(ids: [UUID!]!): [PublicUserInfo]!
+  """Gets the user information of the currently authorized user."""
+  currentUserInfo: UserInfo!
+  """
+  Gets all of the users' information for a list of users with the specified IDs.
+  Only available to super users and to those who teach the users in a course; null is returned for everybody else.
+  Until somebody who was added to a course has opened it, those who teach it only get what was typed to add the person, as
+  the user name. Only super users see the roles of others; for everybody else that list is empty.
+  """
+  findUserInfos(ids: [UUID!]!): [UserInfo]!
+  """
+  Finds a user by the exact user name, e-mail address or id. An id is also found if there is no account any more, but still
+  data. Null if there is neither. Only for super users.
+  """
+  findUserAccount(entry: String!): UserAccount
+  findUserSettings(userId: UUID): Settings!
+  findUsersSettings(usersIds: [UUID]!): [Settings]!
+}

@@ -1,0 +1,5623 @@
+directive @ContainerNotEmpty(message: String = "graphql.validation.ContainerNotEmpty.message") on ARGUMENT_DEFINITION | INPUT_FIELD_DEFINITION
+
+directive @ContainerSize(max: Int = 2147483647, message: String = "graphql.validation.ContainerSize.message", min: Int = 0) on ARGUMENT_DEFINITION | INPUT_FIELD_DEFINITION
+
+directive @DecimalMax(inclusive: Boolean! = true, message: String = "graphql.validation.DecimalMax.message", value: String!) on ARGUMENT_DEFINITION | INPUT_FIELD_DEFINITION
+
+directive @DecimalMin(inclusive: Boolean! = true, message: String = "graphql.validation.DecimalMin.message", value: String!) on ARGUMENT_DEFINITION | INPUT_FIELD_DEFINITION
+
+directive @Max(message: String = "graphql.validation.Max.message", value: Int! = 2147483647) on ARGUMENT_DEFINITION | INPUT_FIELD_DEFINITION
+
+directive @Min(message: String = "graphql.validation.Min.message", value: Int! = 0) on ARGUMENT_DEFINITION | INPUT_FIELD_DEFINITION
+
+directive @Negative(message: String = "graphql.validation.Negative.message") on ARGUMENT_DEFINITION | INPUT_FIELD_DEFINITION
+
+directive @NegativeOrZero(message: String = "graphql.validation.NegativeOrZero.message") on ARGUMENT_DEFINITION | INPUT_FIELD_DEFINITION
+
+directive @NotBlank(message: String = "graphql.validation.NotBlank.message") on ARGUMENT_DEFINITION | INPUT_FIELD_DEFINITION
+
+directive @NotEmpty(message: String = "graphql.validation.NotEmpty.message") on ARGUMENT_DEFINITION | INPUT_FIELD_DEFINITION
+
+directive @Pattern(message: String = "graphql.validation.Pattern.message", regexp: String! = ".*") on ARGUMENT_DEFINITION | INPUT_FIELD_DEFINITION
+
+directive @Positive(message: String = "graphql.validation.Positive.message") on ARGUMENT_DEFINITION | INPUT_FIELD_DEFINITION
+
+directive @PositiveOrZero(message: String = "graphql.validation.PositiveOrZero.message") on ARGUMENT_DEFINITION | INPUT_FIELD_DEFINITION
+
+directive @Range(max: Int = 2147483647, message: String = "graphql.validation.Range.message", min: Int = 0) on ARGUMENT_DEFINITION | INPUT_FIELD_DEFINITION
+
+directive @Size(max: Int = 2147483647, message: String = "graphql.validation.Size.message", min: Int = 0) on ARGUMENT_DEFINITION | INPUT_FIELD_DEFINITION
+
+"""
+Field is resolved on request; the code generator leaves it out of the DTO.
+"""
+directive @skipcodegen on FIELD_DEFINITION
+
+type Achievement implements HasGoal {
+  adaptive: Boolean!
+  completed: Boolean!
+  completedCount: Int
+  courseId: UUID!
+  description: String!
+  id: UUID
+  imageUrl: String!
+  name: String!
+  requiredCount: Int
+  trackingEndTime: DateTime
+  trackingStartTime: DateTime
+  userId: UUID!
+}
+
+"""What became of the entries given to `addCourseMembers`."""
+type AddedCourseMembers {
+  """The new memberships, in the order of the entries."""
+  added: [CourseMembership!]!
+
+  """
+  People who were members before. They keep their role, which may differ from the requested one.
+  """
+  alreadyMembers: [CourseMembership!]!
+
+  """
+  How somebody was found for an entry, in the order of the entries. Two entries can name the same person.
+  """
+  matches: [MemberMatch!]!
+
+  """The entries nobody was found for, as they were typed."""
+  notFound: [String!]!
+
+  """
+  What to tell the user about `notFound`; null if somebody was found for every entry.
+  """
+  notFoundHint: String
+}
+
+"""One thing an administrator can configure, with its current value."""
+type AdminSetting {
+  """Groups settings on the admin page, for example "gamification"."""
+  category: String!
+  defaultValue: JSON
+  description: String!
+
+  """
+  Off for the whole installation means off in every course, whatever the course has chosen.
+  """
+  globalOffWins: Boolean!
+
+  """
+  The value for the whole installation, which holds in a course without an override.
+  """
+  globalValue: JSON
+  key: String!
+  label: String!
+
+  """Longest allowed TEXT."""
+  maxLength: Int
+
+  """
+  Largest allowed value of INTEGER and DECIMAL; null if there is no limit.
+  """
+  maximum: Float
+
+  """Smallest allowed value of INTEGER and DECIMAL."""
+  minimum: Float
+
+  """Allowed values of CHOICE and MULTI_CHOICE."""
+  options: [String!]!
+
+  """Whether course administrators may override the value for their course."""
+  overridableInCourse: Boolean!
+
+  """Whether the value shown is an override of the course asked for."""
+  overriddenInCourse: Boolean!
+
+  """The deployment fixes this value; it cannot be changed here."""
+  pinnedByDeployment: Boolean!
+  type: SettingType!
+  value: JSON
+}
+
+"""The title is null if the course has been deleted."""
+type AiCourseUse {
+  courseId: UUID!
+  title: String
+  tokensLastDay: Int!
+}
+
+type AiEntityProcessingProgress {
+  """
+  Whether processing the file again may help: it failed, something went wrong on the way, or the models have changed.
+  For staff; false for students and for everything that is not a file.
+  """
+  canRetry: Boolean!
+  entityId: UUID!
+
+  """
+  Why processing failed, for staff; null if it did not fail or the user is a student.
+  """
+  failure: String
+  queuePosition: Int
+  state: AiEntityProcessingState!
+  warnings: [String!]!
+}
+
+enum AiEntityProcessingState {
+  DONE
+  ENQUEUED
+  PROCESSING
+  UNKNOWN
+}
+
+type AiProcessingProblem {
+  canRetry: Boolean!
+  failure: String
+  mediaRecordId: UUID!
+  name: String!
+  warnings: [String!]!
+}
+
+type AiRoleStatus {
+  available: Boolean!
+  lastError: String
+  model: String
+  role: String!
+  tokensToday: Int!
+}
+
+type AiStatus {
+  """What each course may use in 24 hours; null: no limit."""
+  courseTokenLimit: Int
+  docprocReachable: Boolean!
+  failed: Int!
+
+  """0 to 1 while a new index is built, else null."""
+  indexRebuildProgress: Float
+  queued: Int!
+  roles: [AiRoleStatus!]!
+  running: Int!
+
+  """What the installation may use in 24 hours; null: no limit."""
+  tokenLimit: Int
+
+  """Used by everybody and everything in the last 24 hours."""
+  tokensLastDay: Int!
+
+  """The courses that have used most in the last 24 hours, at most 5."""
+  topCourses: [AiCourseUse!]!
+}
+
+interface Assessment implements Content {
+  """Assessment metadata"""
+  assessmentMetadata: AssessmentMetadata!
+
+  """ID of the content"""
+  id: UUID!
+
+  """
+  For the current user, returns true if this content could be worked on by the user (i.e. it is not locked), false
+  if content is not available to be worked on (e.g. because previous stage has not been completed)
+  """
+  isAvailableToBeWorkedOn: Boolean!
+
+  """the items that belong to the Assessment"""
+  items: [Item!]!
+
+  """Metadata of the content"""
+  metadata: ContentMetadata!
+
+  """Progress data of the specified user."""
+  progressDataForUser(userId: UUID!): UserProgressData!
+
+  """
+  If this content is part of a stage (of a section) and is required to be completed, this field is set to true.
+  If the content is optional or not part of a stage, this field is false.
+  """
+  required: Boolean!
+
+  """Progress data of the content for the current user."""
+  userProgressData: UserProgressData!
+}
+
+type AssessmentContentReference {
+  assessmentId: UUID!
+}
+
+type AssessmentMetadata {
+  """
+  The initial learning interval for the assessment in days.
+  This is the interval that is applied after the assessment is completed the first time.
+  Following intervals are calculated based on the previous interval and the user's performance.
+  If this is null, the assessment will never be scheduled for review, which
+  is useful for assessments that are not meant to be repeated.
+  """
+  initialLearningInterval: Int
+
+  """
+  If this content is part of a stage (of a section) and is required to be completed, this field is set to true.
+  If the content is optional or not part of a stage, this field is false.
+  """
+  required: Boolean!
+
+  """Number of skill points a student receives for completing this content"""
+  skillPoints: Int!
+
+  """Type of the assessment"""
+  skillTypes: [SkillType!]!
+}
+
+input AssessmentMetadataInput {
+  """
+  The initial learning interval for the assessment in days.
+  This is the interval that is applied after the assessment is completed the first time.
+  Following intervals are calculated based on the previous interval and the user's performance.
+  If this is null, the assessment will never be scheduled for review, which
+  is useful for assessments that are not meant to be repeated.
+  """
+  initialLearningInterval: Int
+
+  """Number of skill points a student receives for completing this content"""
+  skillPoints: Int!
+
+  """Type of the assessment"""
+  skillTypes: [SkillType!]!
+}
+
+type AssessmentSemanticSearchResult implements SemanticSearchResult {
+  """The assessment this search result is referencing."""
+  assessment: Assessment!
+
+  """ID of the assessment this search result is referencing."""
+  assessmentId: UUID!
+
+  """The similarity score of the search result."""
+  score: Float!
+}
+
+"""
+Graded work of a course: an exercise sheet, a physical test or a programming exercise.
+"""
+type Assignment {
+  """
+  Identifier of the assignment, same as the identifier of the assessment.
+  """
+  assessmentId: UUID!
+
+  """Type of the assignment, e.g. exercise sheet or physical test."""
+  assignmentType: AssignmentType!
+
+  """The content this assignment belongs to."""
+  content: Content
+
+  """Id of the course this assignment belongs to."""
+  courseId: UUID!
+
+  """The date at which the assignment had to be handed in (optional)."""
+  date: DateTime
+
+  """
+  Description of the assignment (optional). Null for students while the content is locked, see exercises.
+  """
+  description: String
+
+  """
+  List of exercises making up the assignment.
+  Null for a CODE_ASSIGNMENT, whose credits come from tests, see programmingExercise.
+  Empty for students while the content is locked, unless they have a result already.
+  """
+  exercises: [Exercise!]
+
+  """Null unless this is a CODE_ASSIGNMENT."""
+  programmingExercise: ProgrammingExercise
+
+  """
+  The required percentage to pass the assignment. A value between 0 and 1. Defaults to 0.5. (optional)
+  Null for students while the content is locked.
+  """
+  requiredPercentage: Float
+
+  """
+  Number of total credits in the assignment. Null for students while the content is locked.
+  """
+  totalCredits: Float
+}
+
+"""
+An assignment, assignment related fields are stored in the assignment service.
+"""
+type AssignmentAssessment implements Assessment & Content {
+  """
+  The progress of processing the assessment. In particular when processing is done,
+  the assessment's task contents will have been indexed for search.
+  """
+  aiProcessingProgress: AiEntityProcessingProgress!
+
+  """Assessment metadata"""
+  assessmentMetadata: AssessmentMetadata!
+
+  """
+  The assignment of the assessment.
+  If this is null the system is in an inconsistent state and the assessment should be deleted.
+  """
+  assignment: Assignment
+
+  """ID of the content"""
+  id: UUID!
+
+  """
+  For the current user, returns true if this content could be worked on by the user (i.e. it is not locked), false
+  if content is not available to be worked on (e.g. because previous stage has not been completed)
+  """
+  isAvailableToBeWorkedOn: Boolean!
+
+  """the items that belong to the Assignment"""
+  items: [Item!]!
+
+  """Metadata of the content"""
+  metadata: ContentMetadata!
+
+  """Progress data of the specified user."""
+  progressDataForUser(userId: UUID!): UserProgressData!
+
+  """
+  If this content is part of a stage (of a section) and is required to be completed, this field is set to true.
+  If the content is optional or not part of a stage, this field is false.
+  """
+  required: Boolean!
+
+  """Tags suggested for this assessment by the AI system."""
+  suggestedTags: [String!]!
+
+  """Progress data of the content for the current user."""
+  userProgressData: UserProgressData!
+}
+
+"""Feedback data when "logAssignmentCompleted" is called."""
+type AssignmentCompletedFeedback {
+  """The percentage of achieved credits compared to total credits."""
+  correctness: Float!
+
+  """Whether the assignment was passed or not."""
+  success: Boolean!
+}
+
+type AssignmentMutation {
+  """ID of the assignment that is being modified."""
+  assessmentId: UUID!
+
+  """
+  Creates a new exercise. Throws an error if the assignment does not exist.
+  """
+  createExercise(input: CreateExerciseInput!): Exercise!
+
+  """
+  Creates a new subexercise. Throws an error if the assignment does not exist.
+  """
+  createSubexercise(input: CreateSubexerciseInput!): Subexercise!
+
+  """
+  Deletes the exercise with the specified ID. Throws an error if the exercise does not exist.
+  """
+  deleteExercise(itemId: UUID!): UUID!
+
+  """
+  Deletes the subexercise with the specified ID. Throws an error if the subexercise does not exist.
+  """
+  deleteSubexercise(itemId: UUID!): UUID!
+
+  """Updates an exercise. Throws an error if the exercise does not exist."""
+  updateExercise(input: UpdateExerciseInput!): Exercise!
+
+  """
+  Puts the exercises in the given order. The list must contain every exercise of the assignment exactly once.
+  """
+  updateExerciseOrder(itemIds: [UUID!]!): Assignment!
+
+  """
+  Updates a subexercise. Throws an error if the subexercise does not exist.
+  """
+  updateSubexercise(input: UpdateSubexerciseInput!): Subexercise!
+
+  """
+  Puts the subexercises of an exercise in the given order. The list must contain every subexercise of the exercise exactly
+  once.
+  """
+  updateSubexerciseOrder(exerciseId: UUID!, itemIds: [UUID!]!): Exercise!
+}
+
+"""The type of assignment."""
+enum AssignmentType {
+  CODE_ASSIGNMENT
+  EXERCISE_SHEET
+  PHYSICAL_TEST
+}
+
+input AssociationAnswerInput {
+  """An entry of `AssociationQuestion.leftSide`."""
+  left: String!
+
+  """An entry of `AssociationQuestion.rightSide`."""
+  right: String!
+}
+
+input AssociationInput {
+  """
+  Feedback for the association when the user selects a wrong answer, in SlateJS JSON format.
+  """
+  feedback: JSON
+
+  """id of the corresponding item"""
+  itemId: UUID
+
+  """Text of the left side of the association, in SlateJS JSON format."""
+  left: String!
+
+  """Text of the right side of the association, in SlateJS JSON format."""
+  right: String!
+}
+
+"""
+Association question, i.e., a question where the user has to assign the correct right side to each left side.
+"""
+type AssociationQuestion implements Question {
+  """List of correct associations."""
+  correctAssociations: [SingleAssociation!]!
+
+  """Optional hint for the question, in SlateJS JSON format."""
+  hint: JSON
+  item: Item!
+
+  """Unique identifier of the question and the id of the corresponding item"""
+  itemId: UUID!
+
+  """Computed list of all the left sides of the associations, shuffled."""
+  leftSide: [String!]!
+
+  """
+  Number of the question, i.e., the position of the question in the list of questions.
+  Only relevant if questionPoolingMode is ORDERED.
+  """
+  number: Int!
+
+  """Computed list of all the right sides of the associations, shuffled."""
+  rightSide: [String!]!
+
+  """
+  Text to display above the association question, in SlateJS JSON format.
+  """
+  text: JSON!
+
+  """Type of the question."""
+  type: QuestionType!
+}
+
+"""Level of Blooms Taxonomy"""
+enum BloomLevel {
+  ANALYZE
+  APPLY
+  CREATE
+  EVALUATE
+  REMEMBER
+  UNDERSTAND
+}
+
+enum BuildNetwork {
+  EGRESS
+  NONE
+}
+
+type BuildPhase {
+  name: String!
+  resultPaths: [String!]!
+  script: String!
+  studentLog: Boolean!
+
+  """What students read instead of the output when this phase fails."""
+  studentMessage: String
+}
+
+input BuildPhaseInput {
+  name: String!
+  resultPaths: [String!]! = []
+  script: String!
+  studentLog: Boolean! = false
+
+  """
+  Null keeps the message of the phase with this name, an empty text removes it.
+  """
+  studentMessage: String
+}
+
+enum BuildState {
+  BUILD_FAILED
+  CANCELLED
+  ERROR
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  SUPERSEDED
+  TIMED_OUT
+}
+
+type BuildStatus {
+  """Why the state is ERROR. Staff only."""
+  error: String
+  finishedAt: DateTime
+  phase: String
+  queuePosition: Int
+  queuedAt: DateTime!
+
+  """
+  Repository that was built: of a participation, or template or solution.
+  """
+  repositoryId: UUID!
+  startedAt: DateTime
+  state: BuildState!
+  submissionId: UUID!
+}
+
+"""A chapter is a part of a course."""
+type Chapter {
+  """
+  The skill types which are achievable in this chapter.
+  A skill type is achievable if there is at least one assessment in this chapter with this skill type.
+  """
+  achievableSkillTypes: [SkillType]!
+
+  """Contents of this chapter."""
+  contents: [Content!]!
+
+  """Contents of this chapter which are not in any section."""
+  contentsWithNoSection: [Content!]!
+
+  """The course the chapter belongs to."""
+  course: Course!
+
+  """Description of the chapter, maximum length is 3000 characters."""
+  description: String!
+
+  """End date of the chapter, ISO 8601 format."""
+  endDate: DateTime!
+
+  """UUID of the chapter, generated automatically"""
+  id: UUID!
+
+  """Number of the chapter, determines the order of the chapters."""
+  number: Int!
+
+  """Sections of this chapter."""
+  sections: [Section!]!
+  skills: [Skill]!
+
+  """Start date of the chapter, ISO 8601 format."""
+  startDate: DateTime!
+
+  """
+  Suggested End date of the chapter, ISO 8601 format.
+  Must be after the Start Dates and before the End dates.
+  """
+  suggestedEndDate: DateTime
+
+  """
+  Suggested Start date to start the chapter, ISO 8601 format.
+  Must be after Start Date and before the End dates.
+  """
+  suggestedStartDate: DateTime
+
+  """Title of the chapter, maximum length is 255 characters."""
+  title: String!
+
+  """The progress of the current user in this chapter."""
+  userProgress: CompositeProgressInformation!
+}
+
+input ChapterFilter {
+  and: [ChapterFilter!]
+  description: StringFilter
+  endDate: DateTimeFilter
+  not: ChapterFilter
+  number: IntFilter
+  or: [ChapterFilter!]
+  startDate: DateTimeFilter
+  suggestedEndDate: DateTimeFilter
+  suggestedStartDate: DateTimeFilter
+  title: StringFilter
+}
+
+"""
+Return type of the chapters query, contains a list of chapters and pagination info.
+"""
+type ChapterPayload {
+  elements: [Chapter!]!
+  pagination: PaginationInfo!
+}
+
+enum CitationVerdict {
+  PARTIAL
+  SUPPORTED
+  UNCHECKED
+  UNSUPPORTED
+}
+
+input ClozeBlankAnswerInput {
+  answer: String!
+
+  """
+  Index of the blank in `ClozeQuestion.clozeElements`, starting at 0 and counting text elements too.
+  """
+  elementIndex: Int!
+}
+
+type ClozeBlankElement {
+  """The correct answer for the blank."""
+  correctAnswer: String!
+
+  """
+  Feedback for the blank when the user selects a wrong answer, in SlateJS JSON format.
+  """
+  feedback: JSON
+}
+
+union ClozeElement = ClozeBlankElement | ClozeTextElement
+
+input ClozeElementInput {
+  """The correct answer for the blank. Only used for BLANK type."""
+  correctAnswer: String
+
+  """
+  Feedback for the blank when the user selects a wrong answer, in SlateJS JSON format. Only used for BLANK type.
+  """
+  feedback: JSON
+
+  """Text of the element. Only used for TEXT type."""
+  text: JSON
+
+  """Type of the element."""
+  type: ClozeElementType!
+}
+
+enum ClozeElementType {
+  BLANK
+  TEXT
+}
+
+type ClozeQuestion implements Question {
+  """Addtional wrong answers for the blanks."""
+  additionalWrongAnswers: [String!]!
+
+  """
+  All selectable answers for the blanks (computed). This contains the correct answers as well as wrong answers.
+  """
+  allBlanks: [String!]!
+
+  """The elements of the cloze question."""
+  clozeElements: [ClozeElement!]!
+
+  """Optional hint for the question, in SlateJS JSON format."""
+  hint: JSON
+  item: Item!
+
+  """Unique identifier of the question and the id of the corresponding item"""
+  itemId: UUID!
+
+  """
+  Number of the question, i.e., the position of the question in the list of questions.
+  Only relevant if questionPoolingMode is ORDERED.
+  """
+  number: Int!
+
+  """
+  Whether the blanks must be answered in free text or by selecting the correct answer from a list.
+  """
+  showBlanksList: Boolean!
+
+  """Type of the question."""
+  type: QuestionType!
+}
+
+type ClozeTextElement {
+  """Text of the element, in SlateJS JSON format."""
+  text: JSON!
+}
+
+type CompositeProgressInformation {
+  """absolut number of completed content"""
+  completedContents: Int!
+
+  """percentage of completedContents/totalContents"""
+  progress: Float!
+
+  """absolut number of total content"""
+  totalContents: Int!
+}
+
+interface Content {
+  """ID of the content"""
+  id: UUID!
+
+  """
+  For the current user, returns true if this content could be worked on by the user (i.e. it is not locked), false
+  if content is not available to be worked on (e.g. because previous stage has not been completed)
+  """
+  isAvailableToBeWorkedOn: Boolean!
+
+  """Metadata of the content"""
+  metadata: ContentMetadata!
+
+  """Progress data of the specified user."""
+  progressDataForUser(userId: UUID!): UserProgressData!
+
+  """
+  If this content is part of a stage (of a section) and is required to be completed, this field is set to true.
+  If the content is optional or not part of a stage, this field is false.
+  """
+  required: Boolean!
+
+  """Progress data of the content for the current user."""
+  userProgressData: UserProgressData!
+}
+
+type ContentMetadata {
+  """The chapter this content belongs to."""
+  chapter: Chapter!
+
+  """ID of the chapter this content is associated with"""
+  chapterId: UUID!
+
+  """The course this content belongs to."""
+  course: Course!
+
+  """ID of the course this content is associated with"""
+  courseId: UUID!
+
+  """Name of the content"""
+  name: String!
+
+  """Number of reward points a student receives for completing this content"""
+  rewardPoints: Int!
+
+  """Suggested date when the content should be done"""
+  suggestedDate: DateTime!
+
+  """TagNames this content is tagged with"""
+  tagNames: [String!]!
+
+  """Content type"""
+  type: ContentType!
+}
+
+type ContentMutation {
+  """Add a tag to an existing content"""
+  addTagToContent(tagName: String): Content!
+
+  """Identifier of Content"""
+  contentId: UUID!
+
+  """
+  Delete an existing Content, throws an error if no Content with the given id exists
+  """
+  deleteContent: UUID!
+
+  """Remove a tag from an existing content"""
+  removeTagFromContent(tagName: String): Content!
+
+  """Update an existing Assessment"""
+  updateAssessment(input: UpdateAssessmentInput!): Assessment!
+
+  """Update an existing Content"""
+  updateMediaContent(input: UpdateMediaContentInput!): MediaContent!
+}
+
+type ContentPayload {
+  """the contents"""
+  elements: [Content!]!
+
+  """pagination info"""
+  pageInfo: PaginationInfo!
+}
+
+"""Type of the content"""
+enum ContentType {
+  ASSIGNMENT
+  FLASHCARDS
+  MEDIA
+  QUIZ
+  SUBMISSION
+  UML_EXERCISE
+}
+
+"""
+Courses are the main entity of the application. They are the top level of the
+hierarchy and contain chapters.
+"""
+type Course {
+  """
+  Chapters of the course. Can be filtered and sorted.
+  🔒 User needs to be enrolled in the course to access this field.
+  """
+  chapters(
+    filter: ChapterFilter
+    pagination: Pagination
+
+    """
+    The fields to sort by. The default sort order is by chapter number.
+    Throws an error if no field with the given name exists.
+    """
+    sortBy: [String!]! = []
+
+    """The sort direction for each field. If not specified, defaults to ASC."""
+    sortDirection: [SortDirection!]! = [ASC]
+  ): ChapterPayload!
+  dailyQuests: QuestSet!
+
+  """Detailed description of the course. Maximal length is 3000 characters."""
+  description: String!
+
+  """
+  End date of the course, ISO 8601 format.
+  Users can no longer access the course and work on course content after the end date.
+  Must be after the start date.
+  """
+  endDate: DateTime!
+
+  """
+  UUID of the course. Generated automatically when creating a new course.
+  """
+  id: UUID!
+
+  """
+  The media records which are linked to this course. Students get those they can open through a content of the course.
+  """
+  mediaRecords: [MediaRecord!]!
+
+  """
+  Course Memberships of this course. Contains information about which users are members of the course and what
+  role they have in it.
+  🔒 User needs to be at least a tutor of the course to access this field.
+  """
+  memberships: [CourseMembership!]!
+
+  """
+  The number of users that are members of the course. Null for those who may not open the course.
+  """
+  numberOfCourseMemberships: Int
+
+  """
+  Published state of the course. If the course is published, it is visible to users.
+  """
+  published: Boolean!
+
+  """The reward scores of this course for the currently logged in user."""
+  rewardScores: RewardScores!
+
+  """
+  The scoreboard containing the power scores of the members of this course.
+  """
+  scoreboard: [ScoreboardItem!]!
+  skills: [Skill!]!
+
+  """
+  Start date of the course, ISO 8601 format.
+  Users can only access the course and work on course content after the start date.
+  Must be before the end date.
+  """
+  startDate: DateTime!
+
+  """The year in which the term starts."""
+  startYear: Int
+
+  """
+  Suggests content of the course which the current user should
+  learn next (both new content and content to repeat).
+  """
+  suggestions(
+    """The amount of suggestions to generate in total."""
+    amount: Int!
+
+    """
+    Only suggestions for these skill types will be generated.
+    If no skill types are given, suggestions for all skill types will be generated,
+    also containing suggestions for media content (which do not have a skill type).
+    """
+    skillTypes: [SkillType!]! = []
+  ): [Suggestion!]!
+
+  """
+  Title of the course. Maximal length is 255 characters, must not be blank.
+  """
+  title: String!
+
+  """The progress of the current user in this course."""
+  userProgress: CompositeProgressInformation!
+  widgetRecommendations: [GamificationCategoryRecommendation!]!
+
+  """The division of the academic calendar in which the term takes place."""
+  yearDivision: YearDivision
+}
+
+"""
+Input type for filtering courses. All fields are optional.
+If multiple filters are specified, they are combined with AND (except for the or field).
+"""
+input CourseFilter {
+  and: [CourseFilter!]
+  description: StringFilter
+  endDate: DateTimeFilter
+  not: CourseFilter
+  or: [CourseFilter!]
+  published: Boolean
+  startDate: DateTimeFilter
+  title: StringFilter
+}
+
+"""
+Represents a course membership object of a user. Each user can be a member of set of courses and some users can also own courses
+"""
+type CourseMembership {
+  """Course of the Course Membership"""
+  course: Course!
+
+  """Id of the course the user is a member of."""
+  courseId: UUID!
+
+  """The role of the user in the course."""
+  role: UserRoleInCourse!
+
+  """The user of this course membership."""
+  user: PublicUserInfo
+
+  """Id of the user."""
+  userId: UUID!
+}
+
+"""Represents a course membership input object of a user."""
+input CourseMembershipInput {
+  """Id of the course the user is a member of."""
+  courseId: UUID!
+
+  """The role of the user in the course."""
+  role: UserRoleInCourse!
+
+  """Id of the user."""
+  userId: UUID!
+}
+
+"""
+Return type for the course query. Contains the course and the pagination info.
+"""
+type CoursePayload {
+  elements: [Course!]!
+  pagination: PaginationInfo!
+}
+
+input CreateAssessmentInput {
+  """Assessment metadata"""
+  assessmentMetadata: AssessmentMetadataInput!
+
+  """items of the new assessments"""
+  items: [CreateItemInput!]
+
+  """Metadata for the new Content"""
+  metadata: CreateContentMetadataInput!
+}
+
+input CreateAssignmentInput {
+  """
+  Type of the assignment, e.g. exercise sheet or physical test. CODE_ASSIGNMENT is refused: createProgrammingAssessment
+  creates those.
+  """
+  assignmentType: AssignmentType!
+
+  """The date at which the assignment had to be handed in (optional)."""
+  date: DateTime
+
+  """Description of the assignment (optional)."""
+  description: String
+
+  """List of exercises in this Assignment"""
+  exercises: [CreateExerciseInput!]
+
+  """
+  The required percentage to pass the assignment. A value between 0 and 1. Defaults to 0.5. (optional)
+  """
+  requiredPercentage: Float
+
+  """
+  Number of total credits in the assignment. If left out, the sum of the exercises.
+  """
+  totalCredits: Float
+}
+
+input CreateAssociationInput {
+  """
+  Feedback for the association when the user selects a wrong answer, in SlateJS JSON format.
+  """
+  feedback: JSON
+
+  """Text of the left side of the association, in SlateJS JSON format."""
+  left: String!
+
+  """Text of the right side of the association, in SlateJS JSON format."""
+  right: String!
+}
+
+input CreateAssociationQuestionInput {
+  """List of associations."""
+  correctAssociations: [AssociationInput!]!
+
+  """Optional hint for the question, in SlateJS JSON format."""
+  hint: JSON
+
+  """id of the corresponding item"""
+  itemId: UUID!
+
+  """
+  Number of the question, used for ordering.
+  This can be omitted, in which case a number, one higher than the highest number of the existing questions, will be used.
+  """
+  number: Int
+
+  """Text of the question, in SlateJS JSON format."""
+  text: JSON!
+}
+
+input CreateAssociationQuestionInputWithoutItem {
+  correctAssociations: [CreateAssociationInput!]!
+  hint: JSON
+  number: Int
+  text: JSON!
+}
+
+"""Input type for creating chapters."""
+input CreateChapterInput {
+  """
+  ID of the course the chapter belongs to.
+  Must be a UUID of an existing course.
+  """
+  courseId: UUID!
+
+  """Description of the chapter, maximum length is 3000 characters."""
+  description: String!
+
+  """
+  End date of the chapter, ISO 8601 format.
+  Must be after the start date.
+  """
+  endDate: DateTime!
+
+  """
+  Number of the chapter, determines the order of the chapters, must be positive.
+  """
+  number: Int!
+
+  """
+  Start date of the chapter, ISO 8601 format.
+  Must be before the end date.
+  """
+  startDate: DateTime!
+
+  """
+  Suggested End date of the chapter, ISO 8601 format.
+  Must be after the Start Dates and before the End dates.
+  """
+  suggestedEndDate: DateTime
+
+  """
+  Suggested Start date to start the chapter, ISO 8601 format.
+  Must be after Start Date and before the End dates.
+  """
+  suggestedStartDate: DateTime
+
+  """
+  Title of the chapter, maximum length is 255 characters, must not be blank.
+  """
+  title: String!
+}
+
+input CreateClozeElementInput {
+  """The correct answer for the blank. Only used for BLANK type."""
+  correctAnswer: String
+
+  """
+  Feedback for the blank when the user selects a wrong answer, in SlateJS JSON format. Only used for BLANK type.
+  """
+  feedback: JSON
+
+  """Text of the element. Only used for TEXT type."""
+  text: JSON
+
+  """Type of the element."""
+  type: ClozeElementType!
+}
+
+input CreateClozeQuestionInput {
+  """List of additional wrong answers."""
+  additionalWrongAnswers: [String!]! = []
+
+  """List of cloze elements."""
+  clozeElements: [ClozeElementInput!]!
+
+  """Optional hint for the question, in SlateJS JSON format."""
+  hint: JSON
+
+  """id of the corresponding item"""
+  itemId: UUID!
+
+  """
+  Number of the question, used for ordering.
+  This can be omitted, in which case a number, one higher than the highest number of the existing questions, will be used.
+  """
+  number: Int
+
+  """If true, the list of possible answers will be shown to the user."""
+  showBlanksList: Boolean! = true
+}
+
+input CreateClozeQuestionInputWithoutItem {
+  additionalWrongAnswers: [String!]! = []
+  clozeElements: [CreateClozeElementInput!]!
+  hint: JSON
+  number: Int
+  showBlanksList: Boolean! = true
+}
+
+input CreateContentMetadataInput {
+  """ID of the chapter this content is associated with"""
+  chapterId: UUID!
+
+  """Name of the content"""
+  name: String!
+
+  """Number of reward points a student receives for completing this content"""
+  rewardPoints: Int!
+
+  """Suggested date when the content should be done"""
+  suggestedDate: DateTime!
+
+  """TagNames this content is tagged with"""
+  tagNames: [String!]! = []
+
+  """Type of the content"""
+  type: ContentType!
+}
+
+"""
+Input type for creating a new course. See also on the course type for detailed field descriptions.
+"""
+input CreateCourseInput {
+  """Description of the course, max 3000 characters."""
+  description: String!
+
+  """
+  End date of the course, ISO 8601 format.
+  Must be after the start date.
+  """
+  endDate: DateTime!
+
+  """Published status of the course."""
+  published: Boolean!
+
+  """
+  Start date of the course, ISO 8601 format.
+  Must be before the end date.
+  """
+  startDate: DateTime!
+
+  """The year in which the term starts."""
+  startYear: Int
+
+  """Title of the course, max 255 characters, must not be blank."""
+  title: String!
+
+  """The division of the academic calendar in which the term takes place."""
+  yearDivision: YearDivision
+}
+
+input CreateExactAnswerQuestionInput {
+  """
+  If the answer is case sensitive. If true, the answer is checked case sensitive.
+  """
+  caseSensitive: Boolean! = false
+
+  """A list of possible correct answers."""
+  correctAnswers: [String!]!
+
+  """
+  Feedback for the question when the user enters a wrong answer, in SlateJS JSON format.
+  """
+  feedback: JSON
+
+  """Optional hint for the question, in SlateJS JSON format."""
+  hint: JSON
+
+  """id of the corresponding item"""
+  itemId: UUID
+
+  """
+  Number of the question, used for ordering.
+  This can be omitted, in which case a number, one higher than the highest number of the existing questions, will be used.
+  """
+  number: Int
+
+  """Text of the question, in SlateJS JSON format."""
+  text: JSON!
+}
+
+input CreateExactAnswerQuestionInputWithoutItem {
+  caseSensitive: Boolean! = false
+  correctAnswers: [String!]!
+  feedback: JSON
+  hint: JSON
+  number: Int
+  text: JSON!
+}
+
+input CreateExerciseInput {
+  """
+  Skills and Bloom levels. Its id is ignored. If left out, an existing item keeps its own; when an assessment is created,
+  the next unused entry of the assessment's `items` is taken, in the order exercise, its subexercises, next exercise.
+  """
+  item: ItemInput
+
+  """
+  the id of the item the exercise belongs to. If the assessment has no such item, a new one is created and the answer
+  holds its id.
+  """
+  itemId: UUID!
+
+  """
+  The number of the exercise on the exercise sheet, may be something such as 2 (optional).
+  """
+  number: String
+
+  """Sub-exercises making up the exercise, i.e. parts a),b),c),..."""
+  subexercises: [CreateSubexerciseInput!]!
+
+  """
+  The amount of credits that can be earned on this exercise including all sub-exercises. (Positive or zero)
+  """
+  totalExerciseCredits: Float!
+}
+
+input CreateFlashcardInput {
+  """id of the item the flashcard belongs to"""
+  itemId: UUID
+
+  """List of sides of this flashcard. Must be at least two sides."""
+  sides: [FlashcardSideInput!]!
+}
+
+"""
+Input to create a new flashcard without an item.
+This is supposed to be consumed by the frontend to create a new flashcard after the associated item has been created.
+"""
+input CreateFlashcardInputWithoutItem {
+  """List of sides of this flashcard. Must be at least two sides."""
+  sides: [FlashcardSideInput!]!
+}
+
+input CreateFlashcardSetInput {
+  """List of flashcards in this set."""
+  flashcards: [CreateFlashcardInput!]!
+}
+
+input CreateItemInput {
+  associatedBloomLevels: [BloomLevel!]!
+  associatedSkills: [CreateSkillInput!]!
+}
+
+"""
+Input for creating new media content. Media specific fields are stored in the Media Service.
+"""
+input CreateMediaContentInput {
+  """Metadata for the new Content"""
+  metadata: CreateContentMetadataInput!
+}
+
+input CreateMediaRecordInput {
+  """IDs of the MediaContents this media record is associated with"""
+  contentIds: [UUID!]!
+
+  """
+  Name of the media record. Cannot be blank, maximum length 255 characters.
+  """
+  name: String!
+
+  """Type of the media record."""
+  type: MediaType!
+}
+
+input CreateMultipleChoiceQuestionInput {
+  """List of answers."""
+  answers: [MultipleChoiceAnswerInput!]!
+
+  """Optional hint for the question, in SlateJS JSON format."""
+  hint: JSON
+
+  """UUID of the question to update and the id of the corresponding item."""
+  itemId: UUID!
+
+  """
+  Number of the question, used for ordering.
+  This can be omitted, in which case a number, one higher than the highest number of the existing questions, will be used.
+  """
+  number: Int
+
+  """Text of the question, in SlateJS JSON format."""
+  text: JSON!
+}
+
+input CreateMultipleChoiceQuestionInputWithoutItem {
+  answers: [MultipleChoiceAnswerInput!]!
+  hint: JSON
+  number: Int
+  text: JSON!
+}
+
+input CreateNumericQuestionInput {
+  """The correct answer for the question."""
+  correctAnswer: Float!
+
+  """
+  Feedback for the question when the user enters a wrong answer, in SlateJS JSON format.
+  """
+  feedback: JSON
+
+  """Optional hint for the question, in SlateJS JSON format."""
+  hint: JSON
+
+  """id of the corresponding item"""
+  itemId: UUID!
+
+  """
+  Number of the question, used for ordering.
+  This can be omitted, in which case a number, one higher than the highest number of the existing questions, will be used.
+  """
+  number: Int
+
+  """Text of the question, in SlateJS JSON format."""
+  text: JSON!
+
+  """The allowed deviation from the correct answer."""
+  tolerance: Float!
+}
+
+input CreateNumericQuestionInputWithoutItem {
+  correctAnswer: Float!
+  feedback: JSON
+  hint: JSON
+  number: Int
+  text: JSON!
+  tolerance: Float!
+}
+
+input CreateProgrammingExerciseInput {
+  dueDate: DateTime
+  languageTemplate: String!
+  problemStatement: String! = ""
+  releaseDate: DateTime
+  requiredPercentage: Float
+  shortName: String!
+  totalCredits: Float!
+}
+
+input CreateQuizInput {
+  """
+  Number of questions that are randomly selected from the list of questions.
+  Should only be set if questionPoolingMode is RANDOM.
+  
+  If this is greater than the number of questions, the behavior is the same
+  as if it was equal to the number of questions.
+  
+  If this is null or not set, the behavior is the same as if it was equal to the number of questions.
+  """
+  numberOfRandomlySelectedQuestions: Int
+
+  """Question pooling mode of the quiz."""
+  questionPoolingMode: QuestionPoolingMode!
+
+  """
+  Threshold of the quiz, i.e., how many questions the user has to answer correctly to pass the quiz.
+  
+  If this is greater than the number of questions, the behavior is the same
+  as if it was equal to the number of questions.
+  """
+  requiredCorrectAnswers: Int!
+}
+
+input CreateSectionInput {
+  """Chapter Section will belong to"""
+  chapterId: UUID!
+
+  """name given to Section"""
+  name: String!
+}
+
+input CreateSelfAssessmentQuestionInput {
+  """Optional hint for the question, in SlateJS JSON format."""
+  hint: JSON
+
+  """id of the corresponding item"""
+  itemId: UUID!
+
+  """
+  Number of the question, used for ordering.
+  This can be omitted, in which case a number, one higher than the highest number of the existing questions, will be used.
+  """
+  number: Int
+
+  """A possible correct answer to the question."""
+  solutionSuggestion: JSON!
+
+  """Text of the question, in SlateJS JSON format."""
+  text: JSON!
+}
+
+input CreateSelfAssessmentQuestionInputWithoutItem {
+  hint: JSON
+  number: Int
+  solutionSuggestion: JSON!
+  text: JSON!
+}
+
+input CreateSkillInput {
+  isCustomSkill: Boolean
+  skillCategory: String!
+  skillName: String!
+}
+
+input CreateStageInput {
+  """
+  UUIDs of the content labeled as optional in this Stage. The same rules as for updateStage apply.
+  """
+  optionalContents: [UUID!]!
+
+  """
+  UUIDs of the content labeled as required in this Stage. The same rules as for updateStage apply.
+  """
+  requiredContents: [UUID!]!
+}
+
+input CreateSubexerciseInput {
+  """
+  Skills and Bloom levels. Its id is ignored. If left out, an existing item keeps its own; when an assessment is created,
+  the next unused entry of the assessment's `items` is taken, in the order exercise, its subexercises, next exercise.
+  """
+  item: ItemInput
+
+  """
+  the id of the item the subexercise belongs to. If the assessment has no such item, a new one is created and the answer
+  holds its id.
+  """
+  itemId: UUID!
+
+  """
+  The number of the exercise on the exercise sheet, may be something such as 2b (optional).
+  """
+  number: String
+
+  """the id of the exercise this subexercise belongs to"""
+  parentExerciseId: UUID!
+
+  """
+  The amount of credits that can be earned on this sub-exercise. (Positive or zero)
+  """
+  totalSubexerciseCredits: Float!
+}
+
+input CreateUmlExerciseInput {
+  courseId: UUID!
+  description: String!
+  gradingRules: String
+  requiredPercentage: Float! = 0.5
+  showSolution: Boolean! = false
+  totalPoints: Int!
+  tutorSolution: UmlDiagramInput
+}
+
+scalar Date @specifiedBy(url: "https://tools.ietf.org/html/rfc3339")
+
+scalar DateTime @specifiedBy(url: "https://scalars.graphql.org/andimarek/date-time.html")
+
+"""
+Filter for date values.
+If multiple filters are specified, they are combined with AND.
+"""
+input DateTimeFilter {
+  """If specified, filters for dates after the specified value."""
+  after: DateTime
+
+  """If specified, filters for dates before the specified value."""
+  before: DateTime
+}
+
+type DocumentRecordSegment implements MediaRecordSegment {
+  """UUID of this segment."""
+  id: UUID!
+
+  """The media record this segment is part of."""
+  mediaRecord: MediaRecord!
+
+  """UUID of the media record this search result references."""
+  mediaRecordId: UUID!
+
+  """Page of the document this search result references."""
+  page: Int!
+
+  """The text snippet of the document this search result references."""
+  text: String!
+
+  """Base64-encoded image thumbnail for this segment."""
+  thumbnail: String!
+
+  """Title of this segment."""
+  title: String
+}
+
+type DocumentSource implements Source {
+  mediaRecordId: UUID!
+  mediaRecords: [MediaRecord!]!
+  page: Int!
+}
+
+"""
+What a user has equipped, as ids of the catalogue. A value is null if nothing is equipped there, and all are null while
+items are switched off or if the user takes no part in gamification.
+"""
+type EquippedItems {
+  profilePictureFrameId: UUID
+  profilePictureId: UUID
+
+  """A colour or a pattern theme; the background of the profile."""
+  themeId: UUID
+  tutorId: UUID
+  userId: UUID!
+}
+
+"""
+A question with a clear, correct answer that can be automatically checked.
+Differs from self-assessment questions in that the user has to enter one of the correct answers and
+the answer is checked automatically.
+"""
+type ExactAnswerQuestion implements Question {
+  """
+  If the answer is case sensitive. If true, the answer is checked case sensitive.
+  """
+  caseSensitive: Boolean!
+
+  """
+  A list of possible correct answers. The user has to enter one of these answers.
+  """
+  correctAnswers: [String!]!
+
+  """
+  Feedback for the question when the user enters a wrong answer, in SlateJS JSON format.
+  """
+  feedback: JSON
+
+  """Optional hint for the question, in SlateJS JSON format."""
+  hint: JSON
+  item: Item!
+
+  """Unique identifier of the question and the id of the corresponding item"""
+  itemId: UUID!
+
+  """
+  Number of the question, i.e., the position of the question in the list of questions.
+  Only relevant if questionPoolingMode is ORDERED.
+  """
+  number: Int!
+
+  """Text of the question, in SlateJS JSON format."""
+  text: JSON!
+
+  """Type of the question."""
+  type: QuestionType!
+}
+
+type Exercise {
+  """Unique identifier of the exercise and the id of the corresponding item"""
+  itemId: UUID!
+
+  """
+  The number of the exercise on the exercise sheet, may be something such as 2 (optional).
+  """
+  number: String
+
+  """Sub-exercises making up the exercise, i.e. parts a),b),c),..."""
+  subexercises: [Subexercise!]!
+
+  """
+  The amount of credits that can be earned on this exercise including all sub-exercises.
+  """
+  totalExerciseCredits: Float!
+
+  """Feedback given by a tutor on the exercise (optional)."""
+  tutorFeedback: String
+}
+
+input ExerciseCompletedInput {
+  """The absolute number of achieved credits."""
+  achievedCredits: Float!
+
+  """
+  List of subexercises that were completed in the exercise. Can be empty, if there are no subexercises within the exercise.
+  """
+  completedSubexercises: [SubexerciseCompletedInput]!
+
+  """ID of the exercise."""
+  itemId: UUID!
+}
+
+type ExerciseGrading {
+  """
+  The absolute number of achieved credits on the exercise: the sum of the subexercises graded so far, if it has any.
+  """
+  achievedCredits: Float!
+
+  """ID of the exercise."""
+  itemId: UUID!
+
+  """ID of the student the exercise-grading belongs to."""
+  studentId: UUID!
+
+  """
+  List of subexercise-gradings for each graded subexercise in the exercise. Can be empty, if there are no subexercises within the exercise.
+  """
+  subexerciseGradings: [SubexerciseGrading]!
+}
+
+type File {
+  """
+  Always saves the file under its name; it is never opened in the browser.
+  """
+  downloadUrl: String
+  id: UUID!
+  name: String!
+  uploadUrl: String
+
+  """
+  False until the server has received the file; there is no downloadUrl before that.
+  """
+  uploaded: Boolean!
+}
+
+"""
+A flashcard is a set of two or more sides. Each side has a label and a text.
+The label is used to specify which side of the flashcard is being shown to the user first for learning
+and which sides he has to guess.
+"""
+type Flashcard {
+  item: Item!
+
+  """
+  Unique identifier of this flashcard, which is the id of the corresponding item
+  """
+  itemId: UUID!
+
+  """List of sides of this flashcard."""
+  sides: [FlashcardSide!]!
+
+  """
+  Progress data of the flashcard, specific to given users.
+  If userId is not provided, the progress data of the current user is returned.
+  """
+  userProgressData: FlashcardProgressData!
+}
+
+"""Feedback for the logFlashcardLearned mutation."""
+type FlashcardLearnedFeedback {
+  """Progress of the whole flashcard set."""
+  flashcardSetProgress: FlashcardSetProgress!
+
+  """Next date when the flashcard should be learned again."""
+  nextLearnDate: DateTime!
+
+  """Whether the flashcard was learned correctly."""
+  success: Boolean!
+}
+
+type FlashcardOutput {
+  flashcard: Flashcard!
+}
+
+type FlashcardProgressData {
+  """
+  The date the user learned the flashcard.
+  This is null it the user has not learned the content item once.
+  """
+  lastLearned: DateTime
+
+  """The learning interval in days for the content item."""
+  learningInterval: Int
+
+  """
+  The next time the content should be learned.
+  Calculated using the date the user completed the content item and the learning interval.
+  This is null if the user has not completed the content item once.
+  """
+  nextLearn: DateTime
+}
+
+type FlashcardProgressDataLog {
+  """The id of the Log"""
+  id: UUID
+
+  """The date the user learned the flashcard."""
+  learnedAt: DateTime!
+
+  """Whether the user knew the flashcard or not."""
+  success: Boolean!
+}
+
+"""
+A set of flashcards. A flashcard set belongs to exactly one assessment. Therefore, the uuid of the assessment
+also serves as the identifier of a flashcard set.
+"""
+type FlashcardSet {
+  """
+  The uuid of the assessment this flashcard set belongs to.
+  This also serves as the identifier of this flashcard set.
+  """
+  assessmentId: UUID!
+
+  """The content this FlashcardSet belongs to."""
+  content: Content
+
+  """Id of the course this flashcard set belongs to."""
+  courseId: UUID!
+
+  """List of flashcards in this set."""
+  flashcards: [Flashcard!]!
+}
+
+"""
+A set of flashcards, flashcard related fields are stored in the flashcard service.
+"""
+type FlashcardSetAssessment implements Assessment & Content {
+  """
+  The progress of processing the assessment. In particular when processing is done,
+  the assessment's task contents will have been indexed for search.
+  """
+  aiProcessingProgress: AiEntityProcessingProgress!
+
+  """Assessment metadata"""
+  assessmentMetadata: AssessmentMetadata!
+
+  """The FlashcardSet of the assessment."""
+  flashcardSet: FlashcardSet
+
+  """ID of the content"""
+  id: UUID!
+
+  """
+  For the current user, returns true if this content could be worked on by the user (i.e. it is not locked), false
+  if content is not available to be worked on (e.g. because previous stage has not been completed)
+  """
+  isAvailableToBeWorkedOn: Boolean!
+
+  """the items that belong to the Flashcard"""
+  items: [Item!]!
+
+  """Metadata of the content"""
+  metadata: ContentMetadata!
+
+  """Progress data of the specified user."""
+  progressDataForUser(userId: UUID!): UserProgressData!
+
+  """
+  If this content is part of a stage (of a section) and is required to be completed, this field is set to true.
+  If the content is optional or not part of a stage, this field is false.
+  """
+  required: Boolean!
+
+  """Tags suggested for this assessment by the AI system."""
+  suggestedTags: [String!]!
+
+  """Progress data of the content for the current user."""
+  userProgressData: UserProgressData!
+}
+
+type FlashcardSetMutation {
+  """ID of the flashcard set that is being modified."""
+  assessmentId: UUID!
+
+  """
+  Creates a new flashcard and its associated item by internally fetching and mutating the assessment with the new
+  item provided. The created item's id is then used to create the flashcard.
+  """
+  createFlashcard(assessmentId: UUID!, flashcardInput: CreateFlashcardInputWithoutItem!, item: CreateItemInput!): FlashcardOutput!
+
+  """
+  Deletes the flashcard with the specified ID. Throws an error if the flashcard does not exist.
+  """
+  deleteFlashcard(id: UUID!): UUID!
+
+  """
+  Updates a flashcard by updating the associated item and the flashcard itself.
+  """
+  updateFlashcard(assessmentId: UUID!, flashcardInput: UpdateFlashcardInput!, item: ItemInput!): FlashcardOutput!
+}
+
+type FlashcardSetProgress {
+  """
+  Percentage of how many flashcards have been learned correctly of the ones that have been learned.
+  """
+  correctness: Float!
+
+  """Percentage of how many flashcards in the set have been learned."""
+  percentageLearned: Float!
+}
+
+type FlashcardSide {
+  """
+  Whether this side is also an answer. Some Flashcards can have their sides be used as both questions or answers for the other sides
+  """
+  isAnswer: Boolean!
+
+  """
+  Whether this side is a question, i.e. should be shown to the user to guess the other sides or not.
+  """
+  isQuestion: Boolean!
+
+  """
+  Label of this flashcard side. E.g. "Front" or "Back", or "Question" or "Answer".
+  """
+  label: String!
+
+  """Text of this flashcard side as rich text in SlateJS json."""
+  text: JSON!
+}
+
+input FlashcardSideInput {
+  """
+  Whether this side is also an answer. Some Flashcards can have their sides be used as both questions or answers for the other sides
+  """
+  isAnswer: Boolean!
+
+  """
+  Whether this side is a question, i.e. should be shown to the user to guess the other sides or not.
+  """
+  isQuestion: Boolean!
+
+  """
+  Label of this flashcard side. E.g. "Front" or "Back", or "Question" or "Answer".
+  """
+  label: String!
+
+  """Text of this flashcard side."""
+  text: JSON!
+}
+
+type Forum {
+  courseId: UUID!
+  id: UUID!
+
+  """
+  The current tutors and administrators of the course. Names say nothing about this, since anybody can choose one.
+  """
+  staff: [ForumStaffMember!]!
+  threads: [Thread!]!
+
+  """
+  Who can be mentioned in posts: the tutors and administrators of the course, and those other current members who have
+  written in this forum under their own name. Somebody who has only written anonymously, or not at all, is not listed.
+  """
+  userIds: [UUID!]!
+}
+
+type ForumActivityEntry {
+  courseId: UUID
+  creationTime: DateTime!
+  post: Post
+  thread: Thread!
+}
+
+type ForumStaffMember {
+  role: UserRoleInCourse!
+  userId: UUID!
+}
+
+enum Gamification {
+  ADAPTIVE_GAMIFICATION_ENABLED
+  ALL_GAMIFICATION_DISABLED
+  GAMIFICATION_ENABLED
+}
+
+enum GamificationCategory {
+  ALTRUISM
+  ASSISTANCE
+  CUSTOMIZATION
+  IMMERSION
+  INCENTIVE
+  PROGRESSION
+  RISK_REWARD
+  SOCIALIZATION
+}
+
+type GamificationCategoryRecommendation {
+  category: GamificationCategory!
+  requestFeedback: Boolean!
+}
+
+input GenerateMediaRecordLinksInput {
+  contentId: UUID!
+}
+
+type GitCredential {
+  cloneUrl: Url!
+  command: String!
+  expiresAt: DateTime!
+  token: String!
+  username: String!
+}
+
+enum GlobalUserRole {
+  COURSE_CREATOR
+  SUPER_USER
+}
+
+"""
+A grading contains a user's achieved credits on an assignment and its exercises and subexercises.
+"""
+type Grading {
+  """
+  The absolute number of achieved credits on the assignment. Null as long as not everything is graded.
+  """
+  achievedCredits: Float
+
+  """ID of the assignment."""
+  assessmentId: UUID!
+
+  """The date and time of when the tutor corrected the assignment."""
+  date: DateTime
+
+  """
+  List of exercise-gradings for each exercise in the assignment that is graded at least partly. Can be empty, if there are no exercises within the assignment.
+  """
+  exerciseGradings: [ExerciseGrading!]
+
+  """The user this grading belongs to."""
+  student: PublicUserInfo
+
+  """ID of the student the grading belongs to."""
+  studentId: UUID!
+}
+
+"""Credits of one student."""
+input GradingInput {
+  """
+  Credits on the whole assignment, between 0 and its total credits. Null removes the grading. Only for assignments
+  without exercises; otherwise the credits are the sum of the items.
+  """
+  achievedCredits: Float
+
+  """Items that are left out stay as they are."""
+  items: [ItemGradingInput!]! = []
+
+  """A student of the course."""
+  studentId: UUID!
+}
+
+interface HasGoal {
+  completed: Boolean!
+  completedCount: Int
+  courseId: UUID!
+  description: String!
+  requiredCount: Int
+  trackingEndTime: DateTime
+  trackingStartTime: DateTime
+  userId: UUID!
+}
+
+input HexadAnswerInput {
+  """From 1, strongly disagree, to 7, strongly agree."""
+  agreement: Int!
+  statement: HexadStatement!
+}
+
+"""
+The statements of Hexad-12, the short version of the Gamification User Types Hexad scale (Krath, Altmeyer, Tondello and
+Nacke 2023, https://doi.org/10.1145/3544548.3580968), two for each type. The names contain the numbers of the authors.
+"""
+enum HexadStatement {
+  ACHIEVER_2
+  ACHIEVER_4
+  DISRUPTOR_3
+  DISRUPTOR_4
+  FREE_SPIRIT_1
+  FREE_SPIRIT_3
+  PHILANTHROPIST_1
+  PHILANTHROPIST_4
+  PLAYER_2
+  PLAYER_4
+  SOCIALISER_2
+  SOCIALISER_4
+}
+
+type HintResponse {
+  hint: String!
+}
+
+type IdeLaunch {
+  url: Url!
+}
+
+type InfoThread implements Thread {
+  """
+  True if the author asked to stay anonymous. Then everybody else sees a random id as author, the same one for all
+  anonymous posts of that person in the thread.
+  """
+  anonymous: Boolean!
+  creationTime: DateTime!
+  creatorId: UUID!
+  id: UUID!
+  info: Post!
+  numberOfPosts: Int!
+  posts: [Post!]!
+  threadContentReference: ThreadContentReference
+  title: String!
+}
+
+input IngestMediaRecordInput {
+  """UUID of the media record of this document."""
+  id: UUID!
+}
+
+input InputForum {
+  courseId: UUID!
+  id: UUID!
+}
+
+input InputInfoThread {
+  forumId: UUID!
+  info: InputPost!
+  threadContentReference: InputThreadContentReferenceOnCreate
+  title: String!
+}
+
+input InputPost {
+  """
+  Hides the author from everybody else. Only for new posts and threads, and only if the setting
+  "media.forum.anonymous-posts" allows it.
+  """
+  anonymous: Boolean! = false
+  content: String!
+  id: UUID
+  reference: UUID
+  threadId: UUID
+}
+
+input InputQuestionThread {
+  answer: InputPost
+  forumId: UUID!
+  question: InputPost!
+  threadContentReference: InputThreadContentReferenceOnCreate
+  title: String!
+}
+
+input InputResult {
+  assessmentId: UUID!
+  courseId: UUID!
+  id: UUID!
+  results: [InputTaskResult!]!
+  status: Status!
+}
+
+input InputSubmissionExercise {
+  endDate: DateTime!
+  tasks: [InputTask]
+}
+
+input InputSubmissionSolution {
+  courseId: UUID!
+  submissionExerciseId: UUID!
+}
+
+input InputTask {
+  itemId: UUID!
+  maxScore: Int!
+  name: String!
+  number: Int!
+}
+
+input InputTaskResult {
+  itemId: UUID!
+
+  """
+  Null takes back a score entered before. Tasks that are not in the list keep theirs.
+  """
+  score: Int
+}
+
+input InputTaskWithoutItem {
+  maxScore: Int!
+  name: String!
+  number: Int!
+}
+
+input InputThreadContentReference {
+  contentId: UUID!
+  pageNumber: Int
+  threadId: UUID!
+  timeStampSeconds: Int
+}
+
+input InputThreadContentReferenceOnCreate {
+  contentId: UUID!
+  pageNumber: Int
+  timeStampSeconds: Int
+}
+
+"""
+Filter for integer values.
+If multiple filters are specified, they are combined with AND.
+"""
+input IntFilter {
+  """An integer value to match exactly."""
+  equals: Int
+
+  """If specified, filters for values greater than to the specified value."""
+  greaterThan: Int
+
+  """If specified, filters for values less than to the specified value."""
+  lessThan: Int
+}
+
+type Inventory {
+  items: [UserItem!]!
+  unspentPoints: Int!
+  userId: UUID!
+}
+
+"""
+An item is a part of an assessment. Based on students' performances on items the SkillLevel Service estimates a students knowledge.
+An item is something like a question in a quiz, a flashcard of a flashcard set.
+"""
+type Item {
+  """The Level of Blooms Taxonomy the item belongs to"""
+  associatedBloomLevels: [BloomLevel!]!
+
+  """The skills or the competencies the item belongs to."""
+  associatedSkills: [Skill!]!
+
+  """the id of the item"""
+  id: UUID!
+}
+
+"""
+Credits of one student on a subexercise, or on an exercise without subexercises.
+"""
+input ItemGradingInput {
+  """
+  Between 0 and the credits of the item. Null means not graded, and removes credits entered before.
+  """
+  achievedCredits: Float
+
+  """ID of the subexercise, or of an exercise without subexercises."""
+  itemId: UUID!
+}
+
+input ItemInput {
+  """The Level of Blooms Taxonomy the item belongs to"""
+  associatedBloomLevels: [BloomLevel!]!
+
+  """The skills or the competencies the item belongs to."""
+  associatedSkills: [SkillInput!]!
+
+  """might be empty if a new item is created"""
+  id: UUID
+}
+
+scalar JSON @specifiedBy(url: "https://www.json.org/json-en.html")
+
+type Leaderboard {
+  id: ID!
+  period: Period
+  startDate: Date
+  title: String
+  userScores: [UserScore!]
+}
+
+type LectureQuestionResponse {
+  answer: String!
+  sources: [Source!]!
+}
+
+scalar LocalTime
+
+input LogAssignmentCompletedInput {
+  """The absolute number of achieved credits."""
+  achievedCredits: Float!
+
+  """ID of the assignment."""
+  assessmentId: UUID!
+
+  """
+  List of exercises that were completed in the assignment. Can be empty, if there are no exercises within the assignment.
+  """
+  completedExercises: [ExerciseCompletedInput]!
+
+  """
+  The student who completed the assignment. Refused if left out, because a tutor has no result of their own.
+  """
+  studentId: UUID
+}
+
+input LogFlashcardLearnedInput {
+  """The id of the flashcard that was learned."""
+  flashcardId: UUID!
+
+  """If the user knew the flashcard or not."""
+  successful: Boolean!
+}
+
+input LogFlashcardSetLearnedInput {
+  """The id of the flashcard that was learned."""
+  flashcardSetId: UUID!
+
+  """The percentage of flashcards in the set that the user knew."""
+  percentageSuccess: Float!
+
+  """The id of the user that learned the flashcard."""
+  userId: UUID!
+}
+
+type MediaContent implements Content {
+  """
+  The progress of processing the media content. In particular when processing is done,
+  links between segments of the content's media records will have been created (the ones
+  which can be retrieved via the MediaContent.segmentLinks field).
+  """
+  aiProcessingProgress: AiEntityProcessingProgress!
+
+  """ID of the content"""
+  id: UUID!
+
+  """
+  For the current user, returns true if this content could be worked on by the user (i.e. it is not locked), false
+  if content is not available to be worked on (e.g. because previous stage has not been completed)
+  """
+  isAvailableToBeWorkedOn: Boolean!
+
+  """The media records linked to this media content."""
+  mediaRecords: [MediaRecord!]!
+
+  """Metadata of the content"""
+  metadata: ContentMetadata!
+
+  """Progress data of the specified user."""
+  progressDataForUser(userId: UUID!): UserProgressData!
+
+  """
+  If this content is part of a stage (of a section) and is required to be completed, this field is set to true.
+  If the content is optional or not part of a stage, this field is false.
+  """
+  required: Boolean!
+
+  """
+  Links between segments of the media records that are part of this media content.
+  A link is created if the segments show the same thing, i.e. a video segment and a
+  PDF page are linked if the graphics match (i.e. the PDF is shown on-screen in the
+  video.)
+  """
+  segmentLinks: [MediaRecordSegmentLink!]!
+
+  """Progress data of the content for the current user."""
+  userProgressData: UserProgressData!
+}
+
+type MediaRecord {
+  """The progress of the AI processing of this media record's content."""
+  aiProcessingProgress: AiEntityProcessingProgress!
+
+  """
+  Like downloadUrl, but the browser saves the file under the name of the record instead of opening it. Null whenever
+  downloadUrl is empty.
+  """
+  attachmentUrl: String
+
+  """
+  Returns a closed captions string formatted in WebVTT format for the media record if it is of type video,
+  returns null otherwise.
+  """
+  closedCaptions: String
+
+  """IDs of the MediaContents this media record is associated with"""
+  contentIds: [UUID!]!
+
+  """
+  Content type of the uploaded file. Null while no file has been received.
+  """
+  contentType: String
+
+  """
+  Returns the contents this media record is linked to. If the user does not have access to a particular
+  content, null will be returned in its place.
+  """
+  contents: [Content]!
+
+  """Ids of the courses this MediaRecord is associated with"""
+  courseIds: [UUID!]!
+
+  """User ID of the creator of the media record."""
+  creatorId: UUID!
+
+  """
+  Temporary download url for the media record. Empty without a file, and for students as long as no content that shows it
+  is available.
+  """
+  downloadUrl: String!
+
+  """
+  Length of a video or audio file. Null until the file has been processed, or if AI processing is switched off.
+  """
+  durationSeconds: Float
+
+  """
+  Size of the uploaded file in bytes. Null while no file has been received.
+  """
+  fileSize: Float
+
+  """ID of the media record"""
+  id: UUID!
+
+  """
+  Temporary download url for the media record which can only be used from within the system.
+  (This is necessary because the MinIO pre-signed URLs cannot be changed, meaning we cannot use the same URL for both
+  internal and external access because the hostname changes.)
+  """
+  internalDownloadUrl: String!
+
+  """
+  Temporary upload url for the media record which can only be used from within the system.
+  (This is necessary because the MinIO pre-signed URLs cannot be changed, meaning we cannot use the same URL for both
+  internal and external access because the hostname changes.)
+  """
+  internalUploadUrl: String!
+
+  """Name of the media record"""
+  name: String!
+
+  """
+  Number of pages of a document. Null until the file has been processed, or if AI processing is switched off.
+  """
+  pageCount: Int
+
+  """Returns the segments this media record consists of."""
+  segments: [MediaRecordSegment!]!
+
+  """
+  Temporary download url for the media record where, if the media record is uploaded in a non-standardized format, a
+  converted version of that file is served.
+  
+  For documents, this is a PDF version of the document.
+  
+  May be NULL if no standardized version is available.
+  """
+  standardizedDownloadUrl: String
+
+  """Tags suggested for this media record by the AI system."""
+  suggestedTags: [String!]!
+
+  """
+  Gets a short summary/overview of the contents of the media record. Returns a list of strings,
+  where each string can be treated as a paragraph.
+  If no summary is available, returns an empty list.
+  """
+  summary: [String!]!
+
+  """Type of the media record"""
+  type: MediaType!
+  uploadUrl: String! @deprecated(reason: "Always empty. Use createMediaRecordUpload, which knows the size of the file.")
+
+  """The progress data of the given user for this medium."""
+  userProgressData: MediaRecordProgressData!
+}
+
+type MediaRecordProgressData {
+  """
+  Date on which the medium was worked on by the user.
+  This is null if the medium has not been worked on by the user.
+  """
+  dateWorkedOn: DateTime
+
+  """Whether the medium has been worked on by the user."""
+  workedOn: Boolean!
+}
+
+interface MediaRecordSegment {
+  """UUID of this segment."""
+  id: UUID!
+
+  """UUID of the media record this segment is part of."""
+  mediaRecordId: UUID!
+
+  """Base64-encoded image thumbnail for this segment."""
+  thumbnail: String!
+
+  """Title of this segment."""
+  title: String
+}
+
+type MediaRecordSegmentLink {
+  segment1: MediaRecordSegment!
+  segment2: MediaRecordSegment!
+}
+
+type MediaRecordSegmentSemanticSearchResult implements SemanticSearchResult {
+  """The media record segment this search result is referencing."""
+  mediaRecordSegment: MediaRecordSegment!
+
+  """The similarity score of the search result."""
+  score: Float!
+}
+
+"""The type of the media record"""
+enum MediaType {
+  AUDIO
+  DOCUMENT
+  IMAGE
+  PRESENTATION
+  URL
+  VIDEO
+}
+
+type MemberMatch {
+  """As it was typed."""
+  entry: String!
+  foundBy: UserAttribute!
+  userId: UUID!
+}
+
+type MultipleChoiceAnswer {
+  """Identifies the answer in `QuestionAnswerInput.selectedAnswerIds`."""
+  answerId: UUID!
+
+  """Text of the answer, in SlateJS JSON format."""
+  answerText: JSON!
+
+  """Whether the answer is correct or not."""
+  correct: Boolean!
+
+  """
+  Feedback for when the user selects this answer, in SlateJS JSON format.
+  """
+  feedback: JSON
+}
+
+input MultipleChoiceAnswerInput {
+  """Text of the answer, in SlateJS JSON format."""
+  answerText: JSON!
+
+  """Whether the answer is correct or not."""
+  correct: Boolean!
+
+  """
+  Feedback for when the user selects this answer, in SlateJS JSON format.
+  """
+  feedback: JSON
+}
+
+"""
+Multiple choice question, i.e., a question with multiple answers of which the user has to select the correct ones.
+"""
+type MultipleChoiceQuestion implements Question {
+  """List of answers."""
+  answers: [MultipleChoiceAnswer!]!
+
+  """Optional hint for the question, in SlateJS JSON format."""
+  hint: JSON
+  item: Item!
+
+  """Unique identifier of the question and the id of the corresponding item"""
+  itemId: UUID!
+
+  """
+  Number of the question, i.e., the position of the question in the list of questions.
+  Only relevant if questionPoolingMode is ORDERED.
+  """
+  number: Int!
+
+  """
+  How many answers the user has to select. This is computed from the list of answers.
+  """
+  numberOfCorrectAnswers: Int!
+
+  """Text of the question, in SlateJS JSON format."""
+  text: JSON!
+
+  """Type of the question."""
+  type: QuestionType!
+}
+
+type Mutation {
+  """
+  Adds several people to a course with the same role. Each entry is the user name, the e-mail address or the id of a user
+  and must match exactly, except for case. An entry with "@" is an e-mail address, and only addresses that their owner has
+  confirmed are found. At most 1000 entries. Those that are found are added even if others are not.
+  Fails with the code `USER_DIRECTORY_UNAVAILABLE`, without adding anybody, if users cannot be looked up at the moment.
+  🔒 The calling user must be an admin in this course to perform this action.
+  """
+  addCourseMembers(courseId: UUID!, role: UserRoleInCourse!, users: [String!]!): AddedCourseMembers!
+
+  """adds post to a Thread"""
+  addPost(post: InputPost!): Post
+
+  """add Thread to MediaRecord"""
+  addThreadToContent(threadContentReference: InputThreadContentReference!): ThreadContentReference
+
+  """
+  `itemId` is the id in the catalogue. Fails with the code NOT_ENOUGH_COINS or ALREADY_OWNED.
+  """
+  buyItem(itemId: UUID!): Inventory
+
+  """
+  Tells the server that the upload to the address from createMediaRecordUpload is finished, so that the file is used at once. Without this
+  call the server notices the file by itself, but later. Fails with the code UPLOAD_NOT_FOUND, FILE_TOO_LARGE or
+  FILE_TYPE_NOT_ALLOWED; in the last two cases the file is deleted.
+  🔒 The user must be allowed to change the media record.
+  """
+  confirmMediaRecordUpload(id: UUID!): MediaRecord!
+
+  """
+  Like confirmMediaRecordUpload, for a file made with createExerciseFile or createSolutionFile. A rejected file is
+  removed from the exercise or solution.
+  🔒 The user must be an administrator of the course for a file of an exercise, or the owner of the solution.
+  """
+  confirmSubmissionFileUpload(fileId: UUID!): File!
+
+  """
+  Creates a new assignment assessment and a new, linked assignment with the given properties.
+  """
+  createAssignmentAssessment(assessmentInput: CreateAssessmentInput!, assignmentInput: CreateAssignmentInput!): AssignmentAssessment!
+
+  """
+  Creates a new chapter with the given input and returns the created chapter.
+  The course id must be a course id of an existing course.
+  🔒 The user must be an admin in this course to perform this action.
+  """
+  createChapter(input: CreateChapterInput!): Chapter!
+
+  """
+  Creates a new course with the given input and returns the created course.
+  """
+  createCourse(input: CreateCourseInput!): Course!
+
+  """
+  Adds a file to an exercise. Upload it to the returned uploadUrl, which takes only a file of exactly this size (in bytes).
+  🔒 The user must be an administrator of the course the exercise is in to perform this action.
+  """
+  createExerciseFile(assessmentId: UUID!, fileSize: Float!, name: String!): File
+
+  """
+  Creates a new flashcard set assessment and a new, linked flashcard set with the given properties.
+  """
+  createFlashcardSetAssessment(assessmentInput: CreateAssessmentInput!, flashcardSetInput: CreateFlashcardSetInput!): FlashcardSetAssessment
+
+  """create info thread"""
+  createInfoThread(thread: InputInfoThread!): InfoThread
+
+  """Creates a new media content and links the given media records to it."""
+  createMediaContentAndLinkRecords(contentInput: CreateMediaContentInput!, mediaRecordIds: [UUID!]!): MediaContent!
+
+  """
+  Creates a new media record
+  🔒 The user must have the "course-creator" role to perform this action.
+  🔒 If the mediaRecord is associated with courses the user must be an administrator of all courses or a super-user.
+  """
+  createMediaRecord(input: CreateMediaRecordInput!): MediaRecord!
+
+  """
+  Returns a temporary address to upload the file of the record to, with HTTP PUT. It works for one file of exactly this size
+  (in bytes). A file the record has already is replaced once the new one is accepted. Fails with the code FILE_TOO_LARGE,
+  or USED_IN_OTHER_COURSE.
+  🔒 The user must be an administrator of all courses of the record, or its creator while it is in no course.
+  """
+  createMediaRecordUpload(fileSize: Float!, id: UUID!): String!
+
+  """
+  Adds the specified user to the specified course with the specified role. Fails if the user does not exist.
+  🔒 The calling user must be an admin in this course to perform this action.
+  """
+  createMembership(input: CourseMembershipInput!): CourseMembership!
+
+  """
+  Course admin. Creates content, assignment (CODE_ASSIGNMENT), exercise and the three staff repositories.
+  """
+  createProgrammingAssessment(assessmentInput: CreateAssessmentInput!, input: CreateProgrammingExerciseInput!): AssignmentAssessment!
+
+  """create question thread"""
+  createQuestionThread(thread: InputQuestionThread!): QuestionThread
+
+  """
+  Creates a new quiz assessment and a new, linked quiz with the given properties.
+  """
+  createQuizAssessment(assessmentInput: CreateAssessmentInput!, quizInput: CreateQuizInput!): QuizAssessment!
+
+  """Creates a new section in a chapter."""
+  createSection(input: CreateSectionInput!): Section!
+
+  """
+  Adds a file to a solution. Upload it to the returned uploadUrl, which takes only a file of exactly this size (in bytes).
+  Fails with the code LIMIT_REACHED if the student has handed in too many files or too much, and with ALREADY_GRADED if the
+  solution has a published result.
+  """
+  createSolutionFile(assessmentId: UUID!, fileSize: Float!, name: String!, solutionId: UUID!): File
+
+  """
+  Creates a new submission exercise assessment and a new, linked submission exercise with the given properties.
+  🔒 The user must be an administrator of the course the chapter is in to perform this action.
+  """
+  createSubmissionAssessment(assessmentInput: CreateAssessmentInput!, submissionExerciseInput: InputSubmissionExercise!): SubmissionAssessment!
+
+  """Creates a new UML Assessment and the corresponding UML Exercise."""
+  createUMLAssessment(assessmentInput: CreateAssessmentInput!, createUmlExerciseInput: CreateUmlExerciseInput!): Assessment!
+  currencyReward(points: Int!): Inventory
+  defaultSettings(userId: UUID!): Settings!
+  deleteAllNotifications(userId: UUID!): Int!
+
+  """
+  Deletes an existing chapter, throws an error if no chapter with the given id exists.
+  🔒 The user must be an admin in this course to perform this action.
+  """
+  deleteChapter(id: UUID!): UUID!
+
+  """
+  Deletes an existing course, throws an error if no course with the given id exists.
+  🔒 The user must be an admin in this course to perform this action.
+  """
+  deleteCourse(id: UUID!): UUID!
+
+  """
+  deletes exercise file with the given id
+  🔒 The user must be an administrator of the course the exercise is in to perform this action.
+  """
+  deleteExerciseFile(assessmentId: UUID!, fileId: UUID!): File
+
+  """Delete a flashcard set together with its content."""
+  deleteFlashcardSet(assessmentId: UUID!): UUID! @deprecated(reason: "Use mutateContent.deleteContent, which has the same effect.")
+
+  """
+  Deletes the media record with the given UUID. Fails with the code USED_IN_OTHER_COURSE if only that is in the way; then
+  removeMediaRecordsFromCourse takes it out of one course.
+  🔒 If the mediaRecord is associated with courses the user must be an administrator of all of them.
+  """
+  deleteMediaRecord(id: UUID!): UUID!
+
+  """
+  Removes the specified user's access to the specified course.
+  🔒 The calling user must be an admin in this course to perform this action.
+  """
+  deleteMembership(input: CourseMembershipInput!): CourseMembership!
+
+  """
+  The same for the current user. Fails with the code FEATURE_DISABLED unless the setting `user.self-deletion` is on, and with
+  the code SOLE_COURSE_ADMINISTRATOR while a course has no other administrator.
+  """
+  deleteMyAccount: UserDeletion!
+  deleteOneNotification(notificationId: UUID!, userId: UUID!): Int!
+
+  """delete post"""
+  deletePost(postId: UUID!): Post
+
+  """Delete a quiz together with its content."""
+  deleteQuiz(assessmentId: UUID!): UUID! @deprecated(reason: "Use mutateContent.deleteContent, which has the same effect.")
+
+  """
+  Deletes a file of a solution. Fails with the code ALREADY_GRADED if the solution has a published result.
+  """
+  deleteSolutionFile(fileId: UUID!, solutionId: UUID!): File
+
+  """delete thread"""
+  deleteThread(threadId: UUID!): Thread
+  deleteTutorChat(id: UUID!): UUID!
+
+  """
+  Deletes the data of a user in the whole application, and the account itself if MEITREX is allowed to manage accounts.
+  Cannot be undone. Only for super users, and not for themselves; fails with the code LAST_SUPER_USER for the last one.
+  """
+  deleteUser(userId: UUID!): UserDeletion!
+
+  """downvote the post by the user"""
+  downvotePost(postId: UUID!): Post
+
+  """
+  `itemId` is the id in the catalogue. Replaces what is equipped in the same place.
+  """
+  equipItem(itemId: UUID!): Inventory
+  evaluatePlayerHexadScore(input: PlayerAnswerInput!, userId: UUID!): PlayerHexadScore!
+
+  """
+  Generates a hint for a quiz question from the material of its course. The hint does not contain the solution.
+  Students get one only while the quiz is open to them and, if its questions are drawn at random, for the questions they got.
+  """
+  generateHint(questionId: UUID!): HintResponse!
+
+  """Owner for a student repository, staff for the staff repositories."""
+  gitCredential(repositoryId: UUID!): GitCredential!
+
+  """`itemId` is the id in the catalogue. Only for super users."""
+  itemReward(itemId: UUID!): Inventory
+
+  """Lets the current user join a course as a student."""
+  joinCourse(courseId: UUID!): CourseMembership!
+
+  """
+  Lets the current user leave a course. Returns the membership that was deleted.
+  """
+  leaveCourse(courseId: UUID!): CourseMembership!
+
+  """
+  Saves the complete grading of one student; exercises that are left out count as 0 credits.
+  🔒 The user must be a tutor in the course the assignment is in to perform this action.
+  """
+  logAssignmentCompleted(input: LogAssignmentCompletedInput!): AssignmentCompletedFeedback! @deprecated(reason: "Use saveGradings, which can save several students and incomplete gradings.")
+
+  """
+  Logs that a user has learned a flashcard. Refused for students while the content is locked.
+  🔒 The user must be enrolled in the course the flashcard set is in to perform this action.
+  """
+  logFlashcardLearned(input: LogFlashcardLearnedInput!): FlashcardLearnedFeedback!
+
+  """
+  Logs that a media has been worked on by the current user.
+  See https://gits-enpro.readthedocs.io/en/latest/dev-manuals/gamification/userProgress.html
+  
+  Possible side effects:
+  When all media records of a content have been worked on by a user,
+  a user-progress event is emitted for the content.
+  🔒 The user must be allowed to open the file, otherwise the call fails with the code NOT_AVAILABLE.
+  """
+  logMediaRecordWorkedOn(mediaRecordId: UUID!): MediaRecord!
+
+  """
+  Log that a quiz is completed, with a result judged by the client.
+  Refused for students, except where the setting `quiz.server-side-correction.enabled` is off and
+  `quiz.client-reported-results.enabled` is on. Use `submitQuizAnswers` instead.
+  Students must have the content unlocked and, in a RANDOM quiz, may only answer `Quiz.selectedQuestions`.
+  🔒 The user must be enrolled in the course the quiz is in to perform this action.
+  """
+  logQuizCompleted(input: QuizCompletedInput!): QuizCompletionFeedback!
+  loginUser(courseId: UUID): UUID
+
+  """Fails with the code NOT_ENOUGH_COINS."""
+  lotteryRun: UserItemComplete
+  markAllRead(userId: UUID!): Int!
+  markOneRead(notificationId: UUID!, userId: UUID!): Int!
+
+  """
+  Modify an assignment.
+  🔒 The user must be an admin in the course the assignment is in to perform this action.
+  """
+  mutateAssignment(assessmentId: UUID!): AssignmentMutation!
+
+  """
+  Modify Content
+  🔒 The user must have admin access to the course containing the section to perform this action.
+  """
+  mutateContent(contentId: UUID!): ContentMutation!
+
+  """
+  Modify a flashcard set.
+  🔒 The user must be an admin the course the flashcard set is in to perform this action.
+  """
+  mutateFlashcardSet(assessmentId: UUID!): FlashcardSetMutation!
+
+  """
+  Modify a quiz.
+  🔒 The user must be an admin the course the quiz is in to perform this action.
+  """
+  mutateQuiz(assessmentId: UUID!): QuizMutation!
+
+  """
+  Modify the section with the given id.
+  🔒 The user must have admin access to the course containing the section to perform this action.
+  """
+  mutateSection(sectionId: UUID!): SectionMutation!
+
+  """
+  changes a submission exercise and its tasks
+  🔒 The user must be an administrator of the course the exercise is in to perform this action.
+  """
+  mutateSubmission(assessmentId: UUID!): SubmissionMutation!
+
+  """
+  Modify an UML exercise.
+  🔒 The user must be an admin in the course the assignment is in to perform this action.
+  """
+  mutateUmlExercise(assessmentId: UUID!): UmlExerciseMutation!
+
+  """
+  Course admin. New builds for all counted submissions, for example after a change of the tests.
+  """
+  rebuildProgrammingExercise(assessmentId: UUID!): Int!
+
+  """🔒 super-user"""
+  rebuildSearchIndex: AiStatus!
+
+  """
+  Removes records from a course and from all contents of this course. Other courses that use them are not affected.
+  Returns the given ids.
+  🔒 The user must be an administrator of the course.
+  """
+  removeMediaRecordsFromCourse(courseId: UUID!, mediaRecordIds: [UUID!]!): [UUID!]!
+  renameTutorChat(id: UUID!, title: String!): TutorChat!
+
+  """
+  Builds HEAD if it has no build, or repeats a build that ended in ERROR. Owner or staff.
+  """
+  requestProgrammingBuild(repositoryId: UUID!): ProgrammingSubmission!
+
+  """Goes back to the default, or for a course to the global value."""
+  resetSetting(courseId: UUID, key: String!): AdminSetting!
+
+  """
+  Processes a file again. Refused if nothing speaks for another result (see canRetry), and after 5 times in 24 hours.
+  🔒 tutor in a course of the media record
+  """
+  retryAiProcessing(mediaRecordId: UUID!): AiEntityProcessingProgress!
+
+  """Revokes all tokens of the caller for this exercise."""
+  revokeGitCredentials(assessmentId: UUID!): Boolean!
+
+  """
+  Saves credits of students on an exercise sheet or physical test, for at most 200 students per call. Only the students
+  and items named in the input are touched. Either everything is saved or nothing. A student's progress is updated as
+  soon as everything is graded, and again only when the result changes.
+  Returns the gradings of the named students in the order of the input, also incomplete and empty ones.
+  🔒 The user must be a tutor in the course the assignment is in to perform this action.
+  """
+  saveGradings(assessmentId: UUID!, gradings: [GradingInput!]!): [Grading!]!
+
+  """add Answer to QuestionThread"""
+  selectAnswer(postId: UUID!): QuestionThread!
+
+  """
+  Send the message from the user in the AI ChatBot
+  The message gets preprocessed to be categorized after which a different answer service/logic will be used.
+  """
+  sendMessage(courseId: UUID, userInput: String!): LectureQuestionResponse!
+
+  """
+  Send user feedback regarding recommendation of gamification categories back to the system.
+  """
+  sendRecommendationFeedback(category: GamificationCategory!, feedback: RecommendationUserFeedback!): Boolean!
+  setCurrentUserWidgetSettings(settings: WidgetSettingsInput!): WidgetSettings!
+
+  """
+  For a given MediaContent, sets the linked media records of it to the ones with the given UUIDs.
+  This means that for the content, all already linked media records are removed and replaced by the given ones.
+  🔒 If the mediaRecord is associated with courses the user must be an administrator of at least one of the courses.
+  """
+  setLinkedMediaRecordsForContent(contentId: UUID!, mediaRecordIds: [UUID!]!): [MediaRecord!]!
+
+  """
+  Add the MediaRecords with the given UUIDS to the Course with the given UUID. Students can open them only once a content
+  of the course shows them and is available.
+  🔒 If the mediaRecord is associated with courses the user must be an administrator of at least one of the courses.
+  """
+  setMediaRecordsForCourse(courseId: UUID!, mediaRecordIds: [UUID!]!): [MediaRecord!]!
+
+  """
+  What others see instead of the user name; blank removes it. Fails with the code NICKNAME_TAKEN if somebody else has this
+  nickname or user name, in upper or lower case.
+  """
+  setNickname(nickname: String!): UserInfo!
+
+  """Course admin. Null removes the extension."""
+  setProgrammingExtension(dueDate: DateTime, participationId: UUID!): ProgrammingParticipation!
+
+  """
+  Answers with a URL that contains a secret. Clients open it and never store or log it.
+  """
+  startIdeSession(repositoryId: UUID!): IdeLaunch!
+
+  """
+  Member of the course. Idempotent; creates the repository from the template.
+  """
+  startProgrammingExercise(assessmentId: UUID!): ProgrammingParticipation!
+
+  """
+  Starts a turn, in a new chat if chatId is null. Follow it with the subscription tutorTurn.
+  """
+  startTutorTurn(input: StartTutorTurnInput!): TutorTurn!
+  stopTutorTurn(turnId: UUID!): TutorTurn!
+
+  """
+  Corrects the answers of the current user to a quiz on the server, records the result as progress and returns the correction.
+  Send one entry for each question of `Quiz.selectedQuestions`; questions left out count as answered wrongly.
+  Students must have the content unlocked. In a RANDOM quiz they may only answer the questions selected for them, once: for
+  another attempt, query `selectedQuestions` again.
+  Error codes: NOT_AVAILABLE (locked); QUESTIONS_NOT_LOADED (no questions are selected for the student, for example because
+  the answers have been submitted already) and QUESTION_NOT_SELECTED (others are selected by now): query `selectedQuestions` again.
+  🔒 The user must be enrolled in the course the quiz is in to perform this action.
+  """
+  submitQuizAnswers(input: SubmitQuizAnswersInput!): QuizCorrection!
+
+  """`itemId` is the id in the catalogue."""
+  unequipItem(itemId: UUID!): Inventory
+
+  """
+  Update top-level fields of an assignment. For a CODE_ASSIGNMENT only the required percentage can be changed here; the
+  rest belongs to the programming exercise, see updateProgrammingExercise.
+  🔒 The user must be an admin in the course the assignment belongs to.
+  """
+  updateAssignment(assessmentId: UUID!, input: UpdateAssignmentInput!): Assignment!
+
+  """
+  Updates an existing chapter with the given input and returns the updated chapter.
+  The chapter id must be a chapter id of an existing chapter.
+  🔒 The user must be an admin in this course to perform this action.
+  """
+  updateChapter(input: UpdateChapterInput!): Chapter!
+
+  """
+  Updates an existing course with the given input and returns the updated course.
+  The course id must be a course id of an existing course.
+  🔒 The user must be an admin in this course to perform this action.
+  """
+  updateCourse(input: UpdateCourseInput!): Course!
+
+  """
+  Updates an existing media record with the given UUID. Fails with the code USED_IN_OTHER_COURSE if only that is in the way.
+  🔒 If the mediaRecord is associated with courses the user must be an administrator of all of them.
+  """
+  updateMediaRecord(input: UpdateMediaRecordInput!): MediaRecord!
+
+  """
+  Updates a user's membership in a course with the given input.
+  🔒 The calling user must be an admin in this course to perform this action.
+  """
+  updateMembership(input: CourseMembershipInput!): CourseMembership!
+
+  """update post"""
+  updatePost(post: InputPost!): Post
+
+  """Course admin."""
+  updateProgrammingExercise(assessmentId: UUID!, input: UpdateProgrammingExerciseInput!): ProgrammingExercise!
+
+  """Course admin. Changes regrade all stored results without a new build."""
+  updateProgrammingTestCases(assessmentId: UUID!, input: [ProgrammingTestCaseInput!]!): [ProgrammingTestCase!]!
+
+  """
+  Updates the result for a solution. With the status pending it is a draft that the student does not see, also if it was
+  published before. Any other status publishes it and needs a score for every task, given now or before; otherwise the call
+  fails with the code SCORES_MISSING, names the tasks and saves nothing. The ids of the assessment and course are ignored.
+  🔒 The user must be a tutor in the course the exercise is in to perform this action.
+  """
+  updateResult(result: InputResult!): Result!
+
+  """
+  Puts the sections of a chapter in the given order. The list must contain every section of the chapter exactly once.
+  🔒 The user must have admin access to the course of the chapter to perform this action.
+  """
+  updateSectionOrder(chapterId: UUID!, sectionIds: [UUID!]!): Chapter!
+
+  """🔒 Global: super-user. Course: administrator of the course."""
+  updateSetting(courseId: UUID, key: String!, value: JSON!): AdminSetting!
+  updateSettings(input: SettingsInput!, userId: UUID!): Settings!
+
+  """
+  Creates a solution for an exercise and returns it. Fails with the code LIMIT_REACHED if the student has very many already.
+  """
+  uploadSolution(solution: InputSubmissionSolution!): SubmissionSolution!
+
+  """upvotes the post by the user"""
+  upvotePost(postId: UUID!): Post
+}
+
+type Notification {
+  gamification: Boolean
+  lecture: Boolean
+}
+
+type NotificationData {
+  createdAt: DateTime!
+  description: String!
+  href: String!
+  id: UUID!
+  read: Boolean!
+  title: String!
+}
+
+input NotificationInput {
+  gamification: Boolean
+  lecture: Boolean
+}
+
+type NumericQuestion implements Question {
+  """The correct answer to the question."""
+  correctAnswer: Float!
+
+  """
+  Feedback for the question when the user enters a wrong answer, in SlateJS JSON format.
+  """
+  feedback: JSON
+
+  """Optional hint for the question, in SlateJS JSON format."""
+  hint: JSON
+  item: Item!
+
+  """Unique identifier of the question and the id of the corresponding item"""
+  itemId: UUID!
+
+  """
+  Number of the question, i.e., the position of the question in the list of questions.
+  Only relevant if questionPoolingMode is ORDERED.
+  """
+  number: Int!
+
+  """Text of the question, in SlateJS JSON format."""
+  text: JSON!
+
+  """
+  The tolerance for the correct answer. The user's answer is correct if it is within the tolerance of the correct answer.
+  """
+  tolerance: Float!
+
+  """Type of the question."""
+  type: QuestionType!
+}
+
+"""Specifies the page size and page number for paginated results."""
+input Pagination {
+  """
+  The page number, starting at 0.
+  If not specified, the default value is 0.
+  For values greater than 0, the page size must be specified.
+  If this value is larger than the number of pages, an empty page is returned.
+  """
+  page: Int! = 0
+
+  """
+  The number of elements per page, at most 1000. A list without pagination ends after 1000 elements, too.
+  """
+  size: Int!
+}
+
+"""Return type for information about paginated results."""
+type PaginationInfo {
+  """Whether there is a next page."""
+  hasNext: Boolean!
+
+  """The current page number."""
+  page: Int!
+
+  """The number of elements per page."""
+  size: Int!
+
+  """The total number of elements across all pages."""
+  totalElements: Int!
+
+  """The total number of pages."""
+  totalPages: Int!
+}
+
+enum Period {
+  ALL_TIME
+  MONTHLY
+  WEEKLY
+}
+
+input PlayerAnswerInput {
+  """One for each statement, or none to skip the survey."""
+  answers: [HexadAnswerInput!]!
+  noNotification: Boolean
+}
+
+type PlayerHexadScore {
+  defaultInput: Boolean!
+  scores: [PlayerTypeScore!]!
+}
+
+enum PlayerType {
+  ACHIEVER
+  DISRUPTOR
+  FREE_SPIRIT
+  PHILANTHROPIST
+  PLAYER
+  SOCIALISER
+}
+
+type PlayerTypeScore {
+  type: PlayerType!
+
+  """
+  How strong the type is, from 0 to 100. The types are independent, so the values do not add up to anything.
+  """
+  value: Float!
+}
+
+type Post {
+  """
+  True if the author asked to stay anonymous. Then everybody else sees a random id as author, the same one for all
+  anonymous posts of that person in the thread.
+  """
+  anonymous: Boolean!
+  authorId: UUID!
+  content: String!
+  creationTime: DateTime!
+  downvotedByUsers: [UUID]!
+  edited: Boolean!
+  id: UUID!
+  reference: Post
+  upvotedByUsers: [UUID]!
+}
+
+type ProactiveFeedback {
+  assessmentId: UUID!
+  correctness: Float!
+  createdAt: DateTime!
+  feedbackText: String!
+  id: UUID!
+  success: Boolean!
+}
+
+type ProgrammingExercise {
+  assessmentId: UUID!
+  dueDate: DateTime
+
+  """Number of tests that run now but are shown after the due date."""
+  hiddenTestCount: Int!
+
+  """
+  False when the deployment, the admin setting or the exercise turns EduIDE off.
+  """
+  ideAvailable: Boolean!
+  languageTemplate: String!
+  localClone: Boolean!
+  myParticipation: ProgrammingParticipation
+  policy: SubmissionPolicy!
+
+  """Markdown. Empty for students until the release."""
+  problemStatement: String!
+
+  """
+  The solution has passed all tests once. Until then students cannot start.
+  """
+  ready: Boolean!
+  releaseDate: DateTime
+  scoring: ProgrammingScoring!
+
+  """Staff only."""
+  setup: ProgrammingExerciseSetup
+  shortName: String!
+  totalCredits: Float!
+}
+
+type ProgrammingExerciseSetup {
+  assignmentPaths: [String!]!
+  buildImage: String!
+  buildPhases: [BuildPhase!]!
+  cpuMillis: Int!
+  eduide: Boolean!
+  eduideTemplate: String
+  memoryMb: Int!
+  network: BuildNetwork!
+  participations: [ProgrammingParticipation!]!
+  repositories: [ProgrammingRepository!]!
+  solutionBuild: ProgrammingSubmission
+  templateBuild: ProgrammingSubmission
+  testCases: [ProgrammingTestCase!]!
+  timeoutSeconds: Int!
+}
+
+type ProgrammingLanguageTemplate {
+  defaultImage: String!
+  defaultPhases: [BuildPhase!]!
+  id: String!
+  name: String!
+}
+
+type ProgrammingParticipation {
+  canPush: Boolean!
+
+  """The submission that counts under the scoring rule."""
+  counted: ProgrammingSubmission
+  dueDate: DateTime
+  id: UUID!
+
+  """Why the owner cannot push now, in words for the owner."""
+  pushBlockedReason: String
+  repository: ProgrammingRepository!
+  submissionCount: Int!
+
+  """Newest first."""
+  submissions(first: Int! = 20): [ProgrammingSubmission!]!
+  userId: UUID!
+}
+
+type ProgrammingRepository {
+  cloneUrl: Url!
+  headCommit: String
+  id: UUID!
+  kind: ProgrammingRepositoryKind!
+}
+
+enum ProgrammingRepositoryKind {
+  SOLUTION
+  STUDENT
+  TEMPLATE
+  TESTS
+}
+
+type ProgrammingResult {
+  buildFailed: Boolean!
+
+  """
+  After the penalty. For students from the visible tests until the hidden ones are released, then from all.
+  For staff always from all.
+  """
+  credits: Float!
+
+  """Students get the student log, staff the full one."""
+  log: String
+
+  """Maximum that the shown tests can give."""
+  maxCredits: Float!
+  penalty: Float!
+  tests: [ProgrammingTestResult!]!
+
+  """
+  Tests left out of `tests` because they are not released yet. Never counts NEVER tests for students.
+  """
+  unreleasedTests: Int!
+}
+
+enum ProgrammingScoring {
+  BEST
+  LATEST
+}
+
+type ProgrammingSubmission {
+  build: BuildStatus!
+  commitSha: String!
+  id: UUID!
+  pushedAt: DateTime!
+  result: ProgrammingResult
+}
+
+type ProgrammingTestCase {
+  active: Boolean!
+  displayName: String
+  id: UUID!
+  itemId: UUID
+  name: String!
+  visibility: TestVisibility!
+  weight: Float!
+}
+
+input ProgrammingTestCaseInput {
+  displayName: String
+  id: UUID!
+  itemId: UUID
+  visibility: TestVisibility!
+  weight: Float!
+}
+
+type ProgrammingTestRef {
+  id: UUID!
+  name: String!
+}
+
+type ProgrammingTestResult {
+  durationMs: Int
+  message: String
+  outcome: TestOutcome!
+  testCase: ProgrammingTestRef!
+}
+
+type ProgressLogItem {
+  """
+  Value between 0 and 1 representing the user's correctness on the content item.
+  Can be null as some contents cannot provide a meaningful correctness value.
+  """
+  correctness: Float!
+
+  """How many hints the user used to complete the content item."""
+  hintsUsed: Int!
+
+  """Whether the user completed the content item successfully."""
+  success: Boolean!
+
+  """
+  Time in milliseconds it took the user to complete the content item.
+  Can be null for contents that do not measure completion time.
+  """
+  timeToComplete: Int
+
+  """The date the user completed the content item."""
+  timestamp: DateTime!
+}
+
+"""A setting the user interface needs in order to show or hide features."""
+type PublicSetting {
+  key: String!
+  value: JSON
+}
+
+type PublicUserInfo {
+  id: UUID!
+
+  """Empty for users who have not chosen one."""
+  nickname: String!
+
+  """
+  The name of the account. Null for users with a nickname, which is there to hide it.
+  """
+  userName: String
+}
+
+type Query {
+  PlayerHexadScoreExists(userId: UUID!): Boolean!
+  achievementsByCourseId(courseId: UUID!): [Achievement!]!
+
+  """
+  Of another user only the completed achievements in courses both are in, without counters and start time.
+  """
+  achievementsByUserId(userId: UUID): [Achievement!]!
+
+  """
+  All settings, or with a course id those the course can override.
+  🔒 Global: super-user. Course: administrator of the course.
+  """
+  adminSettings(courseId: UUID): [AdminSetting!]!
+
+  """
+  Files whose processing failed or ended with warnings. 🔒 tutor of the course; without a course: super-user
+  """
+  aiProcessingProblems(courseId: UUID): [AiProcessingProblem!]!
+
+  """🔒 super-user"""
+  aiStatus: AiStatus!
+
+  """
+  Retrieves all proactive feedback for the current user, ordered by most recent first.
+  """
+  allProactiveFeedback: [ProactiveFeedback!]!
+
+  """
+  Get contents by chapter ids. Returns a list containing sublists, where each sublist contains all contents
+  associated with that chapter
+  🔒 The user must have access to the courses containing the chapters with the given ids, otherwise an error is thrown.
+  """
+  contentsByChapterIds(chapterIds: [UUID!]!): [[Content!]!]!
+
+  """
+  Retrieves all existing contents for a given course.
+  🔒 The user must have access to the courses with the given ids to access their contents, otherwise an error is thrown.
+  """
+  contentsByCourseIds(courseIds: [UUID!]!): [[Content!]!]
+
+  """
+  Get contents by ids. Throws an error if any of the ids are not found.
+  🔒 The user must have access to the courses containing the contents with the given ids to access their contents,
+  otherwise an error is thrown.
+  """
+  contentsByIds(ids: [UUID!]!): [Content!]!
+  countUnread(userId: UUID!): Int!
+
+  """
+  Get the reward score of the specified user for the specified course.
+  🔒 The user be an admin in the course with the given courseId to perform this action.
+  """
+  courseRewardScoresForUser(courseId: UUID!, userId: UUID!): RewardScores!
+
+  """
+  Get a list of courses. Can be filtered, sorted and paginated.
+  Courses and their basic data can be queried by any user, even if they are not enrolled in the course.
+  """
+  courses(
+    filter: CourseFilter
+    pagination: Pagination
+
+    """
+    The fields to sort by.
+    Throws an error if no field with the given name exists.
+    """
+    sortBy: [String!]
+
+    """The sort direction for each field. If not specified, defaults to ASC."""
+    sortDirection: [SortDirection!]! = [ASC]
+  ): CoursePayload!
+
+  """
+  Returns the courses with the given ids.
+  Courses and their basic data can be queried by any user, even if they are not enrolled in the course.
+  """
+  coursesByIds(ids: [UUID!]!): [Course!]!
+
+  """Gets the user information of the currently authorized user."""
+  currentUserInfo: UserInfo!
+  currentUserWidgetSettings: WidgetSettings!
+
+  """
+  Get flashcards of a course that are due to be reviewed. Cards of locked contents are left out for students.
+  🔒 The user must be enrolled in the course the flashcards belong to. Otherwise an error is thrown.
+  """
+  dueFlashcardsByCourseId(courseId: UUID!): [Flashcard!]!
+
+  """
+  What the given users, at most 100, have equipped, in the order of the ids and once for each user.
+  All values are null for users the current one shares no course with.
+  """
+  equippedItems(userIds: [UUID!]!): [EquippedItems!]!
+
+  """
+  Get assignment by assessment ID.
+  If any of the assessment IDs are not found, the corresponding assignment will be null.
+  🔒 The user must be enrolled in the course the assignments belong to to access them. Otherwise null is returned for
+  an assignment if the user has no access to it.
+  """
+  findAssignmentsByAssessmentIds(assessmentIds: [UUID!]!): [Assignment]!
+
+  """
+  Get contents by ids. If any of the given ids are not found, the corresponding element in the result list will be null.
+  🔒 The user must have access to the courses containing the contents with the given ids, otherwise null is returned
+  for the respective contents.
+  """
+  findContentsByIds(ids: [UUID!]!): [Content]!
+
+  """
+  Get flashcard sets by their assessment ids.
+  Returns a list of flashcard sets in the same order as the provided ids.
+  Each element is null if the corresponding id is not found.
+  Students get sets without flashcards while the content is locked (`Content.isAvailableToBeWorkedOn` is false).
+  🔒 The user must be enrolled in the course the flashcard sets belong to. Otherwise for that element null is returned.
+  """
+  findFlashcardSetsByAssessmentIds(assessmentIds: [UUID!]!): [FlashcardSet]!
+
+  """
+  Like mediaRecordsByIds() returns the media records with the given IDs, but instead of throwing an error if an ID
+  cannot be found, it instead returns NULL for that media record.
+  
+  🔒 If the mediaRecord is associated with coursed the user must be a member of at least one of the courses.
+  """
+  findMediaRecordsByIds(ids: [UUID!]!): [MediaRecord]!
+
+  """
+  Gets the publicly available information for a list of users with the specified IDs.
+  If a user does not exist or has never used MEITREX, null is returned for that user.
+  """
+  findPublicUserInfos(ids: [UUID!]!): [PublicUserInfo]!
+
+  """
+  Get quiz by assessment ID.
+  If any of the assessment IDs are not found, the corresponding quiz will be null.
+  🔒 The user must be enrolled in the course the quizzes belong to to access them. Otherwise null is returned for
+  an quiz if the user has no access to it.
+  """
+  findQuizzesByAssessmentIds(assessmentIds: [UUID!]!): [Quiz]!
+
+  """
+  Finds a user by the exact user name, e-mail address or id. An id is also found if there is no account any more, but still
+  data. Null if there is neither. Only for super users.
+  """
+  findUserAccount(entry: String!): UserAccount
+
+  """
+  Gets all of the users' information for a list of users with the specified IDs.
+  Only available to super users and to those who teach the users in a course; null is returned for everybody else.
+  Until somebody who was added to a course has opened it, those who teach it only get what was typed to add the person, as
+  the user name. Only super users see the roles of others; for everybody else that list is empty.
+  """
+  findUserInfos(ids: [UUID!]!): [UserInfo]!
+  findUserSettings(userId: UUID): Settings!
+  findUsersSettings(usersIds: [UUID]!): [Settings]!
+
+  """
+  Get flashcards by their ids. Cards of locked contents are left out for students.
+  🔒 The user must be enrolled in the course the flashcards belong to. Otherwise an error is thrown.
+  """
+  flashcardsByIds(itemIds: [UUID!]!): [Flashcard!]!
+
+  """Returns the forum"""
+  forum(id: UUID!): Forum
+
+  """Returns latest activities"""
+  forumActivity(id: UUID!): [ForumActivityEntry!]!
+
+  """Returns latest activities by User Id"""
+  forumActivityByUserId: [ForumActivityEntry!]!
+
+  """
+  Returns the forum of the course and creates new forum if it does not exist
+  """
+  forumByCourseId(id: UUID!): Forum
+  getAllTimeCourseLeaderboards(courseID: ID!, date: String!): [Leaderboard!]
+
+  """
+  Get the gradings of one assignment. Tutors get those of all students, also incomplete ones; students without any credits
+  are left out. Other users get only their own, once it is complete.
+  🔒 The user must be enrolled in the course the assignment belongs to.
+  """
+  getGradingsForAssignment(assessmentId: UUID!): [Grading!]!
+  getMonthlyCourseLeaderboards(courseID: ID!, date: String!): [Leaderboard!]
+
+  """Only of the current user, also for super users."""
+  getPlayerHexadScoreById(userId: UUID!): PlayerHexadScore!
+
+  """
+  Returns semantic search results of entities that are semantically similar to the entity with the specified ID.
+  Returns at most `count` results. If `excludeEntitiesWithSameParent` is true, segments from the same entity as the
+  specified segment will be excluded from the results.
+  `segmentId` may also be the item id of a quiz question or flashcard the user can see. Then only segments of media records
+  are returned.
+  """
+  getSemanticallySimilarEntities(count: Int! = 10, courseWhitelist: [UUID!], excludeEntitiesWithSameParent: Boolean, segmentId: UUID!): [SemanticSearchResult!]!
+
+  """Returns the UML exercise for the given assessment ID."""
+  getUmlExerciseByAssessmentId(assessmentId: UUID!): UmlExercise!
+
+  """
+  Name and level of a user. Empty if the current user shares no course with them.
+  """
+  getUser(userID: ID!): [User!]
+  getWeeklyCourseLeaderboards(courseID: ID!, date: String!): [Leaderboard!]
+
+  """
+  The whole catalogue for each of the given users, at most 100, once for each user. To show users with their picture and
+  frame, `equippedItems` is much smaller. Without items for users the current one shares no course with. The time an item was
+  unlocked is only shown to its owner.
+  """
+  inventoriesForUsers(userIds: [UUID!]!): [Inventory!]!
+  inventoryForUser: Inventory!
+
+  """
+  Empty for users the current one shares no course with. The time an item was unlocked is only shown to its owner.
+  """
+  itemsByUserId(userId: UUID!): [UserItem!]!
+
+  """
+  Retrieves the latest proactive feedback for the current user (any assessment).
+  The feedback is deleted after retrieval and must be less than 30 minutes old.
+  Returns the feedback text or null if no feedback is available.
+  """
+  latestProactiveFeedback: String
+
+  """
+  Returns all media records of the system.
+  
+  🔒 The user must be a super-user, otherwise an exception is thrown.
+  """
+  mediaRecords: [MediaRecord!]! @deprecated(reason: "In production there should probably be no way to get all media records of the system.")
+
+  """
+  Returns the media records associated the given content IDs as a list of lists where each sublist contains
+  the media records associated with the content ID at the same index in the input list
+  
+  🔒 If the mediaRecord is associated with courses the user must be a member of at least one of the courses.
+  """
+  mediaRecordsByContentIds(contentIds: [UUID!]!): [[MediaRecord!]!]!
+
+  """
+  Returns the media records with the given IDs. Throws an error if a MediaRecord corresponding to a given ID
+  cannot be found.
+  
+  🔒 If the mediaRecord is associated with coursed the user must be a member of at least one of the courses.
+  """
+  mediaRecordsByIds(ids: [UUID!]!): [MediaRecord!]!
+
+  """
+  Returns all media records for the given CourseIds. Students get those they can open through a content of the course.
+  
+  🔒 If the mediaRecord is associated with coursed the user must be a member of at least one of the courses.
+  """
+  mediaRecordsForCourses(courseIds: [UUID!]!): [[MediaRecord!]!]!
+
+  """Returns all media records which were created by the users."""
+  mediaRecordsForUsers(userIds: [UUID!]!): [[MediaRecord!]!]!
+  notifications(userId: UUID!): [NotificationData!]!
+
+  """Returns open threads"""
+  openQuestionByCourseId(id: UUID!): [Thread!]!
+
+  """Returns latest other user activities by User Id"""
+  otherUserForumActivityByUserId(otherUserId: UUID!): [ForumActivityEntry!]!
+
+  """
+  Retrieves the most recent proactive feedback for the current user on a specific assessment.
+  """
+  proactiveFeedback(assessmentId: UUID!): ProactiveFeedback
+  programmingLanguageTemplates: [ProgrammingLanguageTemplate!]!
+
+  """Student: own participation. Staff: any of the course."""
+  programmingParticipation(id: UUID!): ProgrammingParticipation
+
+  """Student: own submission. Staff: any of the course."""
+  programmingSubmission(id: UUID!): ProgrammingSubmission
+
+  """
+  Settings that decide what the user interface offers, with the overrides of the course applied.
+  """
+  publicSettings(courseId: UUID): [PublicSetting!]!
+
+  """
+  Gets the power scores for each user in the course, ordered by power score descending.
+  🔒 The user must have access to the course with the given id to access the scoreboard, otherwise an error is thrown.
+  """
+  scoreboard(courseId: UUID!): [ScoreboardItem!]!
+
+  """
+  Performs a semantic search with the specified search term. Returns at most `count` results. If a courseWhitelist is 
+  provided, only results from the specified courses will be returned.
+  """
+  semanticSearch(count: Int! = 10, courseWhitelist: [UUID!], queryText: String!): [SemanticSearchResult!]!
+
+  """
+  Returns the exercise and the submission by the user
+  🔒 The user must be a member of the course the exercise is in.
+  """
+  submissionExerciseByUser(assessmentId: UUID!): SubmissionExercise!
+
+  """
+  Returns the exercise with all submissions by all users, their files, and results including drafts
+  🔒 The user must be a tutor in the course the exercise is in to perform this action.
+  """
+  submissionExerciseForLecturer(assessmentId: UUID!): SubmissionExercise!
+
+  """
+  Generates user specific suggestions for multiple chapters.
+  
+  Only content that the user can access will be considered.
+  The contents will be ranked by suggested date, with the most overdue or most urgent content first.
+  
+  🔒 The user must have access to the courses containing the chapters with the given ids, otherwise an error is thrown.
+  """
+  suggestionsByChapterIds(
+    """The amount of suggestions to generate in total."""
+    amount: Int!
+
+    """The ids of the chapters for which suggestions should be generated."""
+    chapterIds: [UUID!]!
+
+    """
+    Only suggestions for these skill types will be generated.
+    If no skill types are given, suggestions for all skill types will be generated,
+    also containing suggestions for media content (which do not have a skill type).
+    """
+    skillTypes: [SkillType!]! = []
+  ): [Suggestion!]!
+
+  """Returns thread"""
+  thread(id: UUID!): Thread
+
+  """Returns thread for ContentId"""
+  threadsByContentId(id: UUID!): [Thread!]!
+  tutorChat(id: UUID!): TutorChat
+  tutorChats(courseId: UUID, first: Int! = 30): [TutorChat!]!
+
+  """
+  Returns a string which the tutor in the immersive widget should say.
+  🔒 The user must have access to the courses with the given ids to access their contents, otherwise an error is thrown.
+  """
+  tutorImmersiveWidgetSpeechContent(courseId: UUID!): String!
+
+  """
+  Get the reward score of the current user for the specified course.
+  🔒 The user must have access to the course with the given id to access their scores, otherwise an error is thrown.
+  """
+  userCourseRewardScores(courseId: UUID!): RewardScores!
+
+  """
+  Returns all media records which the current user created.
+  
+  🔒 If the mediaRecord is associated with coursed the user must be a member of at least one of the courses.
+  """
+  userMediaRecords: [MediaRecord!]!
+}
+
+type Quest implements HasGoal {
+  completed: Boolean!
+  completedCount: Int
+  courseId: UUID!
+  description: String!
+  id: UUID!
+  name: String!
+  requiredCount: Int
+  rewardPoints: Int!
+  trackingEndTime: DateTime
+  trackingStartTime: DateTime
+  userId: UUID!
+}
+
+"""
+A quest set is a collection of quests that a user can complete in a day.
+"""
+type QuestSet {
+  """For which day these daily quests are intended."""
+  forDay: Date
+  id: UUID!
+
+  """Name of the quest set."""
+  name: String!
+
+  """The quests of the quest set."""
+  quests: [Quest!]!
+
+  """
+  Indicates how much the extra reward the user is getting because they have a quest streak (all quests completed for
+  consecutive days). Note that the extra reward is already included automatically in the reward associated with the
+  quests by the backend. This field is only provided in order to indicate to the user in the UI what their multiplier
+  is.
+  """
+  rewardMultiplier: Float!
+}
+
+"""Generic question interface."""
+interface Question {
+  """Optional hint for the question, in SlateJS JSON format."""
+  hint: JSON
+
+  """Unique identifier of the question and the id of the corresponding item"""
+  itemId: UUID!
+
+  """
+  Number of the question, i.e., the position of the question in the list of questions.
+  Only relevant if questionPoolingMode is ORDERED.
+  """
+  number: Int!
+
+  """Type of the question."""
+  type: QuestionType!
+}
+
+"""
+The answer to one question. Set the field that fits the type of the question; without it the question counts as answered wrongly.
+"""
+input QuestionAnswerInput {
+  """ASSOCIATION: the pairs the user made from leftSide and rightSide."""
+  associations: [AssociationAnswerInput!]
+
+  """CLOZE: what the user put into the blanks."""
+  blanks: [ClozeBlankAnswerInput!]
+
+  """NUMERIC: the number the user entered."""
+  number: Float
+
+  """ID of the question, `Question.itemId`."""
+  questionId: UUID!
+
+  """MULTIPLE_CHOICE: `answerId` of every answer the user ticked."""
+  selectedAnswerIds: [UUID!]
+
+  """SELF_ASSESSMENT: whether the user considers their answer correct."""
+  selfAssessedCorrect: Boolean
+
+  """EXACT_ANSWER: the text the user entered."""
+  text: String
+
+  """True if a hint was used for the question."""
+  usedHint: Boolean! = false
+}
+
+input QuestionCompletedInput {
+  """true when question was answered correctly"""
+  correct: Boolean!
+
+  """ID of the question."""
+  questionId: UUID!
+
+  """true when a hint was used for the question"""
+  usedHint: Boolean!
+}
+
+type QuestionCorrection {
+  correct: Boolean!
+  questionId: UUID!
+
+  """
+  The question with its solution fields filled, whatever `Quiz.solutionsHidden` says.
+  Null if the course does not reveal solutions (setting `quiz.correction.show-solutions`).
+  """
+  solution: Question
+}
+
+enum QuestionPoolingMode {
+  """Questions are selected in order from the list of questions."""
+  ORDERED
+
+  """Questions are randomly selected from the list of questions."""
+  RANDOM
+}
+
+type QuestionThread implements Thread {
+  """
+  True if the author asked to stay anonymous. Then everybody else sees a random id as author, the same one for all
+  anonymous posts of that person in the thread.
+  """
+  anonymous: Boolean!
+  creationTime: DateTime!
+  creatorId: UUID!
+  id: UUID!
+  numberOfPosts: Int!
+  posts: [Post!]!
+  question: Post!
+  selectedAnswer: Post
+  threadContentReference: ThreadContentReference
+  title: String!
+}
+
+"""The type of a question."""
+enum QuestionType {
+  ASSOCIATION
+  CLOZE
+  EXACT_ANSWER
+  MULTIPLE_CHOICE
+  NUMERIC
+  SELF_ASSESSMENT
+}
+
+"""
+A quiz is a set of questions that the user has to answer correctly to pass the quiz.
+Questions can be of different types, e.g., multiple choice, clozes, or open questions.
+"""
+type Quiz {
+  """Identifier of the quiz, same as the identifier of the assessment."""
+  assessmentId: UUID!
+
+  """The content this quiz belongs to."""
+  content: Content
+
+  """Id of the course this quiz belongs to."""
+  courseId: UUID!
+
+  """
+  Number of questions that are randomly selected from the list of questions.
+  Will only be considered if questionPoolingMode is RANDOM.
+  
+  If this is greater than the number of questions, the behavior is the same
+  as if it was equal to the number of questions.
+  
+  If this is null or not set, the behavior is the same as if it was equal to the number of questions.
+  """
+  numberOfRandomlySelectedQuestions: Int
+
+  """
+  List of all questions, for tutors and above. Always empty for students: they get `selectedQuestions`.
+  """
+  questionPool: [Question!]!
+
+  """Question pooling mode of the quiz."""
+  questionPoolingMode: QuestionPoolingMode!
+
+  """
+  Threshold of the quiz, i.e., how many questions the user has to answer correctly to pass the quiz.
+  If this number is greater than the number of questions, the behavior is the same
+  as if it was equal to the number of questions.
+  """
+  requiredCorrectAnswers: Int!
+
+  """
+  The selected questions of the question pool.
+  This is identical to the list of questions if questionPoolingMode is ORDERED.
+  If questionPoolingMode is RANDOM, a student gets the same questions until they submit their answers, and others afterwards.
+  Tutors and above get different ones each time.
+  Empty for students while the content is locked (`Content.isAvailableToBeWorkedOn` is false).
+  """
+  selectedQuestions: [Question!]!
+
+  """
+  True if the current user receives this quiz without its solutions, because the server corrects the answers (setting
+  `quiz.server-side-correction.enabled`, students only). The solution fields then hold these placeholders:
+  MultipleChoiceAnswer.correct = false; ClozeBlankElement.correctAnswer = ""; AssociationQuestion.correctAssociations = [];
+  ExactAnswerQuestion.correctAnswers = []; NumericQuestion.correctAnswer = 0 and tolerance = 0;
+  ClozeQuestion.additionalWrongAnswers = [], and allBlanks = [] unless showBlanksList is true; every feedback = null.
+  Do not judge answers with them: send the answers with `submitQuizAnswers`.
+  SelfAssessmentQuestion.solutionSuggestion is always filled, because the user compares their own answer with it.
+  """
+  solutionsHidden: Boolean!
+}
+
+"""A quiz, quiz related fields are stored in the quiz service."""
+type QuizAssessment implements Assessment & Content {
+  """
+  The progress of processing the assessment. In particular when processing is done,
+  the assessment's task contents will have been indexed for search.
+  """
+  aiProcessingProgress: AiEntityProcessingProgress!
+
+  """Assessment metadata"""
+  assessmentMetadata: AssessmentMetadata!
+
+  """ID of the content"""
+  id: UUID!
+
+  """
+  For the current user, returns true if this content could be worked on by the user (i.e. it is not locked), false
+  if content is not available to be worked on (e.g. because previous stage has not been completed)
+  """
+  isAvailableToBeWorkedOn: Boolean!
+
+  """the items that belong to the Quiz"""
+  items: [Item!]!
+
+  """Metadata of the content"""
+  metadata: ContentMetadata!
+
+  """Progress data of the specified user."""
+  progressDataForUser(userId: UUID!): UserProgressData!
+
+  """
+  The quiz of the assessment.
+  If this is null the system is in an inconsistent state and the assessment should be deleted.
+  """
+  quiz: Quiz
+
+  """
+  If this content is part of a stage (of a section) and is required to be completed, this field is set to true.
+  If the content is optional or not part of a stage, this field is false.
+  """
+  required: Boolean!
+
+  """Tags suggested for this assessment by the AI system."""
+  suggestedTags: [String!]!
+
+  """Progress data of the content for the current user."""
+  userProgressData: UserProgressData!
+}
+
+input QuizCompletedInput {
+  """List of questions that were answered in the quiz."""
+  completedQuestions: [QuestionCompletedInput!]!
+
+  """ID of the quiz."""
+  quizId: UUID!
+}
+
+"""Feedback data when `logQuizCompletion` is called."""
+type QuizCompletionFeedback {
+  """The number of questions that were answered correctly."""
+  correctness: Float!
+
+  """The number of hints that were used."""
+  hintsUsed: Int!
+
+  """Whether the quiz was passed or not."""
+  success: Boolean!
+}
+
+type QuizCorrection {
+  """The result of the whole quiz, the same as `logQuizCompleted` returns."""
+  feedback: QuizCompletionFeedback!
+
+  """One entry for each submitted answer, in the order they were sent."""
+  questions: [QuestionCorrection!]!
+}
+
+type QuizMutation {
+  """
+  Add an association question to the quiz questions, at the end of the list.
+  """
+  addAssociationQuestion(assessmentId: UUID!, item: CreateItemInput!, questionInput: CreateAssociationQuestionInputWithoutItem!): QuizOutput!
+
+  """Add a cloze question to the quiz questions, at the end of the list."""
+  addClozeQuestion(assessmentId: UUID!, item: CreateItemInput!, questionInput: CreateClozeQuestionInputWithoutItem!): QuizOutput!
+
+  """
+  Add an free text question with exact answer to the quiz questions, at the end of the list.
+  """
+  addExactAnswerQuestion(assessmentId: UUID!, item: CreateItemInput!, questionInput: CreateExactAnswerQuestionInputWithoutItem!): QuizOutput!
+
+  """
+  Add a multiple choice question to the quiz questions, at the end of the list.
+  """
+  addMultipleChoiceQuestion(assessmentId: UUID!, item: CreateItemInput!, questionInput: CreateMultipleChoiceQuestionInputWithoutItem!): QuizOutput!
+
+  """Add a numeric question to the quiz questions, at the end of the list."""
+  addNumericQuestion(assessmentId: UUID!, item: CreateItemInput!, questionInput: CreateNumericQuestionInputWithoutItem!): QuizOutput!
+
+  """
+  Add a self assessment question to the quiz questions, at the end of the list.
+  """
+  addSelfAssessmentQuestion(assessmentId: UUID!, item: CreateItemInput!, questionInput: CreateSelfAssessmentQuestionInputWithoutItem!): QuizOutput!
+
+  """Id of the quiz to modify."""
+  assessmentId: UUID!
+
+  """
+  Removes the question with the given number from the quiz.
+  This will also update the numbers of the following questions.
+  """
+  removeQuestion(number: Int!): Quiz!
+
+  """
+  Set the number of questions that are randomly selected from the list of questions.
+  Will only be considered if questionPoolingMode is RANDOM.
+  """
+  setNumberOfRandomlySelectedQuestions(numberOfRandomlySelectedQuestions: Int!): Quiz!
+
+  """Set the question pooling mode of the quiz."""
+  setQuestionPoolingMode(questionPoolingMode: QuestionPoolingMode!): Quiz!
+
+  """
+  Set the threshold of the quiz, i.e., how many questions the user has to answer correctly to pass the quiz.
+  """
+  setRequiredCorrectAnswers(requiredCorrectAnswers: Int!): Quiz!
+
+  """Switch the position of two questions with the given numbers."""
+  switchQuestions(firstNumber: Int!, secondNumber: Int!): Quiz!
+
+  """Update an association question in the quiz questions."""
+  updateAssociationQuestion(assessmentId: UUID!, item: ItemInput!, questionInput: UpdateAssociationQuestionInput!): QuizOutput!
+
+  """Update a cloze question in the quiz questions."""
+  updateClozeQuestion(assessmentId: UUID!, item: ItemInput!, questionInput: UpdateClozeQuestionInput!): QuizOutput!
+
+  """Update an free text question with exact answer in the quiz questions."""
+  updateExactAnswerQuestion(assessmentId: UUID!, item: ItemInput!, questionInput: UpdateExactAnswerQuestionInput!): QuizOutput!
+
+  """Update a multiple choice question in the quiz questions."""
+  updateMultipleChoiceQuestion(assessmentId: UUID!, item: ItemInput!, questionInput: UpdateMultipleChoiceQuestionInput!): QuizOutput!
+
+  """Update a numeric question in the quiz questions."""
+  updateNumericQuestion(assessmentId: UUID!, item: ItemInput!, questionInput: UpdateNumericQuestionInput!): QuizOutput!
+
+  """Update a self assessment question in the quiz questions."""
+  updateSelfAssessmentQuestion(assessmentId: UUID!, item: ItemInput!, questionInput: UpdateSelfAssessmentQuestionInput!): QuizOutput!
+}
+
+type QuizOutput {
+  assessmentId: UUID!
+  modifiedQuestion: Question!
+  questionPool: [Question!]!
+}
+
+enum RecommendationUserFeedback {
+  JUST_RIGHT
+  LESS_OFTEN
+  MORE_OFTEN
+}
+
+type Result {
+  id: UUID
+  results: [TaskResult!]!
+  status: Status!
+}
+
+"""The reason why the reward score has changed."""
+enum RewardChangeReason {
+  """
+  The score changed because the underlying scores changed.
+  Relevant for the power score.
+  """
+  COMPOSITE_VALUE
+
+  """
+  The user has completed a content for the first time.
+  The associated contents are the content that were completed.
+  """
+  CONTENT_DONE
+
+  """
+  There exists a content that is due for learning.
+  The associated contents are the content that are due for learning.
+  """
+  CONTENT_DUE_FOR_LEARNING
+
+  """
+  There exists a content that is due for repetition.
+  The associated contents are the content that are due for repetition.
+  """
+  CONTENT_DUE_FOR_REPETITION
+
+  """
+  The user has reviewed a content.
+  The associated contents are the content that were reviewed.
+  """
+  CONTENT_REVIEWED
+}
+
+"""An item in the reward score log."""
+type RewardLogItem {
+  """The ids of the contents that are associated with the change."""
+  associatedContentIds: [UUID!]!
+  associatedContents: [Content]!
+
+  """The date when the reward score changed."""
+  date: DateTime!
+
+  """The difference between the previous and the new reward score."""
+  difference: Int!
+
+  """The new reward score."""
+  newValue: Int!
+
+  """The old reward score."""
+  oldValue: Int!
+
+  """The reason why the reward score has changed."""
+  reason: RewardChangeReason!
+}
+
+"""The reward score of a user."""
+type RewardScore {
+  """A log of the changes to the reward score, ordered by date descending."""
+  log: [RewardLogItem!]!
+
+  """
+  The relative value of the reward score.
+  Shows how many points relative to the total points have been achieved.
+  Only used for growth currently.
+  """
+  percentage: Float!
+
+  """
+  The absolute value of the reward score.
+  Health and fitness are between 0 and 100.
+  Growth, strength and power can be any non-negative integer.
+  """
+  value: Int!
+}
+
+"""The five reward scores of a user."""
+type RewardScores {
+  """
+  Fitness represents how well the user repeats previously learned content.
+  """
+  fitness: RewardScore!
+
+  """Growth represents the overall progress of the user."""
+  growth: RewardScore!
+
+  """Health represents how up-to-date the user is with the course."""
+  health: RewardScore!
+
+  """A composite score of all the other scores."""
+  power: RewardScore!
+
+  """Strength is earned by competing with other users."""
+  strength: RewardScore!
+}
+
+"""An item in the scoreboard."""
+type ScoreboardItem {
+  """The power score of the user."""
+  powerScore: Int!
+  user: PublicUserInfo
+
+  """The user id of the user."""
+  userId: UUID!
+}
+
+"""Representation of a Section"""
+type Section {
+  """The chapter this section is part of."""
+  chapter: Chapter!
+
+  """Chapter the Section is located in"""
+  chapterId: UUID!
+
+  """Id of the Course the Section is located in."""
+  courseId: UUID!
+
+  """Unique identifier of the Section Object"""
+  id: UUID!
+
+  """Name of the Section"""
+  name: String!
+
+  """List of Stages contained in a Section"""
+  stages: [Stage!]!
+}
+
+type SectionMutation {
+  """create new Stage in Section"""
+  createStage(input: CreateStageInput): Stage!
+
+  """delete a Section by ID"""
+  deleteSection: UUID!
+
+  """delete Stage by ID"""
+  deleteStage(id: UUID!): UUID!
+
+  """Identifier of the section"""
+  sectionId: UUID!
+
+  """update the name of a Section"""
+  updateSectionName(name: String!): Section!
+
+  """Update Content of Stage, taking it out of other stages of the chapter"""
+  updateStage(input: UpdateStageInput): Stage!
+
+  """update Order of Stages within a Section"""
+  updateStageOrder(stages: [UUID!]!): Section!
+}
+
+"""
+A single question with a free text answer field, where the answer is not automatically checked.
+The user has to enter a solution and self-assess whether it is correct or not.
+This is useful for questions where the answer is not clear-cut, e.g. when the user should explain a concept.
+"""
+type SelfAssessmentQuestion implements Question {
+  """Optional hint for the question, in SlateJS JSON format."""
+  hint: JSON
+  item: Item!
+
+  """Unique identifier of the question and the id of the corresponding item"""
+  itemId: UUID!
+
+  """
+  Number of the question, i.e., the position of the question in the list of questions.
+  Only relevant if questionPoolingMode is ORDERED.
+  """
+  number: Int!
+
+  """A possible correct answer to the question."""
+  solutionSuggestion: JSON!
+
+  """Text of the question, in SlateJS JSON format."""
+  text: JSON!
+
+  """Type of the question."""
+  type: QuestionType!
+}
+
+interface SemanticSearchResult {
+  """The similarity score of the search result."""
+  score: Float!
+}
+
+enum SettingType {
+  BOOLEAN
+  CHOICE
+  DECIMAL
+  INTEGER
+  MULTI_CHOICE
+  TEXT
+}
+
+type Settings {
+  gamification: Gamification
+  notification: Notification
+}
+
+input SettingsInput {
+  gamification: Gamification
+  notification: NotificationInput
+}
+
+type SingleAssociation {
+  """
+  Feedback for the association when the user assigns a wrong answer, in SlateJS JSON format.
+  """
+  feedback: JSON
+
+  """The left side of the association, in SlateJS JSON format."""
+  left: JSON!
+
+  """The right side of the association, in SlateJS JSON format."""
+  right: JSON!
+}
+
+"""
+a skill or compentency.
+Something like loops or data structures.
+"""
+type Skill {
+  """the id of a skill"""
+  id: UUID!
+
+  """whether the skill is a custom-created by the user and no IEEE skill"""
+  isCustomSkill: Boolean!
+  skillAllUsersStats: SkillAllUsersStats!
+
+  """the category of the skill"""
+  skillCategory: String!
+
+  """The skill levels of the current user in this chapter."""
+  skillLevels: SkillLevels
+
+  """the name of the skill"""
+  skillName: String!
+  skillValue: SkillValue!
+}
+
+"""
+Figures over all users, rounded so that they do not reveal the values of single users: the average (the sum divided by the
+number) to one decimal, the number down to a multiple of five. Both are 0 for fewer than ten users.
+"""
+type SkillAllUsersStats {
+  participantCount: Int!
+  skillId: UUID!
+  skillValueSum: Float!
+}
+
+input SkillInput {
+  """
+  the id of a skill. Field is optional, because not all required skills may exist, if a new item is created. If the id is empty a new skill,
+  will be created
+  """
+  id: UUID
+
+  """whether the skill is a custom-created by the user and no IEEE skill"""
+  isCustomSkill: Boolean!
+
+  """the category of the skill"""
+  skillCategory: String!
+
+  """the name of the skill"""
+  skillName: String!
+}
+
+"""The skill level of a user."""
+type SkillLevel {
+  """A log of the changes to the skill level"""
+  log: [SkillLevelLogItem!]!
+
+  """
+  The value of the skill level.
+  levels are between 0 and 1.
+  """
+  value: Float!
+}
+
+"""An item in the skill level change log."""
+type SkillLevelLogItem {
+  associatedContents: [Content]!
+
+  """The ids of the contents that are associated with the change."""
+  associatedItemId: UUID!
+
+  """The date when the skill level changed."""
+  date: DateTime!
+
+  """The difference between the previous and the new skill level."""
+  difference: Float!
+
+  """The new skill level."""
+  newValue: Float!
+
+  """The old skill level."""
+  oldValue: Float!
+
+  """the probability of a correct response, that M-Elo predicts"""
+  predictedCorrectness: Float!
+
+  """the response of the user to the item"""
+  userResponse: Float!
+}
+
+"""The four skill level of a user."""
+type SkillLevels {
+  """apply is how much user can evaluate information and draw conclusions"""
+  analyze: SkillLevel
+
+  """
+  apply represents the how well user applies the learned concept during assessment.
+  """
+  apply: SkillLevel
+
+  """
+  create represents how well a user can create new things based on the learned content
+  """
+  create: SkillLevel
+
+  """
+  evaluate represent how well a user can use the learned content to evaluate
+  """
+  evaluate: SkillLevel
+
+  """remember represents how much user remember the concept"""
+  remember: SkillLevel
+
+  """understand represents how well the user understands learned content."""
+  understand: SkillLevel
+}
+
+"""Type of the assessment"""
+enum SkillType {
+  ANALYZE
+  APPLY
+  CREATE
+  EVALUATE
+  REMEMBER
+  UNDERSTAND
+}
+
+type SkillValue {
+  skillId: UUID!
+  skillValue: Float!
+}
+
+"""Specifies the sort direction, either ascending or descending."""
+enum SortDirection {
+  ASC
+  DESC
+}
+
+interface Source {
+  mediaRecordId: UUID!
+}
+
+"""Representation of a Stage"""
+type Stage {
+  """Unique identifier of the Stage Object"""
+  id: UUID!
+
+  """
+  For the current user, returns true if this stage could be worked on by the user (i.e. it is not locked), false
+  if stage is not available to be worked on (e.g. because previous stage has not been completed)
+  """
+  isAvailableToBeWorkedOn: Boolean!
+
+  """List of Content that is labeled as optional content"""
+  optionalContents: [Content!]!
+
+  """Percentage of Progress made to optional Content for the current user"""
+  optionalContentsProgress: Float!
+
+  """Position of the Stage within the Section"""
+  position: Int!
+
+  """List of Content that is labeled as required content"""
+  requiredContents: [Content!]!
+
+  """
+  Percentage of User Progress made to required Content for the current user
+  """
+  requiredContentsProgress: Float!
+}
+
+input StartTutorTurnInput {
+  chatId: UUID
+  courseId: UUID
+  question: String!
+}
+
+enum Status {
+  failed
+  passed
+  pending
+}
+
+"""
+Filter for string values.
+If multiple filters are specified, they are combined with AND.
+"""
+input StringFilter {
+  """
+  A string value that must be contained in the field that is being filtered.
+  """
+  contains: String
+
+  """A string value to match exactly."""
+  equals: String
+
+  """If true, the filter is case-insensitive."""
+  ignoreCase: Boolean! = false
+}
+
+type Subexercise {
+  """Unique identifier of the exercise and the id of the corresponding item"""
+  itemId: UUID!
+
+  """
+  The number of the exercise on the exercise sheet, may be something such as 2b (optional).
+  """
+  number: String
+
+  """The amount of credits that can be earned on this sub-exercise."""
+  totalSubexerciseCredits: Float!
+
+  """Feedback given by a tutor on the exercise (optional)."""
+  tutorFeedback: String
+}
+
+input SubexerciseCompletedInput {
+  """The absolute number of achieved credits."""
+  achievedCredits: Float!
+
+  """ID of the subexercise."""
+  itemId: UUID!
+}
+
+type SubexerciseGrading {
+  """The absolute number of achieved credits on the subexercise."""
+  achievedCredits: Float!
+
+  """ID of the subexercise."""
+  itemId: UUID!
+
+  """ID of the student the subexercise-grading belongs to."""
+  studentId: UUID!
+}
+
+"""
+A submission, submission related fields are stored in the media service.
+"""
+type SubmissionAssessment implements Assessment & Content {
+  """Assessment metadata"""
+  assessmentMetadata: AssessmentMetadata!
+
+  """Nothing can be handed in after this date."""
+  dueDate: DateTime
+
+  """ID of the content"""
+  id: UUID!
+
+  """
+  For the current user, returns true if this content could be worked on by the user (i.e. it is not locked), false
+  if content is not available to be worked on (e.g. because previous stage has not been completed)
+  """
+  isAvailableToBeWorkedOn: Boolean!
+
+  """the items that belong to the Submission"""
+  items: [Item!]!
+
+  """Metadata of the content"""
+  metadata: ContentMetadata!
+
+  """Progress data of the specified user."""
+  progressDataForUser(userId: UUID!): UserProgressData!
+
+  """
+  If this content is part of a stage (of a section) and is required to be completed, this field is set to true.
+  If the content is optional or not part of a stage, this field is false.
+  """
+  required: Boolean!
+
+  """Progress data of the content for the current user."""
+  userProgressData: UserProgressData!
+}
+
+type SubmissionExercise {
+  assessmentId: UUID
+  courseId: UUID!
+  endDate: DateTime!
+  files: [File!]!
+  solutions: [SubmissionSolution!]!
+  tasks: [Task!]!
+}
+
+type SubmissionMutation {
+  """Add a task to the Submission."""
+  addTask(assessmentId: UUID!, item: CreateItemInput!, submissionInput: InputTaskWithoutItem!): TaskOutput!
+
+  """Id of the Submission to modify."""
+  assessmentId: UUID!
+
+  """
+  mutates the submission, if there are task in the input they get not changed
+  """
+  mutateSubmission(assessmentId: UUID!, input: InputSubmissionExercise!): SubmissionExercise
+
+  """removes Task with the given id"""
+  removeTask(itemId: UUID!): SubmissionExercise
+
+  """Updates a task to the Submission."""
+  updateTask(assessmentId: UUID!, item: ItemInput!, submissionInput: InputTask!): TaskOutput!
+}
+
+type SubmissionPolicy {
+  kind: SubmissionPolicyKind!
+  limit: Int
+  penalty: Float
+}
+
+enum SubmissionPolicyKind {
+  LOCK
+  NONE
+  PENALTY
+}
+
+type SubmissionSolution {
+  files: [File!]!
+  firstName: String!
+  id: UUID
+  lastName: String!
+  result: Result!
+  submissionDate: DateTime
+  userId: UUID!
+  userName: String!
+}
+
+input SubmitQuizAnswersInput {
+  answers: [QuestionAnswerInput!]!
+
+  """ID of the quiz, which is the ID of the assessment."""
+  quizId: UUID!
+}
+
+type Subscription {
+  notificationAdded(userId: UUID!): NotificationData!
+
+  """
+  Subscribe to newly generated proactive feedback for the current user.
+  Emits feedback automatically when an assignment is completed.
+  """
+  proactiveFeedbackAdded(userId: UUID!): ProactiveFeedback!
+
+  """
+  Status changes of all submissions of one participation. Owner or staff.
+  """
+  programmingBuildStatus(participationId: UUID!): BuildStatus!
+
+  """
+  Staff only. Status changes of all submissions of an exercise, also of template and solution.
+  """
+  programmingExerciseBuildStatus(assessmentId: UUID!): BuildStatus!
+
+  """First a snapshot, then changes. Completes when the turn has ended."""
+  tutorTurn(turnId: UUID!): TutorTurnEvent!
+}
+
+"""
+Represents a suggestion for a user to learn new content or review old content.
+"""
+type Suggestion {
+  """The content that is suggested to the user."""
+  content: Content!
+
+  """The type of suggestion."""
+  type: SuggestionType!
+}
+
+enum SuggestionType {
+  NEW_CONTENT
+  REPETITION
+}
+
+type Task {
+  item: Item!
+  itemId: UUID!
+  maxScore: Int!
+  name: String!
+  number: Int!
+}
+
+type TaskOutput {
+  assessmentId: UUID!
+  modifiedTask: Task!
+  tasks: [Task!]!
+}
+
+type TaskResult {
+  itemId: UUID!
+
+  """Null if no score has been entered yet, which is not the same as 0."""
+  score: Int
+}
+
+enum TestOutcome {
+  DUPLICATE
+  FAILED
+  NOT_RUN
+  PASSED
+}
+
+enum TestVisibility {
+  AFTER_DUE_DATE
+  ALWAYS
+  NEVER
+}
+
+interface Thread {
+  """
+  True if the author asked to stay anonymous. Then everybody else sees a random id as author, the same one for all
+  anonymous posts of that person in the thread.
+  """
+  anonymous: Boolean!
+  creationTime: DateTime
+  creatorId: UUID!
+  id: UUID!
+  numberOfPosts: Int!
+  posts: [Post!]!
+  threadContentReference: ThreadContentReference
+  title: String!
+}
+
+type ThreadContentReference {
+  contentId: UUID!
+  pageNumber: Int
+  threadId: UUID!
+  timeStampSeconds: Int
+}
+
+scalar Time @specifiedBy(url: "https://tools.ietf.org/html/rfc3339")
+
+type TutorChat {
+  courseId: UUID
+  createdAt: DateTime!
+  id: UUID!
+  title: String
+  turns: [TutorTurn!]!
+  updatedAt: DateTime!
+}
+
+type TutorCitation {
+  claim: String!
+
+  """n in [Sn]"""
+  number: Int!
+  ordinal: Int!
+
+  """Null if the user can no longer access the source."""
+  source: TutorSource
+  verdict: CitationVerdict!
+}
+
+type TutorCitationsChecked {
+  citations: [TutorCitation!]!
+  seq: Int!
+}
+
+type TutorSource {
+  """The accessible content to open the source in."""
+  contentId: UUID!
+
+  """The course of that content; null if unknown."""
+  courseId: UUID
+  documentChanged: Boolean!
+  endSeconds: Float
+  mediaRecordId: UUID!
+  mediaRecordName: String!
+
+  """1-based; null for audio and video."""
+  pageNumber: Int
+  quote: String!
+  startSeconds: Float
+  title: String
+}
+
+type TutorStep {
+  """For example the search text."""
+  detail: String
+
+  """Unique among all turns."""
+  id: ID!
+  state: TutorStepState!
+  tool: String!
+}
+
+type TutorStepChanged {
+  seq: Int!
+  step: TutorStep!
+}
+
+enum TutorStepState {
+  DONE
+  FAILED
+  RUNNING
+}
+
+type TutorTextDelta {
+  seq: Int!
+  text: String!
+}
+
+"""The text so far was only narration before a tool call."""
+type TutorTextReset {
+  seq: Int!
+}
+
+type TutorTurn {
+  """Markdown with markers such as [S3]; null while running."""
+  answer: String
+  chatId: UUID!
+  citations: [TutorCitation!]!
+  createdAt: DateTime!
+  error: TutorTurnError
+  id: UUID!
+  question: String!
+  status: TutorTurnStatus!
+  steps: [TutorStep!]!
+
+  """
+  The answer ends in the middle, because the model reached its longest answer.
+  """
+  truncated: Boolean!
+}
+
+enum TutorTurnError {
+  CONTEXT_TOO_LONG
+  INTERRUPTED
+  MODEL_UNAVAILABLE
+  REFUSED
+  TIMEOUT
+}
+
+union TutorTurnEvent = TutorCitationsChecked | TutorStepChanged | TutorTextDelta | TutorTextReset | TutorTurnFinished | TutorTurnSnapshot
+
+type TutorTurnFinished {
+  seq: Int!
+  turn: TutorTurn!
+}
+
+type TutorTurnSnapshot {
+  seq: Int!
+  text: String!
+  turn: TutorTurn!
+}
+
+enum TutorTurnStatus {
+  COMPLETED
+  FAILED
+  RUNNING
+  STOPPED
+}
+
+scalar UUID @specifiedBy(url: "https://tools.ietf.org/html/rfc4122")
+
+"""
+An UML assessment, assignment related fields are stored in the assignment service.
+"""
+type UmlAssessment implements Assessment & Content {
+  """Assessment metadata"""
+  assessmentMetadata: AssessmentMetadata!
+
+  """ID of the content"""
+  id: UUID!
+
+  """
+  For the current user, returns true if this content could be worked on by the user (i.e. it is not locked), false
+  if content is not available to be worked on (e.g. because previous stage has not been completed)
+  """
+  isAvailableToBeWorkedOn: Boolean!
+
+  """the items that belong to the Assignment"""
+  items: [Item!]!
+
+  """Metadata of the content"""
+  metadata: ContentMetadata!
+
+  """Progress data of the specified user."""
+  progressDataForUser(userId: UUID!): UserProgressData!
+
+  """
+  If this content is part of a stage (of a section) and is required to be completed, this field is set to true.
+  If the content is optional or not part of a stage, this field is false.
+  """
+  required: Boolean!
+
+  """Progress data of the content for the current user."""
+  userProgressData: UserProgressData!
+}
+
+type UmlDiagram {
+  diagramCode: String!
+  semanticModel: String
+}
+
+input UmlDiagramInput {
+  diagramCode: String!
+  semanticModel: String
+}
+
+enum UmlEvaluationStatus {
+  DONE
+  ENQUEUED
+  FAILED
+  PROCESSING
+}
+
+type UmlExercise {
+  """
+  Identifier of the assignment, same as the identifier of the assessment.
+  """
+  assessmentId: UUID!
+
+  """Id of the course this assignment belongs to."""
+  courseId: UUID!
+
+  """
+  Description of the task as HTML, reduced on the server to simple formatting. Empty for students while the content is locked.
+  """
+  description: String!
+
+  """
+  Optional text of rules for grading the diagram. If not provided LLM will analyze with its own knowledge base
+  """
+  gradingRules: String
+  id: UUID!
+
+  """Returns the latest solution attempt for a specific student."""
+  latestSolution(studentId: UUID!): UmlStudentSolution
+
+  """
+  The required percentage to pass the assignment. A value between 0 and 1. Defaults to 0.5.
+  Null for students while the content is locked.
+  """
+  requiredPercentage: Float
+
+  """
+  Whether the solution can be shown to the student if they submitted at least one solution
+  """
+  showSolution: Boolean!
+
+  """
+  Returns all solution attempts for a specific student, sorted by submission date.
+  """
+  solutionsByStudent(studentId: UUID!): [UmlStudentSolution!]!
+
+  """Student submissions"""
+  studentSubmissions: [UmlStudentSubmission!]!
+
+  """
+  The total amount of points that can be achieved. 0 for students while the content is locked.
+  """
+  totalPoints: Int!
+
+  """
+  HyLiMo code for the 'optimal' solution, created by the tutor.
+  This gets used to evaluate against the submission of a student to create feedback
+  """
+  tutorSolution: UmlDiagram
+}
+
+type UmlExerciseMutation {
+  """ID of the UmlExercise that is being modified."""
+  assessmentId: UUID!
+
+  """
+  Confirms points and comment of the automatic evaluation as they are. Provisional points count from then on. Fails if
+  feedbackId is not the current feedback of the solution, because the tutor has then looked at an older one.
+  🔒 The user must be a tutor in the course the exercise is in to perform this action.
+  """
+  confirmEvaluation(feedbackId: UUID!, solutionId: UUID!): UmlStudentSolution!
+
+  """Creates a new solution attempt for a student."""
+  createUmlSolution(createFromPrevious: Boolean!, studentId: UUID!): UmlStudentSolution!
+
+  """
+  Manually triggers the evaluation for the latest submitted solution of a student for a specific exercise.
+  """
+  evaluateLatestSolution(studentId: UUID!): UmlStudentSolution!
+
+  """
+  Grades a submitted solution by hand, or corrects the automatic grading. Replaces existing feedback.
+  🔒 The user must be a tutor in the course the exercise is in to perform this action.
+  """
+  gradeSolution(comment: String!, points: Int!, solutionId: UUID!): UmlStudentSolution!
+
+  """
+  Saves progress or finalizes a student's solution depending on the submit flag.
+  """
+  saveStudentSolution(diagram: UmlDiagramInput!, solutionId: UUID, studentId: UUID!, submit: Boolean!): UmlStudentSolution
+
+  """
+  Creates a new UML exercise. Throws an error if the assignment does not exist.
+  """
+  updateTutorSolution(tutorSolution: UmlDiagramInput!): UmlExercise!
+
+  """Updates fields of a UML exercise."""
+  updateUmlExercise(input: UpdateUmlExerciseInput!): UmlExercise!
+}
+
+type UmlFeedback {
+  """HTML, reduced on the server to simple formatting."""
+  comment: String!
+
+  """
+  False while the feedback comes from a language model and no tutor has graded the solution.
+  """
+  gradedByTutor: Boolean!
+  id: UUID!
+
+  """
+  How the semantic model the student's browser sent differs from the diagram code, as plain text; a sign of manipulation.
+  Null if nothing was found. Only tutors get it.
+  """
+  modelDifferences: String
+  points: Int!
+
+  """
+  True while the points come from a language model and the course wants a tutor to confirm them. Until then they do not
+  count as progress.
+  """
+  provisional: Boolean!
+
+  """
+  What the language model wrote, as HTML, if the student got a neutral comment instead because the text gives the solution
+  away. Only tutors get it.
+  """
+  withheldComment: String
+
+  """Why withheldComment was not shown to the student. Only tutors get it."""
+  withheldReason: String
+}
+
+type UmlStudentSolution {
+  diagram: UmlDiagram!
+  evaluationStatus: UmlEvaluationStatus
+  feedback: UmlFeedback
+  id: UUID!
+  submittedAt: DateTime
+}
+
+type UmlStudentSubmission {
+  id: UUID!
+  solutions: [UmlStudentSolution!]!
+  studentId: UUID!
+}
+
+input UpdateAssessmentInput {
+  """Assessment metadata"""
+  assessmentMetadata: AssessmentMetadataInput!
+
+  """items of the new assessments"""
+  items: [ItemInput!]
+
+  """Metadata for the new Content"""
+  metadata: UpdateContentMetadataInput!
+}
+
+"""Fields that are null or left out stay as they are."""
+input UpdateAssignmentInput {
+  """The date at which the assignment had to be handed in."""
+  date: DateTime
+
+  """Description of the assignment. An empty text removes it."""
+  description: String
+  requiredPercentage: Float
+
+  """
+  Number of total credits. With exercises it is their sum, and any other value is refused. Without exercises it cannot be
+  lower than what a student has already been given.
+  """
+  totalCredits: Float
+}
+
+input UpdateAssociationQuestionInput {
+  """List of associations."""
+  correctAssociations: [AssociationInput!]!
+
+  """Optional hint for the question, in SlateJS JSON format."""
+  hint: JSON
+
+  """UUID of the question to update and the id of the corresponding item."""
+  itemId: UUID!
+
+  """Text of the question, in SlateJS JSON format."""
+  text: JSON!
+}
+
+"""
+Input type for updating chapters.
+The ID field specifies which chapter should be updated, all other fields specify the new values.
+"""
+input UpdateChapterInput {
+  """Description of the chapter, maximum length is 3000 characters."""
+  description: String!
+
+  """
+  End date of the chapter, ISO 8601 format.
+  Must be after the start date.
+  """
+  endDate: DateTime!
+
+  """UUID of the chapter that should be updated."""
+  id: UUID!
+
+  """
+  Number of the chapter, determines the order of the chapters, must be positive.
+  """
+  number: Int!
+
+  """
+  Start date of the chapter, ISO 8601 format.
+  Must be before the end date.
+  """
+  startDate: DateTime!
+
+  """
+  Suggested End date of the chapter, ISO 8601 format.
+  Must be after the Start Dates and before the End dates.
+  """
+  suggestedEndDate: DateTime
+
+  """
+  Suggested Start date to start the chapter, ISO 8601 format.
+  Must be after Start Date and before the End dates.
+  """
+  suggestedStartDate: DateTime
+
+  """
+  Title of the chapter, maximum length is 255 characters, must not be blank.
+  """
+  title: String!
+}
+
+input UpdateClozeQuestionInput {
+  """List of additional wrong answers."""
+  additionalWrongAnswers: [String!]!
+
+  """List of cloze elements."""
+  clozeElements: [ClozeElementInput!]!
+
+  """Optional hint for the question, in SlateJS JSON format."""
+  hint: JSON
+
+  """UUID of the question to update and the id of the corresponding item."""
+  itemId: UUID!
+
+  """If true, the list of possible answers will be shown to the user."""
+  showBlanksList: Boolean! = true
+}
+
+input UpdateContentMetadataInput {
+  """ID of the chapter this content is associated with"""
+  chapterId: UUID!
+
+  """Name of the content"""
+  name: String!
+
+  """Number of reward points a student receives for completing this content"""
+  rewardPoints: Int!
+
+  """Date when the content should be done"""
+  suggestedDate: DateTime!
+
+  """TagNames this content is tagged with"""
+  tagNames: [String!]! = []
+}
+
+"""
+Input type for updating an existing course. See also on the course type for detailed field descriptions.
+The id specifies the course that should be updated, the other fields specify the new values.
+"""
+input UpdateCourseInput {
+  """The new description of the course, max 3000 characters."""
+  description: String!
+
+  """The new end date of the course, ISO 8601 format."""
+  endDate: DateTime!
+
+  """
+  UUID of the course that should be updated.
+  Must be an id of an existing course, otherwise an error is returned.
+  """
+  id: UUID!
+
+  """The new published status of the course."""
+  published: Boolean!
+
+  """The new start date of the course, ISO 8601 format."""
+  startDate: DateTime!
+
+  """The year in which the term starts."""
+  startYear: Int
+
+  """The new title of the course, max 255 characters, must not be blank."""
+  title: String!
+
+  """The division of the academic calendar in which the term takes place."""
+  yearDivision: YearDivision
+}
+
+input UpdateExactAnswerQuestionInput {
+  """
+  If the answer is case sensitive. If true, the answer is checked case sensitive.
+  """
+  caseSensitive: Boolean! = false
+
+  """A list of possible correct answers."""
+  correctAnswers: [String!]!
+
+  """
+  Feedback for the question when the user enters a wrong answer, in SlateJS JSON format.
+  """
+  feedback: JSON
+
+  """Optional hint for the question, in SlateJS JSON format."""
+  hint: JSON
+
+  """UUID of the question to update and the id of the corresponding item."""
+  itemId: UUID!
+
+  """Text of the question, in SlateJS JSON format."""
+  text: JSON!
+}
+
+input UpdateExerciseInput {
+  """
+  Skills and Bloom levels. Its id is ignored. If left out, an existing item keeps its own; when an assessment is created,
+  the next unused entry of the assessment's `items` is taken, in the order exercise, its subexercises, next exercise.
+  """
+  item: ItemInput
+
+  """Id of the exercise to update."""
+  itemId: UUID!
+
+  """
+  The number of the exercise on the exercise sheet, may be something such as 2 (optional).
+  """
+  number: String
+
+  """Sub-exercises making up the exercise, i.e. parts a),b),c),..."""
+  subexercises: [CreateSubexerciseInput!]!
+
+  """
+  The amount of credits that can be earned on this exercise including all sub-exercises. (Positive or zero)
+  """
+  totalExerciseCredits: Float!
+}
+
+input UpdateFlashcardInput {
+  """
+  Id of the flashcard to update, which is the id of the corresponding item.
+  """
+  itemId: UUID!
+
+  """List of sides of this flashcard. Must be at least two sides."""
+  sides: [FlashcardSideInput!]!
+}
+
+input UpdateMediaContentInput {
+  """Metadata for the new Content"""
+  metadata: UpdateContentMetadataInput!
+}
+
+input UpdateMediaRecordInput {
+  """IDs of the MediaContents this media record is associated with"""
+  contentIds: [UUID!]!
+
+  """ID of the media record which should be updated"""
+  id: UUID!
+
+  """
+  New name of the media record. Cannot be blank, maximum length 255 characters.
+  """
+  name: String!
+
+  """New type of the media record."""
+  type: MediaType!
+}
+
+input UpdateMultipleChoiceQuestionInput {
+  """List of answers."""
+  answers: [MultipleChoiceAnswerInput!]!
+
+  """Optional hint for the question, in SlateJS JSON format."""
+  hint: JSON
+
+  """UUID of the question to update and the id of the corresponding item."""
+  itemId: UUID!
+
+  """Text of the question, in SlateJS JSON format."""
+  text: JSON!
+}
+
+input UpdateNumericQuestionInput {
+  """The correct answer for the question."""
+  correctAnswer: Float!
+
+  """
+  Feedback for the question when the user enters a wrong answer, in SlateJS JSON format.
+  """
+  feedback: JSON
+
+  """Optional hint for the question, in SlateJS JSON format."""
+  hint: JSON
+
+  """UUID of the question to update and the id of the corresponding item."""
+  itemId: UUID!
+
+  """Text of the question, in SlateJS JSON format."""
+  text: JSON!
+
+  """The allowed deviation from the correct answer."""
+  tolerance: Float!
+}
+
+input UpdateProgrammingExerciseInput {
+  assignmentPaths: [String!]
+  buildImage: String
+  buildPhases: [BuildPhaseInput!]
+  cpuMillis: Int
+  dueDate: DateTime
+  eduide: Boolean
+  eduideTemplate: String
+  localClone: Boolean
+  memoryMb: Int
+  network: BuildNetwork
+  policy: SubmissionPolicyKind
+  policyLimit: Int
+  policyPenalty: Float
+  problemStatement: String
+  releaseDate: DateTime
+  scoring: ProgrammingScoring
+  timeoutSeconds: Int
+
+  """
+  Changes the credits of all stored results in proportion, without a new build. Penalties keep their size.
+  """
+  totalCredits: Float
+}
+
+input UpdateSelfAssessmentQuestionInput {
+  """Optional hint for the question, in SlateJS JSON format."""
+  hint: JSON
+
+  """UUID of the question to update and the id of the corresponding item."""
+  itemId: UUID!
+
+  """A possible correct answer to the question."""
+  solutionSuggestion: JSON!
+
+  """Text of the question, in SlateJS JSON format."""
+  text: JSON!
+}
+
+input UpdateStageInput {
+  """Identifier of the Stage"""
+  id: UUID!
+
+  """
+  Updated List of UUIDs for content labeled as optional in this Stage. Contents that are in another stage of the
+  chapter are moved here. Contents that are not in the chapter are refused, and nothing is changed.
+  """
+  optionalContents: [UUID!]!
+
+  """
+  Updated List of UUIDs for content labeled as required in this Stage. Contents that are in another stage of the
+  chapter are moved here. Contents that are not in the chapter are refused, and nothing is changed.
+  """
+  requiredContents: [UUID!]!
+}
+
+input UpdateSubexerciseInput {
+  """
+  Skills and Bloom levels. Its id is ignored. If left out, an existing item keeps its own; when an assessment is created,
+  the next unused entry of the assessment's `items` is taken, in the order exercise, its subexercises, next exercise.
+  """
+  item: ItemInput
+
+  """Id of the subexercise to update."""
+  itemId: UUID!
+
+  """
+  The number of the exercise on the exercise sheet, may be something such as 2b (optional).
+  """
+  number: String
+
+  """
+  The amount of credits that can be earned on this sub-exercise. (Positive or zero)
+  """
+  totalSubexerciseCredits: Float!
+}
+
+input UpdateUmlExerciseInput {
+  """Description of the UML exercise."""
+  description: String
+
+  """
+  Rules for grading, given to the language model. Only visible to tutors.
+  """
+  gradingRules: String
+
+  """Required percentage to pass. Must be between 0 and 1."""
+  requiredPercentage: Float
+
+  """Whether the tutor solution can be shown to students."""
+  showSolution: Boolean
+
+  """Maximum points achievable in this UML exercise."""
+  totalPoints: Int
+
+  """Tutor solution diagram."""
+  tutorSolution: UmlDiagramInput
+}
+
+scalar Url @specifiedBy(url: "https://www.w3.org/Addressing/URL/url-spec.txt")
+
+type User {
+  email: String
+  exceedingXP: Float!
+  id: UUID!
+  level: Int!
+  name: String
+  refUserID: UUID
+  requiredXP: Float!
+  xpValue: Int!
+}
+
+type UserAccount {
+  """Set once the deletion of the data has begun."""
+  deletedAt: DateTime
+  id: UUID!
+  numberOfCourses: Int!
+
+  """Courses that nobody but super users could manage without this user."""
+  soleAdministratorOf: [Course!]!
+
+  """
+  Null if the account was deleted in the user directory, but MEITREX still has data of the user.
+  """
+  user: UserInfo
+}
+
+enum UserAttribute {
+  EMAIL_ADDRESS
+  ID
+  USER_NAME
+}
+
+type UserDeletion {
+  """
+  Whether the account itself is deleted as well. Otherwise the user can still sign in and starts anew, and the account has
+  to be deleted where it is managed.
+  """
+  accountDeleted: Boolean!
+}
+
+type UserInfo {
+  availableCourseMemberships: [CourseMembership!]!
+
+  """
+  The course memberships of the user.
+  🔒 Of other users, only those in courses in which the current user is at least a tutor; the same holds for the next two.
+  """
+  courseMemberships: [CourseMembership!]!
+  firstName: String!
+  id: UUID!
+  lastName: String!
+
+  """Media records of this user."""
+  mediaRecords: [MediaRecord!]!
+  nickname: String!
+  notificationUnreadCount: Int!
+  notifications: [NotificationData!]!
+  realmRoles: [GlobalUserRole!]!
+  unavailableCourseMemberships: [CourseMembership!]!
+  userName: String!
+}
+
+"""An item of the catalogue and what it is to one user."""
+type UserItem {
+  equipped: Boolean!
+
+  """
+  Unique for the user and the item, so not what mutations take: they take `itemId`.
+  """
+  id: UUID!
+
+  """
+  The id of the item in the catalogue, the same for all users. Mutations such as `buyItem` and `equipItem` take this one.
+  """
+  itemId: UUID!
+  uniqueDescription: String!
+  unlocked: Boolean!
+  unlockedTime: DateTime
+}
+
+"""An item the user has just won."""
+type UserItemComplete {
+  backColor: String
+  description: String!
+  equipped: Boolean!
+  filename: String
+  foreColor: String
+
+  """The id of the item in the catalogue, the same for all users."""
+  id: UUID!
+  moneyCost: Int!
+  name: String!
+  nickname: String
+  obtainableAsReward: Boolean!
+  obtainableInLottery: Boolean!
+  obtainableInShop: Boolean!
+  rarity: String!
+  sellCompensation: Int!
+  sold: Boolean!
+  unlocked: Boolean!
+  unlockedTime: DateTime
+  url: String
+}
+
+"""
+Represents a user's progress on a content item.
+See https://gits-enpro.readthedocs.io/en/latest/dev-manuals/gamification/userProgress.html
+"""
+type UserProgressData {
+  """The id of the content item."""
+  contentId: UUID!
+
+  """True if the assessment is due for review."""
+  isDueForReview: Boolean!
+
+  """
+  True if the user has completed the content item at least once successfully.
+  """
+  isLearned: Boolean!
+
+  """
+  The last time the content was learned successfully.
+  This is null if the user has not completed the content item once.
+  """
+  lastLearnDate: DateTime
+
+  """
+  The learning interval in days for the content item.
+  If null, the content item is not scheduled for learning.
+  """
+  learningInterval: Int
+
+  """
+  A list of entries each representing the user completing the content item.
+  Sorted by date in descending order.
+  """
+  log: [ProgressLogItem]!
+
+  """
+  The next time the content should be learned.
+  Calculated using the date the user completed the content item and the learning interval.
+  This is null if the user has not completed the content item once.
+  """
+  nextLearnDate: DateTime
+
+  """The user's id."""
+  userId: UUID!
+}
+
+"""Enum containing all valid roles a user can have in a course."""
+enum UserRoleInCourse {
+  ADMINISTRATOR
+  STUDENT
+  TUTOR
+}
+
+type UserScore {
+  id: ID!
+  score: Float
+  user: User
+}
+
+type VideoRecordSegment implements MediaRecordSegment {
+  """UUID of this segment."""
+  id: UUID!
+
+  """The media record this segment is part of."""
+  mediaRecord: MediaRecord!
+
+  """UUID of the media record this search result references."""
+  mediaRecordId: UUID!
+
+  """Text on the screen during this video snippet."""
+  screenText: String!
+
+  """
+  Start time in seconds of the snippet of the video this search result references.
+  """
+  startTime: Int!
+
+  """Base64-encoded image thumbnail for this segment."""
+  thumbnail: String!
+
+  """Title of this segment."""
+  title: String
+
+  """
+  Textual transcript of the spoken text during the video snippet this search result references.
+  """
+  transcript: String!
+}
+
+type VideoSource implements Source {
+  mediaRecordId: UUID!
+  mediaRecords: [MediaRecord!]!
+  startTime: Float!
+}
+
+type WidgetSettings {
+  numberOfRecommendations: Int!
+  recommendationRefreshInterval: Int!
+}
+
+input WidgetSettingsInput {
+  numberOfRecommendations: Int!
+  recommendationRefreshInterval: Int!
+}
+
+"""The division of the academic year."""
+enum YearDivision {
+  FIRST_QUARTER
+  FIRST_SEMESTER
+  FIRST_TRIMESTER
+  FOURTH_QUARTER
+  SECOND_QUARTER
+  SECOND_SEMESTER
+  SECOND_TRIMESTER
+  THIRD_QUARTER
+  THIRD_TRIMESTER
+}

@@ -1,0 +1,181 @@
+{{- $v := .Values }}
+{{- $agent := $v.programming.buildAgent }}
+{{- if and $v.programming.enabled $agent.enabled }}
+{{- $name := include "meitrex.componentName" (list . "build-agent") }}
+{{- $namespace := include "meitrex.buildNamespace" . }}
+{{- if $agent.createNamespace }}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ $namespace }}
+  labels:
+    {{- include "meitrex.labels" (list . "builds") | nindent 4 }}
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+{{- end }}
+# Build pods reach nothing and nobody reaches them. The agent talks to them through the API server.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: deny-all
+  namespace: {{ $namespace }}
+  labels:
+    {{- include "meitrex.labels" (list . "builds") | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+{{- if $v.programming.builds.allowEgress }}
+---
+# For exercises with network EGRESS; the agent sets the label. The internet, but no private range
+# and nothing in programming.builds.egressExcept.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-egress
+  namespace: {{ $namespace }}
+  labels:
+    {{- include "meitrex.labels" (list . "builds") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {de.unistuttgart.iste.meitrex.network: egress}
+  policyTypes: [Egress]
+  egress:
+    {{- list (include "meitrex.dnsEgress" . | fromYaml) | toYaml | nindent 4 }}
+    {{- $v4 := list "0.0.0.0/8" "10.0.0.0/8" "100.64.0.0/10" "127.0.0.0/8" "169.254.0.0/16" "172.16.0.0/12" "192.0.0.0/24" "192.168.0.0/16" "198.18.0.0/15" "224.0.0.0/4" "240.0.0.0/4" }}
+    {{- /* 64:ff9b, 2002 and 2001:0: addresses that contain an IPv4 address and may lead to a private one */}}
+    {{- $v6 := list "::1/128" "64:ff9b::/96" "64:ff9b:1::/48" "2001::/32" "2002::/16" "fc00::/7" "fe80::/10" "ff00::/8" }}
+    {{- range $v.programming.builds.egressExcept }}
+    {{- if contains ":" . }}{{ $v6 = append $v6 . }}{{ else }}{{ $v4 = append $v4 . }}{{ end }}
+    {{- end }}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: {{ $v4 | uniq | toJson }}
+        - ipBlock:
+            cidr: "::/0"
+            except: {{ $v6 | uniq | toJson }}
+{{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $name }}
+  namespace: {{ $namespace }}
+  labels:
+    {{- include "meitrex.labels" (list . "builds") | nindent 4 }}
+rules:
+  - apiGroups: [batch]
+    resources: [jobs]
+    verbs: [create, get, list, watch, delete]
+  - apiGroups: [""]
+    resources: [pods] # create and delete: the network probe is a pod of its own
+    verbs: [create, get, list, watch, delete]
+  - apiGroups: [""]
+    resources: [pods/log]
+    verbs: [get]
+  - apiGroups: [""]
+    resources: [pods/exec]
+    # get as well: clients open exec as a WebSocket, which is a GET request
+    verbs: [create, get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $name }}
+  namespace: {{ $namespace }}
+  labels:
+    {{- include "meitrex.labels" (list . "builds") | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $name }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $name }}
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  {{- include "meitrex.metadata" (list . "build-agent") | nindent 2 }}
+automountServiceAccountToken: false
+---
+apiVersion: apps/v1
+kind: StatefulSet # stable names: after a restart an agent finds and removes its abandoned builds
+metadata:
+  {{- include "meitrex.metadata" (list . "build-agent") | nindent 2 }}
+spec:
+  replicas: {{ $agent.replicas }}
+  serviceName: {{ $name }}
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels:
+      {{- include "meitrex.selectorLabels" (list . "build-agent") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "meitrex.selectorLabels" (list . "build-agent") | nindent 8 }}
+      annotations:
+        {{- include "meitrex.secretChecksum" . | nindent 8 }}
+        {{- with $agent.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      {{- $pod := include "meitrex.podSpec" (list . 10001) | fromYaml }}
+      {{- /* the only pod that talks to the Kubernetes API */}}
+      {{- $_ := set $pod "automountServiceAccountToken" true }}
+      {{- $_ := set $pod "serviceAccountName" $name }}
+      {{- toYaml $pod | nindent 6 }}
+      containers:
+        - name: build-agent
+          image: {{ include "meitrex.image" (list . $agent.image) | quote }}
+          imagePullPolicy: {{ $v.image.pullPolicy }}
+          {{- include "meitrex.containerSecurity" . | nindent 10 }}
+          ports:
+            - {name: http, containerPort: 8090}
+          env:
+            - {name: MEITREX_AGENT_CORE_URL, value: "http://{{ include "meitrex.componentName" (list . "core") }}:8080"}
+            {{- include "meitrex.secretEnv" (list "MEITREX_AGENT_SECRET" (include "meitrex.secretName" .) "build-agent-secret") | nindent 12 }}
+            - {name: MEITREX_AGENT_SLOTS, value: {{ $agent.slots | quote }}}
+            - {name: MEITREX_AGENT_EXECUTOR, value: {{ $agent.executor }}}
+            - {name: MEITREX_AGENT_ALLOW_EGRESS, value: {{ $v.programming.builds.allowEgress | quote }}}
+            - {name: MEITREX_AGENT_KUBERNETES_NAMESPACE, value: {{ $namespace }}}
+            - {name: MEITREX_AGENT_KUBERNETES_HELPER_IMAGE, value: {{ $agent.helperImage | quote }}}
+            - {name: MEITREX_AGENT_KUBERNETES_NETWORK_PROBE, value: {{ $agent.networkProbe | quote }}}
+            {{- with $agent.runtimeClassName }}
+            - {name: MEITREX_AGENT_KUBERNETES_RUNTIME_CLASS_NAME, value: {{ . }}}
+            {{- end }}
+            {{- with $agent.imagePullSecrets }}
+            - {name: MEITREX_AGENT_KUBERNETES_IMAGE_PULL_SECRETS, value: {{ join "," . | quote }}}
+            {{- end }}
+            {{- with $agent.nodeSelector }}
+            {{- /* label names have characters that a variable name can't have */}}
+            {{- $selector := dict }}
+            {{- range $key, $value := . }}{{- $_ := set $selector (printf "meitrex.agent.kubernetes.node-selector[%s]" $key) $value }}{{- end }}
+            - {name: SPRING_APPLICATION_JSON, value: {{ toJson $selector | quote }}}
+            {{- end }}
+            {{- with $agent.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          startupProbe:
+            httpGet: {path: /actuator/health/liveness, port: http}
+            periodSeconds: 3
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: {path: /actuator/health/liveness, port: http}
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 4
+          readinessProbe:
+            httpGet: {path: /actuator/health/readiness, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            {{- toYaml $agent.resources | nindent 12 }}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 4Gi}
+{{- end }}

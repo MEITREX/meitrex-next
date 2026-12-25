@@ -1,0 +1,21 @@
+type PublicUserInfo {
+  id: UUID!
+  """The name of the account. Null for users with a nickname, which is there to hide it."""
+  userName: String
+  """Empty for users who have not chosen one."""
+  nickname: String!
+}
+
+enum GlobalUserRole {
+  SUPER_USER
+  COURSE_CREATOR
+}
+
+type UserInfo {
+  id: UUID!
+  userName: String!
+  firstName: String!
+  lastName: String!
+  nickname: String!
+  realmRoles: [GlobalUserRole!]!
+}

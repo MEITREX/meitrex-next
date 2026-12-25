@@ -1,0 +1,140 @@
+type Forum {
+  id: UUID!
+  threads: [Thread!]!
+  courseId: UUID!
+  """
+  Who can be mentioned in posts: the tutors and administrators of the course, and those other current members who have
+  written in this forum under their own name. Somebody who has only written anonymously, or not at all, is not listed.
+  """
+  userIds: [UUID!]!
+  """The current tutors and administrators of the course. Names say nothing about this, since anybody can choose one."""
+  staff: [ForumStaffMember!]!
+}
+
+type ForumStaffMember {
+  userId: UUID!
+  role: UserRoleInCourse!
+}
+
+interface Thread {
+  id: UUID!
+  creatorId: UUID!
+  creationTime: DateTime
+  title: String!
+  posts: [Post!]!
+  numberOfPosts: Int!
+  threadContentReference: ThreadContentReference
+  """
+  True if the author asked to stay anonymous. Then everybody else sees a random id as author, the same one for all
+  anonymous posts of that person in the thread.
+  """
+  anonymous: Boolean!
+}
+
+type QuestionThread implements Thread {
+  id: UUID!
+  creatorId: UUID!
+  creationTime: DateTime!
+  title: String!
+  question: Post!
+  selectedAnswer: Post
+  posts: [Post!]!
+  numberOfPosts: Int!
+  threadContentReference: ThreadContentReference
+  """
+  True if the author asked to stay anonymous. Then everybody else sees a random id as author, the same one for all
+  anonymous posts of that person in the thread.
+  """
+  anonymous: Boolean!
+}
+
+type InfoThread implements Thread {
+  id: UUID!
+  title: String!
+  creatorId: UUID!
+  creationTime: DateTime!
+  info: Post!
+  posts: [Post!]!
+  numberOfPosts: Int!
+  threadContentReference: ThreadContentReference
+  """
+  True if the author asked to stay anonymous. Then everybody else sees a random id as author, the same one for all
+  anonymous posts of that person in the thread.
+  """
+  anonymous: Boolean!
+}
+
+type ThreadContentReference {
+  contentId: UUID!
+  threadId: UUID!
+  timeStampSeconds: Int
+  pageNumber: Int
+}
+
+type Post {
+  id: UUID!
+  content: String!
+  creationTime: DateTime!
+  authorId: UUID!
+  edited: Boolean!
+  reference: Post
+  downvotedByUsers: [UUID]!
+  upvotedByUsers: [UUID]!
+  """
+  True if the author asked to stay anonymous. Then everybody else sees a random id as author, the same one for all
+  anonymous posts of that person in the thread.
+  """
+  anonymous: Boolean!
+}
+
+type ForumActivityEntry {
+  creationTime: DateTime!
+  thread: Thread!
+  post: Post
+  courseId: UUID
+}
+
+input InputForum {
+  id: UUID!
+  courseId: UUID!
+}
+
+input InputQuestionThread {
+  forumId: UUID!
+  title: String!
+  question: InputPost!
+  answer: InputPost
+  threadContentReference: InputThreadContentReferenceOnCreate
+}
+
+input InputInfoThread {
+  forumId: UUID!
+  title: String!
+  info: InputPost!
+  threadContentReference: InputThreadContentReferenceOnCreate
+}
+
+input InputThreadContentReference {
+  contentId: UUID!
+  threadId: UUID!
+  timeStampSeconds: Int
+  pageNumber: Int
+}
+
+input InputThreadContentReferenceOnCreate {
+  contentId: UUID!
+  timeStampSeconds: Int
+  pageNumber: Int
+}
+
+input InputPost {
+  id: UUID
+  reference: UUID
+  threadId: UUID
+  content: String!
+  """
+  Hides the author from everybody else. Only for new posts and threads, and only if the setting
+  "media.forum.anonymous-posts" allows it.
+  """
+  anonymous: Boolean! = false
+}

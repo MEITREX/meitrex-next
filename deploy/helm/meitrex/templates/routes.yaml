@@ -1,0 +1,76 @@
+{{- $v := .Values }}
+{{- $tlsSecret := $v.ingress.tls.secretName | default (printf "%s-tls" (include "meitrex.fullname" .)) }}
+{{- $nginx := dict
+      "app" (dict "nginx.ingress.kubernetes.io/proxy-read-timeout" "3600" "nginx.ingress.kubernetes.io/proxy-send-timeout" "3600" "nginx.ingress.kubernetes.io/proxy-body-size" "10m")
+      "git" (dict "nginx.ingress.kubernetes.io/proxy-body-size" "110m" "nginx.ingress.kubernetes.io/proxy-request-buffering" "off" "nginx.ingress.kubernetes.io/proxy-buffering" "off" "nginx.ingress.kubernetes.io/proxy-read-timeout" "300" "nginx.ingress.kubernetes.io/proxy-send-timeout" "300")
+      "auth" (dict "nginx.ingress.kubernetes.io/proxy-buffer-size" "16k")
+      "files" (dict "nginx.ingress.kubernetes.io/proxy-body-size" "0" "nginx.ingress.kubernetes.io/proxy-request-buffering" "off" "nginx.ingress.kubernetes.io/proxy-buffering" "off" "nginx.ingress.kubernetes.io/proxy-read-timeout" "3600" "nginx.ingress.kubernetes.io/proxy-send-timeout" "3600") }}
+{{- /* "0s" switches the time limit off: subscriptions stay open and uploads take as long as they take */}}
+{{- $timeouts := dict "app" "0s" "git" "300s" "files" "0s" }}
+{{- range $route := include "meitrex.routes" . | fromJsonArray }}
+{{- if $v.ingress.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  {{- include "meitrex.metadata" (list $ (printf "route-%s" $route.name) (printf "%s-%s" (include "meitrex.fullname" $) $route.name)) | nindent 2 }}
+  {{- $annotations := merge (deepCopy $v.ingress.annotations) (ternary (index $nginx $route.name) dict (eq $v.ingress.preset "nginx")) }}
+  {{- with $annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with $v.ingress.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  {{- if $v.ingress.tls.enabled }}
+  tls:
+    - hosts: [{{ $route.host }}]
+      {{- /* hosts with one certificate share a secret; cert-manager wants one secret per host */}}
+      secretName: {{ if eq $route.host $v.hosts.app }}{{ $tlsSecret }}{{ else }}{{ printf "%s-%s" $tlsSecret $route.name }}{{ end }}
+  {{- end }}
+  rules:
+    - host: {{ $route.host }}
+      http:
+        paths:
+          {{- range $route.paths }}
+          - path: {{ .path }}
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ .service }}
+                port: {number: {{ .port }}}
+          {{- end }}
+{{- else if $v.gateway.enabled }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  {{- include "meitrex.metadata" (list $ (printf "route-%s" $route.name) (printf "%s-%s" (include "meitrex.fullname" $) $route.name)) | nindent 2 }}
+  {{- with $v.gateway.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  parentRefs:
+    {{- toYaml $v.gateway.parentRefs | nindent 4 }}
+  hostnames: [{{ $route.host }}]
+  rules:
+    {{- range $route.paths }}
+    - matches:
+        - path: {type: PathPrefix, value: {{ .path }}}
+      backendRefs:
+        - {name: {{ .service }}, port: {{ .port }}}
+      {{- if eq $v.scheme "https" }}
+      # ingress-nginx adds this header by itself, a Gateway does not
+      filters:
+        - type: ResponseHeaderModifier
+          responseHeaderModifier:
+            set: [{name: Strict-Transport-Security, value: max-age=31536000}]
+      {{- end }}
+      {{- with index $timeouts $route.name }}
+      timeouts: {request: {{ . }}}
+      {{- end }}
+    {{- end }}
+{{- end }}
+{{- end }}

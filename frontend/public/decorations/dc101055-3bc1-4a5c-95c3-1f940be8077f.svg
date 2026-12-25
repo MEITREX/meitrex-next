@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="phongPointLight" x="-50%" y="-50%" width="200%" height="200%">
+      
+      <!-- Blur alpha to create soft surface normals -->
+      <feGaussianBlur in="SourceAlpha" stdDeviation="12" result="blur"/>
+
+      <!-- Diffuse lighting from point light -->
+      <feDiffuseLighting in="blur" result="diffuseLighting"
+                         lighting-color="#ffffff" surfaceScale="1">
+        <fePointLight x="50" y="40" z="100"/>
+      </feDiffuseLighting>
+
+      <!-- Specular lighting from point light -->
+      <feSpecularLighting in="blur" result="specularLighting"
+                          lighting-color="#ffffff" surfaceScale="1"
+                          specularConstant="10" specularExponent="5">
+        <fePointLight x="120" y="80" z="80"/>
+      </feSpecularLighting>
+
+      <!-- Combine diffuse + specular -->
+      <feComposite in="diffuseLighting" in2="specularLighting"
+                   operator="arithmetic" k1="0.3" k2="0.6" result="lighting"/>
+
+      <!-- Apply lighting on original shape -->
+      <feComposite in="lighting" in2="SourceGraphic"
+                   operator="in" result="shaded"/>
+
+      <!-- Blend for ambient shading -->
+      <feBlend in="SourceGraphic" in2="shaded" mode="soft-light"/>
+    </filter>
+
+    <pattern id="pattern4" patternUnits="userSpaceOnUse" width="200" height="200" patternTransform="rotate(32) scale(0.7)">
+      <circle cx="80" cy="160" r="40" fill="#ffbb33" filter="url(#phongPointLight)"/>
+    </pattern>
+
+    <pattern id="pattern3" patternUnits="userSpaceOnUse" width="200" height="200" patternTransform="rotate(65) scale(0.8)">
+      <circle cx="150" cy="120" r="50" fill="crimson" filter="url(#phongPointLight)"/>
+    </pattern>
+
+    <pattern id="pattern2" patternUnits="userSpaceOnUse" width="200" height="200" patternTransform="rotate(9)">
+      <circle cx="100" cy="100" r="50" fill="#33cc33" filter="url(#phongPointLight)"/>
+    </pattern>
+
+    <pattern id="pattern" patternUnits="userSpaceOnUse" width="200" height="200">
+      <circle cx="100" cy="100" r="60" fill="#4477ff" filter="url(#phongPointLight)"/>
+    </pattern>
+  </defs>
+
+  <rect width="100%" height="100%" fill="gainsboro"/>
+  <rect width="100%" height="100%" fill="url(#pattern)"/>
+  <rect width="100%" height="100%" fill="url(#pattern2)"/>
+  <rect width="100%" height="100%" fill="url(#pattern3)"/>
+  <rect width="100%" height="100%" fill="url(#pattern4)"/>
+</svg>

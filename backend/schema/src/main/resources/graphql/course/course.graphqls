@@ -1,0 +1,147 @@
+"""
+Courses are the main entity of the application. They are the top level of the
+hierarchy and contain chapters.
+"""
+type Course {
+  """
+  UUID of the course. Generated automatically when creating a new course.
+  """
+  id: UUID!
+  """
+  Title of the course. Maximal length is 255 characters, must not be blank.
+  """
+  title: String!
+  """Detailed description of the course. Maximal length is 3000 characters."""
+  description: String!
+  """
+  Start date of the course, ISO 8601 format.
+  Users can only access the course and work on course content after the start date.
+  Must be before the end date.
+  """
+  startDate: DateTime!
+  """
+  End date of the course, ISO 8601 format.
+  Users can no longer access the course and work on course content after the end date.
+  Must be after the start date.
+  """
+  endDate: DateTime!
+  """
+  Published state of the course. If the course is published, it is visible to users.
+  """
+  published: Boolean!
+  """The year in which the term starts."""
+  startYear: Int
+  """The division of the academic calendar in which the term takes place."""
+  yearDivision: YearDivision
+  """The number of users that are members of the course. Null for those who may not open the course."""
+  numberOfCourseMemberships: Int
+  """
+  Chapters of the course. Can be filtered and sorted.
+  🔒 User needs to be enrolled in the course to access this field.
+  """
+  chapters(
+    filter: ChapterFilter
+    """
+    The fields to sort by. The default sort order is by chapter number.
+    Throws an error if no field with the given name exists.
+    """
+    sortBy: [String!]! = []
+    """The sort direction for each field. If not specified, defaults to ASC."""
+    sortDirection: [SortDirection!]! = [ASC]
+    pagination: Pagination
+  ): ChapterPayload!
+  """
+  Course Memberships of this course. Contains information about which users are members of the course and what
+  role they have in it.
+  🔒 User needs to be at least a tutor of the course to access this field.
+  """
+  memberships: [CourseMembership!]!
+}
+
+"""The division of the academic year."""
+enum YearDivision {
+  FIRST_SEMESTER
+  SECOND_SEMESTER
+  FIRST_TRIMESTER
+  SECOND_TRIMESTER
+  THIRD_TRIMESTER
+  FIRST_QUARTER
+  SECOND_QUARTER
+  THIRD_QUARTER
+  FOURTH_QUARTER
+}
+
+"""
+Input type for creating a new course. See also on the course type for detailed field descriptions.
+"""
+input CreateCourseInput {
+  """Title of the course, max 255 characters, must not be blank."""
+  title: String! @NotBlank @Size(max: 255)
+  """Description of the course, max 3000 characters."""
+  description: String! @Size(max: 3000)
+  """
+  Start date of the course, ISO 8601 format.
+  Must be before the end date.
+  """
+  startDate: DateTime!
+  """
+  End date of the course, ISO 8601 format.
+  Must be after the start date.
+  """
+  endDate: DateTime!
+  """Published status of the course."""
+  published: Boolean!
+  """The year in which the term starts."""
+  startYear: Int
+  """The division of the academic calendar in which the term takes place."""
+  yearDivision: YearDivision
+}
+
+"""
+Input type for updating an existing course. See also on the course type for detailed field descriptions.
+The id specifies the course that should be updated, the other fields specify the new values.
+"""
+input UpdateCourseInput {
+  """
+  UUID of the course that should be updated.
+  Must be an id of an existing course, otherwise an error is returned.
+  """
+  id: UUID!
+  """The new title of the course, max 255 characters, must not be blank."""
+  title: String! @NotBlank @Size(max: 255)
+  """The new description of the course, max 3000 characters."""
+  description: String! @Size(max: 3000)
+  """The new start date of the course, ISO 8601 format."""
+  startDate: DateTime!
+  """The new end date of the course, ISO 8601 format."""
+  endDate: DateTime!
+  """The new published status of the course."""
+  published: Boolean!
+  """The year in which the term starts."""
+  startYear: Int
+  """The division of the academic calendar in which the term takes place."""
+  yearDivision: YearDivision
+}
+
+"""
+Input type for filtering courses. All fields are optional.
+If multiple filters are specified, they are combined with AND (except for the or field).
+"""
+input CourseFilter {
+  title: StringFilter
+  description: StringFilter
+  startDate: DateTimeFilter
+  endDate: DateTimeFilter
+  published: Boolean
+  and: [CourseFilter!]
+  or: [CourseFilter!]
+  not: CourseFilter
+}
+
+"""
+Return type for the course query. Contains the course and the pagination info.
+"""
+type CoursePayload {
+  elements: [Course!]!
+  pagination: PaginationInfo!
+}

@@ -1,0 +1,20 @@
+# Each part has its own .gitignore for what its tools write; here is what belongs to the whole repository.
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+*.iml
+*.log
+
+# what ./dev writes
+/.dev/
+
+# local configuration and secrets
+.env
+.env.local
+*.local.yaml
+kubeconfig*
+
+# packaged charts
+*.tgz

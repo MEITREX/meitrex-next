@@ -1,0 +1,22 @@
+name: Java 25 (Gradle)
+image: ghcr.io/meitrex/build-java:25
+eduideTemplate: java-25-standalone
+assignmentPaths: [src]
+timeoutSeconds: 180
+cpuMillis: 2000
+memoryMb: 1536
+phases:
+  - name: compile
+    studentLog: true
+    script: gradle --offline --no-daemon --no-watch-fs --console=plain -q compileJava
+  - name: compile-tests
+    # its output quotes the tests, so students get only the message
+    studentMessage: "The tests don't compile against your code: check names and signatures given in the statement."
+    script: |
+      # student code outside of a test with these annotations could change the results
+      unsupervised=$(grep -rl '@Test' test | xargs -r grep -L '@Public')
+      if [ -n "$unsupervised" ]; then echo "Add the annotations @Policy and @Public to these classes, as in the template: $unsupervised"; exit 1; fi
+      gradle --offline --no-daemon --no-watch-fs --console=plain -q compileTestJava
+  - name: test
+    script: gradle --offline --no-daemon --no-watch-fs --console=plain test
+    resultPaths: ['build/test-results/test/*.xml']

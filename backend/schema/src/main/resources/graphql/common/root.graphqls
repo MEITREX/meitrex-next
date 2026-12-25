@@ -1,0 +1,10 @@
+type Query
+
+type Mutation
+
+type Subscription
+
+"""
+Field is resolved on request; the code generator leaves it out of the DTO.
+"""
+directive @skipcodegen on FIELD_DEFINITION

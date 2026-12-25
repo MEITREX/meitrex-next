@@ -1,0 +1,50 @@
+"""
+Represents a course membership object of a user. Each user can be a member of set of courses and some users can also own courses
+"""
+type CourseMembership {
+  """Id of the user."""
+  userId: UUID!
+  """Id of the course the user is a member of."""
+  courseId: UUID!
+  """The role of the user in the course."""
+  role: UserRoleInCourse!
+  """Course of the Course Membership"""
+  course: Course!
+}
+
+"""Represents a course membership input object of a user."""
+input CourseMembershipInput {
+  """Id of the user."""
+  userId: UUID!
+  """Id of the course the user is a member of."""
+  courseId: UUID!
+  """The role of the user in the course."""
+  role: UserRoleInCourse!
+}
+
+"""What became of the entries given to `addCourseMembers`."""
+type AddedCourseMembers {
+  """The new memberships, in the order of the entries."""
+  added: [CourseMembership!]!
+  """People who were members before. They keep their role, which may differ from the requested one."""
+  alreadyMembers: [CourseMembership!]!
+  """How somebody was found for an entry, in the order of the entries. Two entries can name the same person."""
+  matches: [MemberMatch!]!
+  """The entries nobody was found for, as they were typed."""
+  notFound: [String!]!
+  """What to tell the user about `notFound`; null if somebody was found for every entry."""
+  notFoundHint: String
+}
+
+type MemberMatch {
+  """As it was typed."""
+  entry: String!
+  userId: UUID!
+  foundBy: UserAttribute!
+}
+
+enum UserAttribute {
+  USER_NAME
+  EMAIL_ADDRESS
+  ID
+}

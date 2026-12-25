@@ -1,0 +1,89 @@
+# What the frontend sends as studentStudentQuery.
+query studentStudentQuery {
+  currentUserInfo {
+    id
+    availableCourseMemberships {
+      role
+      course {
+        id
+        title
+        startDate
+        startYear
+        yearDivision
+        userProgress {
+          progress
+        }
+        suggestions(amount: 3) {
+          ...SuggestionFragment
+        }
+        ...CourseCardFragment
+      }
+    }
+    unavailableCourseMemberships {
+      role
+      course {
+        id
+        title
+        startDate
+        startYear
+        yearDivision
+        ...CourseCardFragment
+      }
+    }
+  }
+}
+
+fragment ContentLinkFragment on Content {
+  __isContent: __typename
+  id
+  metadata {
+    type
+    name
+    tagNames
+  }
+  userProgressData {
+    ...ProgressFrameFragment
+  }
+  ... on MediaContent {
+    mediaRecords {
+      id
+      name
+      type
+      aiProcessingProgress {
+        queuePosition
+        state
+      }
+      suggestedTags
+      summary
+    }
+    aiProcessingProgress {
+      queuePosition
+      state
+    }
+  }
+  ... on AssignmentAssessment {
+    assignment {
+      assignmentType
+    }
+  }
+  __typename
+}
+
+fragment CourseCardFragment on Course {
+  id
+  title
+  startDate
+  yearDivision
+}
+
+fragment ProgressFrameFragment on UserProgressData {
+  isLearned
+}
+
+fragment SuggestionFragment on Suggestion {
+  content {
+    __typename
+    ...ContentLinkFragment
+  }
+  type
+}

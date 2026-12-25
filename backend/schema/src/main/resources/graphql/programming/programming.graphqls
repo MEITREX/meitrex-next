@@ -1,0 +1,182 @@
+extend type Assignment {
+  """Null unless this is a CODE_ASSIGNMENT."""
+  programmingExercise: ProgrammingExercise @skipcodegen
+}
+
+enum TestVisibility { ALWAYS AFTER_DUE_DATE NEVER }
+enum ProgrammingScoring { LATEST BEST }
+enum SubmissionPolicyKind { NONE LOCK PENALTY }
+enum BuildNetwork { NONE EGRESS }
+enum ProgrammingRepositoryKind { TEMPLATE SOLUTION TESTS STUDENT }
+enum BuildState { QUEUED RUNNING SUCCEEDED BUILD_FAILED TIMED_OUT ERROR SUPERSEDED CANCELLED }
+enum TestOutcome { PASSED FAILED NOT_RUN DUPLICATE }
+
+type ProgrammingExercise {
+  assessmentId: UUID!
+  shortName: String!
+  languageTemplate: String!
+  """Markdown. Empty for students until the release."""
+  problemStatement: String!
+  totalCredits: Float!
+  """The solution has passed all tests once. Until then students cannot start."""
+  ready: Boolean!
+  releaseDate: DateTime
+  dueDate: DateTime
+  scoring: ProgrammingScoring!
+  policy: SubmissionPolicy!
+  localClone: Boolean!
+  """False when the deployment, the admin setting or the exercise turns EduIDE off."""
+  ideAvailable: Boolean!
+  """Number of tests that run now but are shown after the due date."""
+  hiddenTestCount: Int!
+  myParticipation: ProgrammingParticipation
+  """Staff only."""
+  setup: ProgrammingExerciseSetup
+}
+
+type SubmissionPolicy { kind: SubmissionPolicyKind! limit: Int penalty: Float }
+
+type ProgrammingExerciseSetup {
+  buildImage: String!
+  buildPhases: [BuildPhase!]!
+  assignmentPaths: [String!]!
+  network: BuildNetwork!
+  timeoutSeconds: Int!
+  cpuMillis: Int!
+  memoryMb: Int!
+  eduide: Boolean!
+  eduideTemplate: String
+  repositories: [ProgrammingRepository!]!
+  testCases: [ProgrammingTestCase!]!
+  templateBuild: ProgrammingSubmission
+  solutionBuild: ProgrammingSubmission
+  participations: [ProgrammingParticipation!]!
+}
+
+type BuildPhase {
+  name: String! script: String! resultPaths: [String!]! studentLog: Boolean!
+  """What students read instead of the output when this phase fails."""
+  studentMessage: String
+}
+type ProgrammingRepository { id: UUID! kind: ProgrammingRepositoryKind! cloneUrl: Url! headCommit: String }
+type ProgrammingTestCase {
+  id: UUID! name: String! displayName: String weight: Float!
+  visibility: TestVisibility! itemId: UUID active: Boolean!
+}
+
+type ProgrammingParticipation {
+  id: UUID!
+  userId: UUID!
+  repository: ProgrammingRepository!
+  dueDate: DateTime
+  canPush: Boolean!
+  """Why the owner cannot push now, in words for the owner."""
+  pushBlockedReason: String
+  submissionCount: Int!
+  """Newest first."""
+  submissions(first: Int! = 20): [ProgrammingSubmission!]!
+  """The submission that counts under the scoring rule."""
+  counted: ProgrammingSubmission
+}
+
+type ProgrammingSubmission {
+  id: UUID! commitSha: String! pushedAt: DateTime!
+  build: BuildStatus!
+  result: ProgrammingResult
+}
+
+type BuildStatus {
+  submissionId: UUID! state: BuildState! phase: String
+  """Repository that was built: of a participation, or template or solution."""
+  repositoryId: UUID!
+  queuePosition: Int queuedAt: DateTime! startedAt: DateTime finishedAt: DateTime
+  """Why the state is ERROR. Staff only."""
+  error: String
+}
+
+type ProgrammingResult {
+  buildFailed: Boolean!
+  """
+  After the penalty. For students from the visible tests until the hidden ones are released, then from all.
+  For staff always from all.
+  """
+  credits: Float!
+  """Maximum that the shown tests can give."""
+  maxCredits: Float!
+  penalty: Float!
+  tests: [ProgrammingTestResult!]!
+  """Tests left out of `tests` because they are not released yet. Never counts NEVER tests for students."""
+  unreleasedTests: Int!
+  """Students get the student log, staff the full one."""
+  log: String
+}
+type ProgrammingTestResult { testCase: ProgrammingTestRef! outcome: TestOutcome! message: String durationMs: Int }
+type ProgrammingTestRef { id: UUID! name: String! }
+
+type ProgrammingLanguageTemplate { id: String! name: String! defaultImage: String! defaultPhases: [BuildPhase!]! }
+type GitCredential { username: String! token: String! cloneUrl: Url! command: String! expiresAt: DateTime! }
+type IdeLaunch { url: Url! }
+
+extend type Query {
+  programmingLanguageTemplates: [ProgrammingLanguageTemplate!]!
+  """Student: own submission. Staff: any of the course."""
+  programmingSubmission(id: UUID!): ProgrammingSubmission
+  """Student: own participation. Staff: any of the course."""
+  programmingParticipation(id: UUID!): ProgrammingParticipation
+}
+
+extend type Mutation {
+  """Course admin. Creates content, assignment (CODE_ASSIGNMENT), exercise and the three staff repositories."""
+  createProgrammingAssessment(assessmentInput: CreateAssessmentInput!, input: CreateProgrammingExerciseInput!): AssignmentAssessment!
+  """Course admin."""
+  updateProgrammingExercise(assessmentId: UUID!, input: UpdateProgrammingExerciseInput!): ProgrammingExercise!
+  """Course admin. Changes regrade all stored results without a new build."""
+  updateProgrammingTestCases(assessmentId: UUID!, input: [ProgrammingTestCaseInput!]!): [ProgrammingTestCase!]!
+  """Course admin. New builds for all counted submissions, for example after a change of the tests."""
+  rebuildProgrammingExercise(assessmentId: UUID!): Int!
+  """Course admin. Null removes the extension."""
+  setProgrammingExtension(participationId: UUID!, dueDate: DateTime): ProgrammingParticipation!
+  """Member of the course. Idempotent; creates the repository from the template."""
+  startProgrammingExercise(assessmentId: UUID!): ProgrammingParticipation!
+  """Builds HEAD if it has no build, or repeats a build that ended in ERROR. Owner or staff."""
+  requestProgrammingBuild(repositoryId: UUID!): ProgrammingSubmission!
+  """Owner for a student repository, staff for the staff repositories."""
+  gitCredential(repositoryId: UUID!): GitCredential!
+  """Revokes all tokens of the caller for this exercise."""
+  revokeGitCredentials(assessmentId: UUID!): Boolean!
+  """Answers with a URL that contains a secret. Clients open it and never store or log it."""
+  startIdeSession(repositoryId: UUID!): IdeLaunch!
+}
+
+extend type Subscription {
+  """Status changes of all submissions of one participation. Owner or staff."""
+  programmingBuildStatus(participationId: UUID!): BuildStatus!
+  """Staff only. Status changes of all submissions of an exercise, also of template and solution."""
+  programmingExerciseBuildStatus(assessmentId: UUID!): BuildStatus!
+}
+
+input CreateProgrammingExerciseInput {
+  shortName: String! @Pattern(regexp: "[a-z][a-z0-9-]{1,30}")
+  languageTemplate: String!
+  totalCredits: Float! @Positive
+  requiredPercentage: Float
+  problemStatement: String! = ""
+  releaseDate: DateTime
+  dueDate: DateTime
+}
+input UpdateProgrammingExerciseInput {
+  problemStatement: String  releaseDate: DateTime  dueDate: DateTime
+  """Changes the credits of all stored results in proportion, without a new build. Penalties keep their size."""
+  totalCredits: Float @Positive
+  scoring: ProgrammingScoring
+  policy: SubmissionPolicyKind  policyLimit: Int  policyPenalty: Float
+  buildImage: String  buildPhases: [BuildPhaseInput!]  assignmentPaths: [String!]
+  network: BuildNetwork  timeoutSeconds: Int  cpuMillis: Int  memoryMb: Int
+  localClone: Boolean  eduide: Boolean  eduideTemplate: String
+}
+input BuildPhaseInput {
+  name: String! script: String! resultPaths: [String!]! = [] studentLog: Boolean! = false
+  """Null keeps the message of the phase with this name, an empty text removes it."""
+  studentMessage: String
+}
+input ProgrammingTestCaseInput { id: UUID! displayName: String weight: Float! @PositiveOrZero visibility: TestVisibility! itemId: UUID }

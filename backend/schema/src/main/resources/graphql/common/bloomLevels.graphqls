@@ -1,0 +1,9 @@
+"""Level of Blooms Taxonomy"""
+enum BloomLevel {
+  REMEMBER
+  UNDERSTAND
+  APPLY
+  ANALYZE
+  EVALUATE
+  CREATE
+}

@@ -1,0 +1,195 @@
+{{- $v := .Values }}
+{{- $secret := include "meitrex.secretName" . }}
+{{- /* Names with dots and nested values can't be written as environment variables, so these go in as JSON. */}}
+{{- $json := deepCopy $v.core.config }}
+{{- range $key, $value := $v.settings.pinned }}
+{{- /* YAML numbers arrive as floats, and a million would become 1e+06 */}}
+{{- if and (kindIs "float64" $value) (eq (floor $value) $value) }}{{- $value = int64 $value }}{{- end }}
+{{- $_ := set $json (printf "meitrex.settings.pinned[%s]" $key) ($value | toString) }}
+{{- end }}
+{{- if $v.ai.config }}{{- $_ := set $json "meitrex.ai" $v.ai.config }}{{- end }}
+{{- with $v.programming.eduide.templates }}{{- $_ := set $json "meitrex.programming.eduide.templates" . }}{{- end }}
+{{- $database := ternary
+      (printf "jdbc:postgresql://%s:5432/meitrex" (include "meitrex.componentName" (list . "postgres")))
+      (printf "jdbc:postgresql://%s:%v/%s?sslmode=%s" $v.postgres.external.host $v.postgres.external.port $v.postgres.external.database $v.postgres.external.sslMode)
+      $v.postgres.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  {{- include "meitrex.metadata" (list . "core") | nindent 2 }}
+spec:
+  selector:
+    {{- include "meitrex.selectorLabels" (list . "core") | nindent 4 }}
+  ports:
+    - {name: http, port: 8080, targetPort: http}
+    - {name: management, port: 8081, targetPort: management}
+{{- if and $v.programming.enabled (not $v.programming.repositories.existingClaim) }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  {{- include "meitrex.metadata" (list . "core" (printf "%s-repositories" (include "meitrex.fullname" .))) | nindent 2 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [{{ $v.programming.repositories.accessMode }}]
+  {{- include "meitrex.storageClass" (list . $v.programming.repositories.storageClass) | nindent 2 }}
+  resources:
+    requests:
+      storage: {{ $v.programming.repositories.size }}
+{{- end }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  {{- include "meitrex.metadata" (list . "core") | nindent 2 }}
+spec:
+  replicas: {{ $v.core.replicas }}
+  {{- if $v.programming.enabled }}
+  # the git volume can't be attached to the old and the new pod at once
+  strategy: {type: Recreate}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "meitrex.selectorLabels" (list . "core") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "meitrex.selectorLabels" (list . "core") | nindent 8 }}
+      annotations:
+        {{- include "meitrex.secretChecksum" . | nindent 8 }}
+        {{- with $v.core.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      {{- include "meitrex.podSpec" (list . 10001) | nindent 6 }}
+      terminationGracePeriodSeconds: 60
+      {{- if gt (int $v.core.replicas) 1 }}
+      {{- include "meitrex.spread" (list . "core") | nindent 6 }}
+      {{- end }}
+      containers:
+        - name: core
+          image: {{ include "meitrex.image" (list . $v.core.image) | quote }}
+          imagePullPolicy: {{ $v.image.pullPolicy }}
+          {{- include "meitrex.containerSecurity" . | nindent 10 }}
+          ports:
+            - {name: http, containerPort: 8080}
+            - {name: management, containerPort: 8081}
+          env:
+            # names: backend/app/src/main/resources/application.yaml, and Spring's rule for the rest of meitrex.*
+            - {name: TZ, value: {{ $v.timeZone }}}
+            - {name: MANAGEMENT_SERVER_PORT, value: "8081"}
+            - {name: MEITREX_PUBLIC_URL, value: {{ include "meitrex.publicUrl" . | quote }}}
+            - {name: MEITREX_DB_URL, value: {{ $database | quote }}}
+            {{- if $v.postgres.enabled }}
+            - {name: MEITREX_DB_USERNAME, value: meitrex}
+            {{- include "meitrex.secretEnv" (list "MEITREX_DB_PASSWORD" $secret "postgres-password") | nindent 12 }}
+            {{- else }}
+            - {name: MEITREX_DB_USERNAME, value: {{ $v.postgres.external.username | quote }}}
+            {{- include "meitrex.secretEnv" (list "MEITREX_DB_PASSWORD" ($v.postgres.external.existingSecret | default $secret) (ternary "password" "postgres-password" (ne $v.postgres.external.existingSecret ""))) | nindent 12 }}
+            {{- end }}
+            - {name: MEITREX_OIDC_ISSUER, value: {{ include "meitrex.issuer" . | quote }}}
+            - {name: MEITREX_OIDC_JWKS_URI, value: "{{ include "meitrex.keycloakInternalUrl" . }}/realms/{{ $v.keycloak.realm }}/protocol/openid-connect/certs"}
+            - {name: MEITREX_OIDC_CLIENTS, value: {{ prepend $v.keycloak.apiClients (ternary "frontend" $v.keycloak.external.clientId $v.keycloak.enabled) | join "," | quote }}}
+            - {name: MEITREX_KEYCLOAK_URL, value: {{ include "meitrex.keycloakInternalUrl" . | quote }}}
+            - {name: MEITREX_KEYCLOAK_REALM, value: {{ $v.keycloak.realm | quote }}}
+            - {name: MEITREX_KEYCLOAK_CLIENT_ID, value: {{ ternary "meitrex-core" $v.keycloak.external.coreClientId $v.keycloak.enabled | quote }}}
+            - {name: MEITREX_KEYCLOAK_DELETE_ACCOUNTS, value: {{ ternary $v.keycloak.deleteAccounts $v.keycloak.external.deleteAccounts $v.keycloak.enabled | quote }}}
+            {{- if or $v.keycloak.enabled (not $v.keycloak.external.existingSecret) }}
+            {{- include "meitrex.secretEnv" (list "MEITREX_KEYCLOAK_CLIENT_SECRET" $secret "keycloak-client-secret") | nindent 12 }}
+            {{- else }}
+            {{- include "meitrex.secretEnv" (list "MEITREX_KEYCLOAK_CLIENT_SECRET" $v.keycloak.external.existingSecret "client-secret") | nindent 12 }}
+            {{- end }}
+            - {name: MEITREX_STORAGE_ENDPOINT, value: {{ include "meitrex.storageEndpoint" . | quote }}}
+            - {name: MEITREX_STORAGE_PUBLIC_ENDPOINT, value: {{ include "meitrex.storagePublicEndpoint" . | quote }}}
+            {{- if not $v.rustfs.enabled }}
+            - {name: MEITREX_STORAGE_REGION, value: {{ $v.rustfs.external.region | quote }}}
+            {{- end }}
+            {{- with $v.rustfs.bucketPrefix }}
+            - {name: MEITREX_STORAGE_BUCKET_PREFIX, value: {{ . | quote }}}
+            {{- end }}
+            {{- if or $v.rustfs.enabled (not $v.rustfs.external.existingSecret) }}
+            {{- include "meitrex.secretEnv" (list "MEITREX_STORAGE_ACCESS_KEY" $secret "storage-access-key") | nindent 12 }}
+            {{- include "meitrex.secretEnv" (list "MEITREX_STORAGE_SECRET_KEY" $secret "storage-secret-key") | nindent 12 }}
+            {{- else }}
+            {{- include "meitrex.secretEnv" (list "MEITREX_STORAGE_ACCESS_KEY" $v.rustfs.external.existingSecret "access-key") | nindent 12 }}
+            {{- include "meitrex.secretEnv" (list "MEITREX_STORAGE_SECRET_KEY" $v.rustfs.external.existingSecret "secret-key") | nindent 12 }}
+            {{- end }}
+            - {name: MEITREX_DOCPROC_ENABLED, value: {{ $v.docproc.enabled | quote }}}
+            {{- if $v.docproc.enabled }}
+            - {name: MEITREX_DOCPROC_URL, value: "http://{{ include "meitrex.componentName" (list . "docproc") }}:8080"}
+            {{- include "meitrex.secretEnv" (list "MEITREX_DOCPROC_TOKEN" $secret "docproc-token") | nindent 12 }}
+            {{- end }}
+            - {name: MEITREX_AI_ENABLED, value: {{ $v.ai.enabled | quote }}}
+            {{- if $v.ai.enabled }}
+            - {name: MEITREX_AI_BASE_URL, value: {{ $v.ai.baseUrl | quote }}}
+            {{- include "meitrex.secretEnv" (list "MEITREX_AI_API_KEY" ($v.ai.existingSecret | default $secret) (ternary "api-key" "ai-api-key" (ne $v.ai.existingSecret ""))) | nindent 12 }}
+            {{- range $role, $model := $v.ai.models }}
+            {{- with $model }}
+            - {name: MEITREX_AI_MODELS_{{ upper $role }}, value: {{ . | quote }}}
+            {{- end }}
+            {{- end }}
+            {{- end }}
+            - {name: MEITREX_PROGRAMMING_ENABLED, value: {{ $v.programming.enabled | quote }}}
+            {{- if $v.programming.enabled }}
+            - {name: MEITREX_PROGRAMMING_PUBLIC_URL, value: {{ include "meitrex.publicUrl" . | quote }}}
+            - {name: MEITREX_PROGRAMMING_REPOSITORIES_PATH, value: /data/git}
+            {{- include "meitrex.secretEnv" (list "MEITREX_PROGRAMMING_TOKEN_KEY" ($v.programming.tokenKey.existingSecret | default $secret) (ternary "token-key" "git-token-key" (ne $v.programming.tokenKey.existingSecret ""))) | nindent 12 }}
+            {{- include "meitrex.secretEnv" (list "MEITREX_PROGRAMMING_AGENT_SECRET" $secret "build-agent-secret") | nindent 12 }}
+            - {name: MEITREX_PROGRAMMING_BUILDS_ALLOW_EGRESS, value: {{ $v.programming.builds.allowEgress | quote }}}
+            {{- with $v.programming.builds.allowedImages }}
+            - {name: MEITREX_PROGRAMMING_BUILDS_ALLOWED_IMAGES, value: {{ join "," . | quote }}}
+            {{- end }}
+            {{- if $v.programming.eduide.enabled }}
+            - {name: MEITREX_PROGRAMMING_EDUIDE_ENABLED, value: "true"}
+            - {name: MEITREX_PROGRAMMING_EDUIDE_URL, value: {{ $v.programming.eduide.url | quote }}}
+            - {name: MEITREX_PROGRAMMING_EDUIDE_PERSISTENCE, value: {{ $v.programming.eduide.persistence }}}
+            {{- end }}
+            {{- end }}
+            {{- with $json }}
+            - {name: SPRING_APPLICATION_JSON, value: {{ toJson . | quote }}}
+            {{- end }}
+            {{- with $v.core.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          # Flyway migrations of an upgrade run before the application is up: up to 10 minutes
+          startupProbe:
+            httpGet: {path: /actuator/health/liveness, port: management}
+            periodSeconds: 5
+            failureThreshold: 120
+          livenessProbe:
+            httpGet: {path: /actuator/health/liveness, port: management}
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          readinessProbe:
+            httpGet: {path: /actuator/health/readiness, port: management}
+            periodSeconds: 5
+            timeoutSeconds: 5
+          resources:
+            {{- toYaml $v.core.resources | nindent 12 }}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            {{- if $v.programming.enabled }}
+            - {name: repositories, mountPath: /data/git}
+            {{- end }}
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 2Gi}
+        {{- if $v.programming.enabled }}
+        - name: repositories
+          persistentVolumeClaim:
+            claimName: {{ $v.programming.repositories.existingClaim | default (printf "%s-repositories" (include "meitrex.fullname" .)) }}
+        {{- end }}
+{{- if gt (int $v.core.replicas) 1 }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  {{- include "meitrex.metadata" (list . "core") | nindent 2 }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      {{- include "meitrex.selectorLabels" (list . "core") | nindent 6 }}
+{{- end }}

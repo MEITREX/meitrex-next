@@ -1,0 +1,95 @@
+# Database, object storage and sign-in. compose.yaml includes this file for the finished platform; ./dev in the repository
+# root uses it with compose.source.yaml for work on the code.
+name: meitrex
+
+services:
+  postgres:
+    image: pgvector/pgvector:1.0.0-pg18@sha256:63e9cea029fb69c2afb405eadc3e39e40d0619028d7745d203c04fd3352d3f2d
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:-meitrex}
+      MEITREX_DB_PASSWORD: ${MEITREX_DB_PASSWORD:-meitrex}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-meitrex}
+    volumes:
+      - postgres:/var/lib/postgresql
+      - ../helm/meitrex/files/create-databases.sh:/docker-entrypoint-initdb.d/10-databases.sh:ro
+    ports: ["127.0.0.1:${POSTGRES_PORT:-5432}:5432"]
+    # parallel queries, such as the vector search, need more than Docker's 64 MB
+    shm_size: 256mb
+    healthcheck:
+      # over TCP: while the databases are being created, the server answers on its socket only
+      test: [CMD, pg_isready, -q, -h, 127.0.0.1, -U, postgres]
+      interval: 3s
+      retries: 40
+    restart: unless-stopped
+
+  rustfs:
+    image: rustfs/rustfs:1.1.0@sha256:2b7ab5b97481d4670de29826b09999ec809ad94e1825cec39642023477742620
+    environment:
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: :9000
+      RUSTFS_ACCESS_KEY: ${MEITREX_STORAGE_ACCESS_KEY:-meitrex}
+      RUSTFS_SECRET_KEY: ${MEITREX_STORAGE_SECRET_KEY:-meitrex-storage}
+      # browsers upload and download with presigned URLs from the application's origin
+      RUSTFS_CORS_ALLOWED_ORIGINS: http://localhost:${FRONTEND_PORT:-3005}
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_CONSOLE_ADDRESS: :9001
+      RUSTFS_CHECK_UPDATE: "false"
+      RUSTFS_OBS_LOG_DIRECTORY: ""
+    volumes:
+      - rustfs:/data
+    ports:
+      - "127.0.0.1:${STORAGE_PORT:-9000}:9000"
+      - "127.0.0.1:${STORAGE_CONSOLE_PORT:-9001}:9001"
+    healthcheck:
+      test: [CMD, curl, -fsS, -o, /dev/null, "http://127.0.0.1:9000/health/ready"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.4@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165
+    command: [start-dev, --import-realm]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-meitrex}
+      # Tokens name the address browsers use; the core reaches Keycloak by its service name.
+      KC_HOSTNAME: http://localhost:${KEYCLOAK_PORT:-9009}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+      # placeholders of the realm file
+      MEITREX_PUBLIC_URL: http://localhost:${FRONTEND_PORT:-3005}
+      # needs a mail server that confirms addresses
+      MEITREX_REGISTRATION: "false"
+      MEITREX_ACCOUNTS_ROLE: manage-users
+      MEITREX_DIRECT_GRANTS: "true"
+      MEITREX_KEYCLOAK_CLIENT_SECRET: ${MEITREX_KEYCLOAK_CLIENT_SECRET:-meitrex-core}
+      MEITREX_SUPER_USER_PASSWORD: ${DEMO_ADMIN_PASSWORD:-meitrex-demo}
+      # instead of a new password: finds nothing to do
+      MEITREX_SUPER_USER_ACTION: VERIFY_PROFILE
+    volumes:
+      # The realm of the Helm chart plus users for trying things out. Imported once, when the realm does not exist.
+      - ../helm/meitrex/files/realm.json:/opt/keycloak/data/import/meitrex-realm.json:ro
+      - ./realm/meitrex-users-0.json:/opt/keycloak/data/import/meitrex-users-0.json:ro
+      - ../../frontend/keycloak-theme:/opt/keycloak/themes:ro
+    ports: ["127.0.0.1:${KEYCLOAK_PORT:-9009}:8080"]
+    healthcheck:
+      # the image has no curl
+      test:
+        - CMD
+        - bash
+        - -c
+        - exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\r\n\r\n' >&3 && head -n 1 <&3 | grep -q ' 200 '
+      interval: 5s
+      start_period: 30s
+      retries: 30
+    depends_on:
+      postgres: {condition: service_healthy}
+    restart: unless-stopped
+
+volumes:
+  postgres:
+  rustfs:

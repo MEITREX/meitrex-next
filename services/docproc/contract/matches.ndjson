@@ -1,0 +1,4 @@
+{"type": "match", "leftId": "segment-0", "rightId": "page-0", "inliers": 133}
+{"type": "heartbeat"}
+{"type": "match", "leftId": "segment-1", "rightId": "page-1", "inliers": 133}
+{"type": "done", "matches": 2, "seconds": 1.5, "warnings": []}

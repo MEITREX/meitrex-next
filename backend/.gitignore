@@ -1,0 +1,5 @@
+.gradle/
+.kotlin/
+# Gradle's outputs, but not source packages with that name (modules/programming/.../programming/build)
+build/
+!**/src/**/build/

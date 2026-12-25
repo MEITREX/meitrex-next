@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Runs in the build container without a network. Student files are below assignment/; their own pom.xml is not used. -->
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>exercise</groupId>
+    <artifactId>tests</artifactId>
+    <version>1.0</version>
+    <properties>
+        <ares.version>2.2.2</ares.version>
+        <maven.compiler.release>25</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    </properties>
+    <dependencies>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>6.1.3</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <version>3.27.7</version>
+            <scope>test</scope>
+        </dependency>
+        <!-- keeps the student's code away from files, processes and the test runner, see policy.yaml -->
+        <dependency>
+            <groupId>de.tum.cit.ase</groupId>
+            <artifactId>ares</artifactId>
+            <version>${ares.version}</version>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+    <build>
+        <sourceDirectory>assignment/src</sourceDirectory>
+        <testSourceDirectory>test</testSourceDirectory>
+        <testResources>
+            <testResource>
+                <directory>test</directory>
+                <includes><include>*.properties</include></includes>
+            </testResource>
+        </testResources>
+        <plugins>
+            <plugin><artifactId>maven-resources-plugin</artifactId><version>3.4.0</version></plugin>
+            <plugin><artifactId>maven-compiler-plugin</artifactId><version>3.14.1</version></plugin>
+            <plugin>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <version>3.11.0</version>
+                <executions>
+                    <execution>
+                        <phase>process-test-classes</phase>
+                        <goals><goal>copy</goal></goals>
+                        <configuration>
+                            <artifact>de.tum.cit.ase:ares:${ares.version}:jar:agent</artifact>
+                            <outputDirectory>${project.build.directory}/ares</outputDirectory>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.5.4</version>
+                <!-- what a solution prints would only make the results large -->
+                <configuration>
+                    <enableOutErrElements>false</enableOutErrElements>
+                    <argLine>-javaagent:${project.build.directory}/ares/ares-${ares.version}-agent.jar</argLine>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

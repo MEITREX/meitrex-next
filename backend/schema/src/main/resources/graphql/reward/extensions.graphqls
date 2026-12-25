@@ -1,0 +1,8 @@
+extend type Course {
+  """The reward scores of this course for the currently logged in user."""
+  rewardScores: RewardScores! @skipcodegen
+  """
+  The scoreboard containing the power scores of the members of this course.
+  """
+  scoreboard: [ScoreboardItem!]! @skipcodegen
+}

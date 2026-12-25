@@ -1,0 +1,263 @@
+# What the frontend sends as LecturerCourseLayoutCourseIdQuery.
+query LecturerCourseLayoutCourseIdQuery(
+  $courseId: UUID!
+) {
+  ...MediaRecordSelector
+  currentUserInfo {
+    id
+    realmRoles
+    courseMemberships {
+      role
+      course {
+        id
+      }
+    }
+  }
+  coursesByIds(ids: [$courseId]) {
+    id
+    title
+    description
+    ...AddChapterModalFragment
+    ...EditCourseModalFragment
+    chapters {
+      elements {
+        id
+        startDate
+        number
+        ...LecturerChapter
+      }
+    }
+    skills {
+      id
+      skillName
+      skillCategory
+      isCustomSkill
+    }
+  }
+}
+
+fragment AddChapterModalFragment on Course {
+  id
+  startDate
+  endDate
+  chapters {
+    elements {
+      id
+      title
+      startDate
+    }
+  }
+}
+
+fragment AddFlashcardSetModalFragment on Chapter {
+  id
+}
+
+fragment ChapterHeaderFragment on Chapter {
+  userProgress {
+    progress
+  }
+  title
+  suggestedStartDate
+  suggestedEndDate
+  description
+  skills {
+    id
+    skillName
+    skillCategory
+  }
+}
+
+fragment ContentLinkFragment on Content {
+  __isContent: __typename
+  id
+  metadata {
+    type
+    name
+    tagNames
+  }
+  userProgressData {
+    ...ProgressFrameFragment
+  }
+  ... on MediaContent {
+    mediaRecords {
+      id
+      name
+      type
+      aiProcessingProgress {
+        queuePosition
+        state
+      }
+      suggestedTags
+      summary
+    }
+    aiProcessingProgress {
+      queuePosition
+      state
+    }
+  }
+  ... on AssignmentAssessment {
+    assignment {
+      assignmentType
+    }
+  }
+  __typename
+}
+
+fragment EditChapterButtonFragment on Chapter {
+  id
+  title
+  description
+  startDate
+  suggestedStartDate
+  suggestedEndDate
+  course {
+    id
+    startDate
+    endDate
+  }
+  number
+}
+
+fragment EditContentModalFragment on Chapter {
+  ...AddFlashcardSetModalFragment
+  sections {
+    id
+    stages {
+      id
+      optionalContents {
+        __typename
+        id
+      }
+      requiredContents {
+        __typename
+        id
+      }
+    }
+  }
+  contents {
+    id
+    __typename
+    metadata {
+      name
+    }
+    ... on AssignmentAssessment {
+      assignment {
+        assignmentType
+      }
+    }
+  }
+  contentsWithNoSection {
+    __typename
+    id
+  }
+}
+
+fragment EditCourseModalFragment on Course {
+  id
+  title
+  description
+  startDate
+  endDate
+  published
+}
+
+fragment LecturerChapter on Chapter {
+  ...EditChapterButtonFragment
+  ...AddFlashcardSetModalFragment
+  ...ChapterHeaderFragment
+  ...OtherContentFragment
+  id
+  title
+  course {
+    id
+  }
+  description
+  skills {
+    id
+    skillName
+    skillCategory
+  }
+  number
+  startDate
+  sections {
+    id
+    ...LecturerSectionFragment
+  }
+  contentsWithNoSection {
+    __typename
+    id
+    ...ContentLinkFragment
+  }
+}
+
+fragment LecturerSectionFragment on Section {
+  id
+  name
+  chapterId
+  courseId
+  stages {
+    optionalContentsProgress
+    requiredContentsProgress
+    id
+    position
+    requiredContents {
+      ...ContentLinkFragment
+      userProgressData {
+        nextLearnDate
+      }
+      __typename
+      id
+    }
+    optionalContents {
+      ...ContentLinkFragment
+      userProgressData {
+        nextLearnDate
+      }
+      __typename
+      id
+    }
+  }
+  chapter {
+    ...EditContentModalFragment
+  }
+}
+
+fragment MediaRecordSelector on Query {
+  coursesByIds(ids: [$courseId]) {
+    id
+    mediaRecords {
+      id
+      uploadUrl
+      name
+      downloadUrl
+      contentIds
+      type
+      suggestedTags
+    }
+  }
+  currentUserInfo {
+    id
+    mediaRecords {
+      id
+      uploadUrl
+      name
+      downloadUrl
+      contentIds
+      type
+      suggestedTags
+    }
+  }
+}
+
+fragment OtherContentFragment on Chapter {
+  contentsWithNoSection {
+    __typename
+    id
+    ...ContentLinkFragment
+  }
+}
+
+fragment ProgressFrameFragment on UserProgressData {
+  isLearned
+}

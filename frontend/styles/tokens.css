@@ -1,0 +1,199 @@
+/*
+ * Design tokens: the single place that defines how MEITREX looks.
+ *
+ * - Tailwind reads them through the `@theme inline` block in globals.css
+ *   (bg-canvas, text-fg-muted, border-line, rounded-card, ...).
+ * - MUI reads them through src/theme.ts (primary, background.paper, ...).
+ *
+ * To restyle the application change the values here, not in components.
+ * docs/development/ui-guide.md explains which token to use for what.
+ *
+ * The dark values apply when <html> carries data-theme="dark". Nothing sets
+ * that attribute yet, because many pages still use fixed colours.
+ *
+ * Every text colour has a contrast of at least 4.5:1 on the surfaces it is
+ * meant for. `node scripts/check-contrast.mjs` verifies that.
+ */
+:root {
+  color-scheme: light;
+
+  /* surfaces */
+  --mx-canvas: #e2e8f0; /* page background around the sheet */
+  --mx-surface: #ffffff; /* sheet, cards, navigation boxes, dialogs */
+  --mx-surface-muted: #f1f5f9; /* highlighted boxes inside a surface */
+  --mx-surface-hover: #f1f5f9; /* hovered rows and buttons */
+  --mx-overlay: rgb(15 23 42 / 0.5); /* backdrop behind dialogs */
+
+  /* lines */
+  --mx-line: #e2e8f0; /* hairlines inside a card */
+  --mx-line-strong: #cbd5e1; /* card outlines, tab line, progress track */
+  --mx-line-control: #64748b; /* inputs and outlined buttons */
+  --mx-divider: #e2e8f0;
+
+  /* text */
+  --mx-fg: #1e293b;
+  --mx-fg-muted: #475569; /* secondary text */
+  --mx-fg-subtle: #56657b; /* captions, placeholders */
+  --mx-fg-faint: #56657b; /* same as subtle; kept for existing pages */
+  --mx-fg-secondary: #475569;
+  --mx-fg-disabled: #94a3b8;
+
+  /* brand and navigation */
+  --mx-brand: #075985; /* word mark */
+  --mx-nav-active: #075985; /* active navigation item, link hover */
+  --mx-nav-active-bg: #e3f2fd;
+
+  /* interaction */
+  --mx-action-hover: rgb(71 85 105 / 0.08);
+  --mx-action-selected: #e3f2fd;
+  --mx-action-active: #475569;
+  --mx-action-disabled: #64748b;
+  --mx-action-disabled-bg: #e2e8f0;
+  --mx-focus: #3369ad;
+
+  /* semantic colours: main, line/graphic, hover, text on main, soft box */
+  --mx-primary: #3369ad;
+  --mx-primary-light: #5b8bc7;
+  --mx-primary-dark: #28548c;
+  --mx-on-primary: #ffffff;
+  --mx-primary-soft: #e3f2fd;
+  --mx-secondary: #5b21b6;
+  --mx-secondary-light: #7c3aed;
+  --mx-secondary-dark: #4c1d95;
+  --mx-on-secondary: #ffffff;
+  --mx-secondary-soft: #ddd6fe;
+  --mx-success: #15803d;
+  --mx-success-light: #16a34a;
+  --mx-success-dark: #166534;
+  --mx-on-success: #ffffff;
+  --mx-success-soft: #dcfce7;
+  --mx-warning: #92400e;
+  --mx-warning-light: #c2410c; /* streak flame */
+  --mx-warning-dark: #78350f;
+  --mx-on-warning: #ffffff;
+  --mx-warning-soft: #fef3c7;
+  --mx-error: #b91c1c;
+  --mx-error-light: #dc2626;
+  --mx-error-dark: #991b1b;
+  --mx-on-error: #ffffff;
+  --mx-error-soft: #fee2e2;
+  --mx-info: #075985;
+  --mx-info-light: #0284c7;
+  --mx-info-dark: #0c4a6e;
+  --mx-on-info: #ffffff;
+  --mx-info-soft: #e3f2fd;
+
+  /* content types: soft background and text on it */
+  --mx-media: #4c1d95;
+  --mx-media-soft: #ddd6fe;
+  --mx-quiz: #881337;
+  --mx-quiz-soft: #fecdd3;
+  --mx-assignment: #1e3a8a;
+  --mx-assignment-soft: #bfdbfe;
+  --mx-flashcards: #064e3b;
+  --mx-flashcards-soft: #a7f3d0;
+
+  /* elevation, only for things that float */
+  --mx-shadow-float: 0 4px 14px rgb(30 41 59 / 0.18);
+  --mx-shadow-popover: 0 8px 24px rgb(30 41 59 / 0.2);
+
+  /* shape */
+  --mx-radius-unit: 4px; /* what a number in MUI's sx borderRadius multiplies */
+  --mx-radius-control: 10px; /* buttons, inputs, navigation items */
+  --mx-radius-box: 14px; /* navigation boxes, content cards in a list */
+  --mx-radius-card: 16px; /* cards, sections, dialogs */
+  --mx-radius-sheet: 24px; /* the page sheet; 32px on wide screens */
+
+  /* sizes */
+  --mx-tap: 44px; /* smallest target on phones */
+  --mx-sidebar: 288px;
+  --mx-sheet-x: clamp(16px, 3vw, 40px); /* horizontal padding of the sheet */
+  --mx-sheet-y: clamp(20px, 3vw, 40px);
+
+  /* type */
+  --mx-font-body: "Roboto", "Helvetica", "Arial", sans-serif;
+  --mx-font-brand: "Quicksand Variable", "Quicksand", sans-serif;
+  --mx-font-mono: "Roboto Mono", ui-monospace, monospace;
+}
+
+@media (min-width: 900px) {
+  :root {
+    --mx-radius-sheet: 32px;
+  }
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --mx-canvas: #0f172a;
+  --mx-surface: #1b2538;
+  --mx-surface-muted: #253147;
+  --mx-surface-hover: #253147;
+  --mx-overlay: rgb(2 6 23 / 0.7);
+
+  --mx-line: #2f3d54;
+  --mx-line-strong: #43536c;
+  --mx-line-control: #8293ab;
+  --mx-divider: #2f3d54;
+
+  --mx-fg: #f1f5f9;
+  --mx-fg-muted: #cbd5e1;
+  --mx-fg-subtle: #a5b4c8;
+  --mx-fg-faint: #a5b4c8;
+  --mx-fg-secondary: #cbd5e1;
+  --mx-fg-disabled: #64748b;
+
+  --mx-brand: #7dd3fc;
+  --mx-nav-active: #a5d8ff;
+  --mx-nav-active-bg: #1e3a5c;
+
+  --mx-action-hover: rgb(203 213 225 / 0.1);
+  --mx-action-selected: #1e3a5c;
+  --mx-action-active: #cbd5e1;
+  --mx-action-disabled: #8293ab;
+  --mx-action-disabled-bg: #2f3d54;
+  --mx-focus: #8fbcf0;
+
+  --mx-primary: #8fbcf0;
+  --mx-primary-light: #b5d3f6;
+  --mx-primary-dark: #b5d3f6;
+  --mx-on-primary: #0f172a;
+  --mx-primary-soft: #1e3a5c;
+  --mx-secondary: #c4b5fd;
+  --mx-secondary-light: #ddd6fe;
+  --mx-secondary-dark: #ddd6fe;
+  --mx-on-secondary: #0f172a;
+  --mx-secondary-soft: #3b2a6b;
+  --mx-success: #6ee7a0;
+  --mx-success-light: #4ade80;
+  --mx-success-dark: #a7f3c4;
+  --mx-on-success: #0f172a;
+  --mx-success-soft: #14432a;
+  --mx-warning: #fcd34d;
+  --mx-warning-light: #fb923c;
+  --mx-warning-dark: #fde68a;
+  --mx-on-warning: #0f172a;
+  --mx-warning-soft: #4a3410;
+  --mx-error: #fca5a5;
+  --mx-error-light: #f87171;
+  --mx-error-dark: #fecaca;
+  --mx-on-error: #0f172a;
+  --mx-error-soft: #581c1c;
+  --mx-info: #7dd3fc;
+  --mx-info-light: #38bdf8;
+  --mx-info-dark: #bae6fd;
+  --mx-on-info: #0f172a;
+  --mx-info-soft: #1e3a5c;
+
+  --mx-media: #ddd6fe;
+  --mx-media-soft: #3b2a6b;
+  --mx-quiz: #fecdd3;
+  --mx-quiz-soft: #5f1a30;
+  --mx-assignment: #bfdbfe;
+  --mx-assignment-soft: #1e3a75;
+  --mx-flashcards: #a7f3d0;
+  --mx-flashcards-soft: #0b4a3a;
+
+  --mx-shadow-float: 0 4px 14px rgb(2 6 23 / 0.5);
+  --mx-shadow-popover: 0 8px 24px rgb(2 6 23 / 0.6);
+}

@@ -1,0 +1,78 @@
+{{- $v := .Values }}
+apiVersion: v1
+kind: Service
+metadata:
+  {{- include "meitrex.metadata" (list . "frontend") | nindent 2 }}
+spec:
+  selector:
+    {{- include "meitrex.selectorLabels" (list . "frontend") | nindent 4 }}
+  ports:
+    - {name: http, port: 3000, targetPort: http}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  {{- include "meitrex.metadata" (list . "frontend") | nindent 2 }}
+spec:
+  replicas: {{ $v.frontend.replicas }}
+  selector:
+    matchLabels:
+      {{- include "meitrex.selectorLabels" (list . "frontend") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "meitrex.selectorLabels" (list . "frontend") | nindent 8 }}
+      {{- with $v.frontend.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      {{- include "meitrex.podSpec" (list . 1000) | nindent 6 }}
+      {{- include "meitrex.spread" (list . "frontend") | nindent 6 }}
+      containers:
+        - name: frontend
+          image: {{ include "meitrex.image" (list . $v.frontend.image) | quote }}
+          imagePullPolicy: {{ $v.image.pullPolicy }}
+          {{- include "meitrex.containerSecurity" . | nindent 10 }}
+          ports:
+            - {name: http, containerPort: 3000}
+          env:
+            - {name: MEITREX_GRAPHQL_URL, value: /graphql}
+            - {name: MEITREX_GRAPHQL_WS_URL, value: /graphql-ws}
+            - {name: MEITREX_OIDC_AUTHORITY, value: {{ include "meitrex.issuer" . | quote }}}
+            # for the Content-Security-Policy: files are loaded from there
+            - {name: MEITREX_STORAGE_PUBLIC_ENDPOINT, value: {{ include "meitrex.storagePublicEndpoint" . | quote }}}
+            - {name: MEITREX_OIDC_CLIENT_ID, value: {{ ternary "frontend" $v.keycloak.external.clientId $v.keycloak.enabled | quote }}}
+            {{- with $v.frontend.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          startupProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 2
+            failureThreshold: 60
+          livenessProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 10
+          readinessProbe:
+            httpGet: {path: /, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            {{- toYaml $v.frontend.resources | nindent 12 }}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+{{- if gt (int $v.frontend.replicas) 1 }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  {{- include "meitrex.metadata" (list . "frontend") | nindent 2 }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      {{- include "meitrex.selectorLabels" (list . "frontend") | nindent 6 }}
+{{- end }}

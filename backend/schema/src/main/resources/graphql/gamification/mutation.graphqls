@@ -1,0 +1,17 @@
+extend type Mutation {
+  evaluatePlayerHexadScore(userId: UUID!, input: PlayerAnswerInput!): PlayerHexadScore!
+  loginUser(courseId: UUID): UUID
+  """
+  `itemId` is the id in the catalogue. Fails with the code NOT_ENOUGH_COINS or ALREADY_OWNED.
+  """
+  buyItem(itemId: UUID!): Inventory
+  """`itemId` is the id in the catalogue. Replaces what is equipped in the same place."""
+  equipItem(itemId: UUID!): Inventory
+  """`itemId` is the id in the catalogue."""
+  unequipItem(itemId: UUID!): Inventory
+  """`itemId` is the id in the catalogue. Only for super users."""
+  itemReward(itemId: UUID!): Inventory
+  currencyReward(points: Int!): Inventory
+  """Fails with the code NOT_ENOUGH_COINS."""
+  lotteryRun: UserItemComplete
+}

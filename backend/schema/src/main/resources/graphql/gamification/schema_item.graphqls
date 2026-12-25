@@ -1,0 +1,53 @@
+"""An item of the catalogue and what it is to one user."""
+type UserItem {
+  """Unique for the user and the item, so not what mutations take: they take `itemId`."""
+  id: UUID!
+  """The id of the item in the catalogue, the same for all users. Mutations such as `buyItem` and `equipItem` take this one."""
+  itemId: UUID!
+  uniqueDescription: String!
+  equipped: Boolean!
+  unlocked: Boolean!
+  unlockedTime: DateTime
+}
+
+"""An item the user has just won."""
+type UserItemComplete {
+  """The id of the item in the catalogue, the same for all users."""
+  id: UUID!
+  equipped: Boolean!
+  unlocked: Boolean!
+  unlockedTime: DateTime
+  name: String!
+  description: String!
+  rarity: String!
+  moneyCost: Int!
+  sellCompensation: Int!
+  obtainableInLottery: Boolean!
+  obtainableAsReward: Boolean!
+  obtainableInShop: Boolean!
+  foreColor: String
+  backColor: String
+  url: String
+  filename: String
+  nickname: String
+  sold: Boolean!
+}
+
+"""
+What a user has equipped, as ids of the catalogue. A value is null if nothing is equipped there, and all are null while
+items are switched off or if the user takes no part in gamification.
+"""
+type EquippedItems {
+  userId: UUID!
+  profilePictureId: UUID
+  profilePictureFrameId: UUID
+  """A colour or a pattern theme; the background of the profile."""
+  themeId: UUID
+  tutorId: UUID
+}
+
+type Inventory {
+  userId: UUID!
+  unspentPoints: Int!
+  items: [UserItem!]!
+}

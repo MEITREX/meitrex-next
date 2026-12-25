@@ -1,0 +1,133 @@
+extend type Query {
+  tutorChats(courseId: UUID, first: Int! = 30): [TutorChat!]!
+  tutorChat(id: UUID!): TutorChat
+  """🔒 super-user"""
+  aiStatus: AiStatus!
+  """Files whose processing failed or ended with warnings. 🔒 tutor of the course; without a course: super-user"""
+  aiProcessingProblems(courseId: UUID): [AiProcessingProblem!]!
+}
+
+extend type Mutation {
+  """Starts a turn, in a new chat if chatId is null. Follow it with the subscription tutorTurn."""
+  startTutorTurn(input: StartTutorTurnInput!): TutorTurn!
+  stopTutorTurn(turnId: UUID!): TutorTurn!
+  renameTutorChat(id: UUID!, title: String! @NotBlank @Size(max: 200)): TutorChat!
+  deleteTutorChat(id: UUID!): UUID!
+  """
+  Processes a file again. Refused if nothing speaks for another result (see canRetry), and after 5 times in 24 hours.
+  🔒 tutor in a course of the media record
+  """
+  retryAiProcessing(mediaRecordId: UUID!): AiEntityProcessingProgress!
+  """🔒 super-user"""
+  rebuildSearchIndex: AiStatus!
+}
+
+extend type Subscription {
+  """First a snapshot, then changes. Completes when the turn has ended."""
+  tutorTurn(turnId: UUID!): TutorTurnEvent!
+}
+
+extend type AiEntityProcessingProgress {
+  """Why processing failed, for staff; null if it did not fail or the user is a student."""
+  failure: String
+  warnings: [String!]!
+  """
+  Whether processing the file again may help: it failed, something went wrong on the way, or the models have changed.
+  For staff; false for students and for everything that is not a file.
+  """
+  canRetry: Boolean!
+}
+
+input StartTutorTurnInput {
+  chatId: UUID
+  courseId: UUID
+  question: String! @NotBlank @Size(max: 8000)
+}
+
+type TutorChat { id: UUID!  courseId: UUID  title: String  createdAt: DateTime!  updatedAt: DateTime!  turns: [TutorTurn!]! }
+
+type TutorTurn {
+  id: UUID!
+  chatId: UUID!
+  question: String!
+  """Markdown with markers such as [S3]; null while running."""
+  answer: String
+  status: TutorTurnStatus!
+  error: TutorTurnError
+  steps: [TutorStep!]!
+  citations: [TutorCitation!]!
+  createdAt: DateTime!
+  """The answer ends in the middle, because the model reached its longest answer."""
+  truncated: Boolean!
+}
+
+enum TutorTurnStatus { RUNNING COMPLETED STOPPED FAILED }
+enum TutorTurnError { INTERRUPTED TIMEOUT MODEL_UNAVAILABLE CONTEXT_TOO_LONG REFUSED }
+
+type TutorStep {
+  """Unique among all turns."""
+  id: ID!
+  tool: String!
+  """For example the search text."""
+  detail: String
+  state: TutorStepState!
+}
+enum TutorStepState { RUNNING DONE FAILED }
+
+type TutorCitation {
+  ordinal: Int!
+  """n in [Sn]"""
+  number: Int!
+  claim: String!
+  """Null if the user can no longer access the source."""
+  source: TutorSource
+  verdict: CitationVerdict!
+}
+enum CitationVerdict { SUPPORTED PARTIAL UNSUPPORTED UNCHECKED }
+
+type TutorSource {
+  mediaRecordId: UUID!
+  """The accessible content to open the source in."""
+  contentId: UUID!
+  """The course of that content; null if unknown."""
+  courseId: UUID
+  mediaRecordName: String!
+  title: String
+  quote: String!
+  """1-based; null for audio and video."""
+  pageNumber: Int
+  startSeconds: Float
+  endSeconds: Float
+  documentChanged: Boolean!
+}
+
+union TutorTurnEvent = TutorTurnSnapshot | TutorTextDelta | TutorTextReset | TutorStepChanged | TutorTurnFinished | TutorCitationsChecked
+type TutorTurnSnapshot { seq: Int!  turn: TutorTurn!  text: String! }
+type TutorTextDelta { seq: Int!  text: String! }
+"""The text so far was only narration before a tool call."""
+type TutorTextReset { seq: Int! }
+type TutorStepChanged { seq: Int!  step: TutorStep! }
+type TutorTurnFinished { seq: Int!  turn: TutorTurn! }
+type TutorCitationsChecked { seq: Int!  citations: [TutorCitation!]! }
+
+type AiStatus {
+  roles: [AiRoleStatus!]!
+  queued: Int!
+  running: Int!
+  failed: Int!
+  docprocReachable: Boolean!
+  """0 to 1 while a new index is built, else null."""
+  indexRebuildProgress: Float
+  """Used by everybody and everything in the last 24 hours."""
+  tokensLastDay: Int!
+  """What the installation may use in 24 hours; null: no limit."""
+  tokenLimit: Int
+  """The courses that have used most in the last 24 hours, at most 5."""
+  topCourses: [AiCourseUse!]!
+  """What each course may use in 24 hours; null: no limit."""
+  courseTokenLimit: Int
+}
+"""The title is null if the course has been deleted."""
+type AiCourseUse { courseId: UUID!  title: String  tokensLastDay: Int! }
+type AiRoleStatus { role: String!  model: String  available: Boolean!  lastError: String  tokensToday: Int! }
+type AiProcessingProblem { mediaRecordId: UUID!  name: String!  failure: String  warnings: [String!]!  canRetry: Boolean! }

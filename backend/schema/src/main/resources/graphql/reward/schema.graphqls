@@ -1,0 +1,104 @@
+extend type Query {
+  """
+  Get the reward score of the current user for the specified course.
+  🔒 The user must have access to the course with the given id to access their scores, otherwise an error is thrown.
+  """
+  userCourseRewardScores(courseId: UUID!): RewardScores!
+  """
+  Get the reward score of the specified user for the specified course.
+  🔒 The user be an admin in the course with the given courseId to perform this action.
+  """
+  courseRewardScoresForUser(courseId: UUID!, userId: UUID!): RewardScores!
+  """
+  Gets the power scores for each user in the course, ordered by power score descending.
+  🔒 The user must have access to the course with the given id to access the scoreboard, otherwise an error is thrown.
+  """
+  scoreboard(courseId: UUID!): [ScoreboardItem!]!
+}
+
+"""The five reward scores of a user."""
+type RewardScores {
+  """Health represents how up-to-date the user is with the course."""
+  health: RewardScore!
+  """
+  Fitness represents how well the user repeats previously learned content.
+  """
+  fitness: RewardScore!
+  """Growth represents the overall progress of the user."""
+  growth: RewardScore!
+  """Strength is earned by competing with other users."""
+  strength: RewardScore!
+  """A composite score of all the other scores."""
+  power: RewardScore!
+}
+
+"""The reward score of a user."""
+type RewardScore {
+  """
+  The absolute value of the reward score.
+  Health and fitness are between 0 and 100.
+  Growth, strength and power can be any non-negative integer.
+  """
+  value: Int!
+  """
+  The relative value of the reward score.
+  Shows how many points relative to the total points have been achieved.
+  Only used for growth currently.
+  """
+  percentage: Float!
+  """A log of the changes to the reward score, ordered by date descending."""
+  log: [RewardLogItem!]!
+}
+
+"""An item in the reward score log."""
+type RewardLogItem {
+  """The date when the reward score changed."""
+  date: DateTime!
+  """The difference between the previous and the new reward score."""
+  difference: Int!
+  """The old reward score."""
+  oldValue: Int!
+  """The new reward score."""
+  newValue: Int!
+  """The reason why the reward score has changed."""
+  reason: RewardChangeReason!
+  """The ids of the contents that are associated with the change."""
+  associatedContentIds: [UUID!]!
+}
+
+"""The reason why the reward score has changed."""
+enum RewardChangeReason {
+  """
+  The user has completed a content for the first time.
+  The associated contents are the content that were completed.
+  """
+  CONTENT_DONE
+  """
+  The user has reviewed a content.
+  The associated contents are the content that were reviewed.
+  """
+  CONTENT_REVIEWED
+  """
+  There exists a content that is due for learning.
+  The associated contents are the content that are due for learning.
+  """
+  CONTENT_DUE_FOR_LEARNING
+  """
+  There exists a content that is due for repetition.
+  The associated contents are the content that are due for repetition.
+  """
+  CONTENT_DUE_FOR_REPETITION
+  """
+  The score changed because the underlying scores changed.
+  Relevant for the power score.
+  """
+  COMPOSITE_VALUE
+}
+
+"""An item in the scoreboard."""
+type ScoreboardItem {
+  """The user id of the user."""
+  userId: UUID!
+  """The power score of the user."""
+  powerScore: Int!
+}

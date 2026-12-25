@@ -1,0 +1,156 @@
+{{- $v := .Values }}
+{{- if $v.keycloak.enabled }}
+{{- $secret := include "meitrex.secretName" . }}
+{{- $path := include "meitrex.keycloakPath" . }}
+{{- $name := include "meitrex.componentName" (list . "keycloak") }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  {{- include "meitrex.metadata" (list . "keycloak" (printf "%s-realm" $name)) | nindent 2 }}
+data:
+  # Imported when the realm does not exist yet; later changes are made in Keycloak. Keycloak fills in the ${...}.
+  # The component is the user profile: who may change what about an account. Lecturers add members by e-mail address, so
+  # users don't change their own, except where they register themselves and Keycloak checks the address with a mail.
+  realm.json: |
+    {{- .Files.Get "files/realm.json" | nindent 4 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  {{- include "meitrex.metadata" (list . "keycloak") | nindent 2 }}
+spec:
+  selector:
+    {{- include "meitrex.selectorLabels" (list . "keycloak") | nindent 4 }}
+  ports:
+    - {name: http, port: 8080, targetPort: http}
+    - {name: management, port: 9000, targetPort: management}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  {{- include "meitrex.metadata" (list . "keycloak") | nindent 2 }}
+spec:
+  replicas: 1
+  # one node without a cluster cache, and only one version may migrate the database
+  strategy: {type: Recreate}
+  selector:
+    matchLabels:
+      {{- include "meitrex.selectorLabels" (list . "keycloak") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "meitrex.selectorLabels" (list . "keycloak") | nindent 8 }}
+      {{- with $v.keycloak.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      {{- include "meitrex.podSpec" (list . 1000) | nindent 6 }}
+      initContainers:
+        # Keycloak builds itself for the chosen database at the first start and writes the result here
+        - name: prepare
+          image: {{ $v.keycloak.image | quote }}
+          {{- include "meitrex.containerSecurity" . | nindent 10 }}
+          command: [cp, -R, /opt/keycloak/lib/quarkus/., /quarkus/]
+          resources: &small
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {memory: 256Mi}
+          volumeMounts:
+            - {name: quarkus, mountPath: /quarkus}
+        {{- if $v.keycloak.theme.enabled }}
+        - name: theme
+          image: {{ include "meitrex.image" (list . $v.keycloak.theme.image) | quote }}
+          imagePullPolicy: {{ $v.image.pullPolicy }}
+          {{- include "meitrex.containerSecurity" . | nindent 10 }}
+          command: [cp, -R, /themes/., /target/]
+          resources: *small
+          volumeMounts:
+            - {name: themes, mountPath: /target}
+        {{- end }}
+      containers:
+        - name: keycloak
+          image: {{ $v.keycloak.image | quote }}
+          {{- include "meitrex.containerSecurity" . | nindent 10 }}
+          args: [start, --import-realm]
+          ports:
+            - {name: http, containerPort: 8080}
+            - {name: management, containerPort: 9000}
+          env:
+            - {name: KC_BOOTSTRAP_ADMIN_USERNAME, value: admin}
+            {{- include "meitrex.secretEnv" (list "KC_BOOTSTRAP_ADMIN_PASSWORD" $secret "keycloak-admin-password") | nindent 12 }}
+            - {name: KC_DB, value: postgres}
+            {{- if $v.postgres.enabled }}
+            - {name: KC_DB_URL, value: "jdbc:postgresql://{{ include "meitrex.componentName" (list . "postgres") }}:5432/{{ $v.keycloak.database }}"}
+            {{- else }}
+            - {name: KC_DB_URL, value: "jdbc:postgresql://{{ $v.postgres.external.host }}:{{ $v.postgres.external.port }}/{{ $v.keycloak.database }}?sslmode={{ $v.postgres.external.sslMode }}"}
+            {{- end }}
+            - {name: KC_DB_USERNAME, value: {{ $v.keycloak.database | quote }}}
+            {{- include "meitrex.secretEnv" (list "KC_DB_PASSWORD" $secret "keycloak-db-password") | nindent 12 }}
+            - {name: KC_HTTP_ENABLED, value: "true"}
+            - {name: KC_HTTP_RELATIVE_PATH, value: {{ $path | default "/" | quote }}}
+            - {name: KC_HTTP_MANAGEMENT_RELATIVE_PATH, value: /}
+            - {name: KC_PROXY_HEADERS, value: xforwarded}
+            {{- with $v.keycloak.trustedProxies }}
+            - {name: KC_PROXY_TRUSTED_ADDRESSES, value: {{ join "," . | quote }}}
+            {{- end }}
+            - {name: KC_HOSTNAME, value: {{ include "meitrex.keycloakPublicUrl" . | quote }}}
+            {{- if not $v.keycloak.exposeAdmin }}
+            # the console answers through `kubectl port-forward svc/{{ $name }} 8080`
+            - {name: KC_HOSTNAME_ADMIN, value: "http://localhost:8080{{ $path }}"}
+            {{- end }}
+            - {name: KC_HOSTNAME_BACKCHANNEL_DYNAMIC, value: "true"}
+            - {name: KC_HEALTH_ENABLED, value: "true"}
+            - {name: KC_METRICS_ENABLED, value: "true"}
+            - {name: KC_CACHE, value: local}
+            # placeholders of the realm file
+            - {name: MEITREX_REALM, value: {{ $v.keycloak.realm | quote }}}
+            - {name: MEITREX_DEFAULT_ROLE, value: {{ printf "default-roles-%s" (lower $v.keycloak.realm) | quote }}}
+            - {name: MEITREX_PUBLIC_URL, value: {{ include "meitrex.publicUrl" . | quote }}}
+            - {name: MEITREX_REGISTRATION, value: {{ $v.keycloak.registration | quote }}}
+            # without this right the registration page doesn't ask for the address
+            - {name: MEITREX_EMAIL_EDITOR, value: {{ ternary "user" "admin" $v.keycloak.registration }}}
+            - {name: MEITREX_ACCOUNTS_ROLE, value: {{ ternary "manage-users" "query-users" $v.keycloak.deleteAccounts }}}
+            {{- include "meitrex.secretEnv" (list "MEITREX_KEYCLOAK_CLIENT_SECRET" $secret "keycloak-client-secret") | nindent 12 }}
+            - {name: MEITREX_SUPER_USER, value: {{ $v.keycloak.superUser.username | quote }}}
+            - {name: MEITREX_SUPER_USER_EMAIL, value: {{ $v.keycloak.superUser.email | quote }}}
+            {{- include "meitrex.secretEnv" (list "MEITREX_SUPER_USER_PASSWORD" $secret "super-user-password") | nindent 12 }}
+            {{- with $v.keycloak.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          startupProbe:
+            httpGet: {path: /health/started, port: management}
+            periodSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: {path: /health/live, port: management}
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 6
+          readinessProbe:
+            httpGet: {path: /health/ready, port: management}
+            periodSeconds: 5
+            timeoutSeconds: 5
+          resources:
+            {{- toYaml $v.keycloak.resources | nindent 12 }}
+          volumeMounts:
+            - {name: quarkus, mountPath: /opt/keycloak/lib/quarkus}
+            - {name: data, mountPath: /opt/keycloak/data}
+            - {name: realm, mountPath: /opt/keycloak/data/import, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+            {{- if $v.keycloak.theme.enabled }}
+            - {name: themes, mountPath: /opt/keycloak/themes}
+            {{- end }}
+      volumes:
+        - name: quarkus
+          emptyDir: {}
+        - name: data
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+        - name: realm
+          configMap: {name: {{ $name }}-realm}
+        {{- if $v.keycloak.theme.enabled }}
+        - name: themes
+          emptyDir: {}
+        {{- end }}
+{{- end }}

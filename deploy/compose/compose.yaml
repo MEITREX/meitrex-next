@@ -1,0 +1,143 @@
+# The whole platform on one machine, for trying it out and for demonstrations:
+#   docker compose -f deploy/compose/compose.yaml up -d --build
+# Passwords are public, so every port is bound to localhost. For real use, take the Helm chart.
+# Guide, demo users and optional parts (AI, programming exercises): docs/operations/compose.md
+name: meitrex
+
+include:
+  - compose.dev.yaml
+
+services:
+  core:
+    image: ${MEITREX_REGISTRY:-meitrex}/core:${MEITREX_VERSION:-local}
+    build:
+      context: ../../backend
+      target: app
+      additional_contexts: {student-guide: ../../docs/guide/student}
+    environment:
+      # where a day begins and ends, for daily quests, streaks and leaderboards
+      TZ: ${TIME_ZONE:-Europe/Berlin}
+      MEITREX_PUBLIC_URL: http://localhost:${FRONTEND_PORT:-3005}
+      MEITREX_DB_URL: jdbc:postgresql://postgres:5432/meitrex
+      MEITREX_DB_PASSWORD: ${MEITREX_DB_PASSWORD:-meitrex}
+      # the address in the tokens is the one browsers use; the core itself asks Keycloak by its service name
+      MEITREX_OIDC_ISSUER: http://localhost:${KEYCLOAK_PORT:-9009}/realms/meitrex
+      MEITREX_OIDC_JWKS_URI: http://keycloak:8080/realms/meitrex/protocol/openid-connect/certs
+      MEITREX_OIDC_CLIENTS: ${MEITREX_OIDC_CLIENTS:-frontend}
+      MEITREX_KEYCLOAK_URL: http://keycloak:8080
+      MEITREX_KEYCLOAK_CLIENT_SECRET: ${MEITREX_KEYCLOAK_CLIENT_SECRET:-meitrex-core}
+      MEITREX_KEYCLOAK_DELETE_ACCOUNTS: ${MEITREX_KEYCLOAK_DELETE_ACCOUNTS:-true}
+      MEITREX_STORAGE_ENDPOINT: http://rustfs:9000
+      MEITREX_STORAGE_PUBLIC_ENDPOINT: http://localhost:${STORAGE_PORT:-9000}
+      MEITREX_STORAGE_ACCESS_KEY: ${MEITREX_STORAGE_ACCESS_KEY:-meitrex}
+      MEITREX_STORAGE_SECRET_KEY: ${MEITREX_STORAGE_SECRET_KEY:-meitrex-storage}
+      MEITREX_DOCPROC_ENABLED: ${MEITREX_DOCPROC_ENABLED:-false}
+      MEITREX_DOCPROC_URL: http://docproc:8080
+      MEITREX_DOCPROC_TOKEN: ${MEITREX_DOCPROC_TOKEN:-meitrex-docproc}
+      MEITREX_AI_ENABLED: ${MEITREX_AI_ENABLED:-false}
+      MEITREX_AI_BASE_URL: ${MEITREX_AI_BASE_URL:-http://litellm:4000/v1}
+      MEITREX_AI_API_KEY: ${MEITREX_AI_API_KEY:-sk-meitrex}
+      MEITREX_AI_MODELS_CHAT: ${MEITREX_AI_MODELS_CHAT:-chat}
+      MEITREX_AI_MODELS_UTILITY: ${MEITREX_AI_MODELS_UTILITY:-}
+      MEITREX_AI_MODELS_VERIFIER: ${MEITREX_AI_MODELS_VERIFIER:-}
+      MEITREX_AI_MODELS_EMBEDDING: ${MEITREX_AI_MODELS_EMBEDDING:-}
+      MEITREX_AI_MODELS_VISION: ${MEITREX_AI_MODELS_VISION:-}
+      MEITREX_AI_MODELS_TRANSCRIPTION: ${MEITREX_AI_MODELS_TRANSCRIPTION:-}
+      MEITREX_AI_MODELS_RERANK: ${MEITREX_AI_MODELS_RERANK:-}
+      MEITREX_PROGRAMMING_ENABLED: ${MEITREX_PROGRAMMING_ENABLED:-false}
+      MEITREX_PROGRAMMING_PUBLIC_URL: http://localhost:${CORE_PORT:-8080}
+      MEITREX_PROGRAMMING_REPOSITORIES_PATH: /data/git
+      # a demo key; `openssl rand -base64 32` makes a real one
+      MEITREX_PROGRAMMING_TOKEN_KEY: ${MEITREX_PROGRAMMING_TOKEN_KEY:-bWVpdHJleC1kZW1vLWtleS1kby1ub3QtdXNlLWl0ISE=}
+      MEITREX_PROGRAMMING_AGENT_SECRET: ${MEITREX_BUILD_AGENT_SECRET:-meitrex-build-agent}
+      # anything else, for example fixed settings: see .env.example
+      SPRING_APPLICATION_JSON: ${CORE_CONFIG_JSON:-}
+    volumes:
+      - repositories:/data/git
+    ports: ["127.0.0.1:${CORE_PORT:-8080}:8080"]
+    # a gateway or a model server that runs on this machine
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      postgres: {condition: service_healthy}
+      rustfs: {condition: service_healthy}
+      keycloak: {condition: service_healthy}
+    restart: unless-stopped
+
+  frontend:
+    image: ${MEITREX_REGISTRY:-meitrex}/frontend:${MEITREX_VERSION:-local}
+    build: {context: ../../frontend}
+    environment:
+      MEITREX_GRAPHQL_URL: http://localhost:${CORE_PORT:-8080}/graphql
+      MEITREX_GRAPHQL_WS_URL: ws://localhost:${CORE_PORT:-8080}/graphql-ws
+      MEITREX_OIDC_AUTHORITY: http://localhost:${KEYCLOAK_PORT:-9009}/realms/meitrex
+      MEITREX_OIDC_CLIENT_ID: frontend
+      MEITREX_STORAGE_PUBLIC_ENDPOINT: http://localhost:${STORAGE_PORT:-9000}
+    ports: ["127.0.0.1:${FRONTEND_PORT:-3005}:3000"]
+    read_only: true
+    tmpfs: ["/tmp:mode=1777"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on: [core]
+    restart: unless-stopped
+
+  # Previews, page texts and video segments of uploaded files
+  docproc:
+    profiles: [ai]
+    image: ${MEITREX_REGISTRY:-meitrex}/docproc:${MEITREX_VERSION:-local}
+    build: {context: ../../services/docproc}
+    environment:
+      DOCPROC_TOKEN: ${MEITREX_DOCPROC_TOKEN:-meitrex-docproc}
+      DOCPROC_ALLOWED_URLS: http://rustfs:9000/
+      DOCPROC_WORK_DIR: /work
+      DOCPROC_REQUIRE_LANDLOCK: ${DOCPROC_REQUIRE_LANDLOCK:-true}
+    read_only: true
+    tmpfs: ["/tmp:mode=1777"]
+    volumes:
+      # anonymous on purpose: files in progress are worth nothing after a restart
+      - /work
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 6g
+    depends_on:
+      rustfs: {condition: service_healthy}
+    restart: unless-stopped
+
+  # Gateway to any model provider, see litellm.yaml
+  litellm:
+    profiles: [litellm]
+    image: ghcr.io/berriai/litellm:v1.115.0@sha256:985c86adab944dc7d8dc88ff8a1b8d325c221b196c965ab1747f29eb5a33fc07
+    command: [--config, /etc/litellm.yaml, --port, "4000"]
+    environment:
+      LITELLM_MASTER_KEY: ${MEITREX_AI_API_KEY:-sk-meitrex}
+      UPSTREAM_BASE_URL: ${UPSTREAM_BASE_URL:-http://host.docker.internal:11434/v1}
+      UPSTREAM_API_KEY: ${UPSTREAM_API_KEY:-none}
+      UPSTREAM_CHAT_MODEL: openai/${UPSTREAM_CHAT_MODEL:-qwen3}
+      UPSTREAM_EMBEDDING_MODEL: openai/${UPSTREAM_EMBEDDING_MODEL:-bge-m3}
+    volumes:
+      - ./litellm.yaml:/etc/litellm.yaml:ro
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    restart: unless-stopped
+
+  # Runs student code in containers of this machine's Docker. Whoever controls this container controls the machine:
+  # fine for a demonstration, not for a server with other duties.
+  build-agent:
+    profiles: [programming]
+    image: ${MEITREX_REGISTRY:-meitrex}/build-agent:${MEITREX_VERSION:-local}
+    build: {context: ../../backend, target: build-agent}
+    # the Docker socket belongs to root, and its group differs from machine to machine
+    user: "0:0"
+    environment:
+      MEITREX_AGENT_CORE_URL: http://core:8080
+      MEITREX_AGENT_SECRET: ${MEITREX_BUILD_AGENT_SECRET:-meitrex-build-agent}
+      MEITREX_AGENT_NAME: compose
+      MEITREX_AGENT_EXECUTOR: docker
+    volumes:
+      - ${DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on: [core]
+    restart: unless-stopped
+
+volumes:
+  repositories:

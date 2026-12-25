@@ -1,0 +1,275 @@
+# What the frontend sends as StudentCourseLayoutCourseIdQuery.
+query StudentCourseLayoutCourseIdQuery(
+  $id: UUID!
+) {
+  scoreboard(courseId: $id) {
+    user {
+      id
+      userName
+    }
+    powerScore
+  }
+  currentUserInfo {
+    id
+  }
+  coursesByIds(ids: [$id]) {
+    ...ChapterOverviewFragment
+    suggestions(amount: 4) {
+      ...SuggestionFragment
+      content {
+        __typename
+        id
+      }
+    }
+    id
+    title
+    description
+    dailyQuests {
+      forDay
+      id
+      name
+      quests {
+        completed
+        completedCount
+        courseId
+        description
+        id
+        name
+        requiredCount
+        rewardPoints
+        trackingEndTime
+        trackingStartTime
+        userId
+      }
+      rewardMultiplier
+    }
+    rewardScores {
+      ...RewardScoresFragment
+    }
+    chapters {
+      elements {
+        id
+        number
+        startDate
+        ...StudentChapterFragment
+        contents {
+          __typename
+          ...ContentLinkFragment
+          userProgressData {
+            nextLearnDate
+            lastLearnDate
+          }
+          id
+          metadata {
+            type
+          }
+        }
+      }
+    }
+    skills {
+      id
+      skillName
+      skillCategory
+      skillLevels {
+        remember {
+          value
+        }
+        understand {
+          value
+        }
+        apply {
+          value
+        }
+        analyze {
+          value
+        }
+        evaluate {
+          value
+        }
+        create {
+          value
+        }
+      }
+    }
+  }
+}
+
+fragment ChapterHeaderFragment on Chapter {
+  userProgress {
+    progress
+  }
+  title
+  suggestedStartDate
+  suggestedEndDate
+  description
+  skills {
+    id
+    skillName
+    skillCategory
+  }
+}
+
+fragment ChapterOverviewFragment on Course {
+  id
+  chapters {
+    elements {
+      id
+      startDate
+      title
+      number
+      userProgress {
+        progress
+      }
+      contents {
+        __typename
+        id
+      }
+      ...ChapterOverviewItemFragment
+      ...StudentChapterFragment
+    }
+  }
+}
+
+fragment ChapterOverviewItemFragment on Chapter {
+  title
+  description
+  userProgress {
+    progress
+  }
+  suggestedStartDate
+  suggestedEndDate
+  startDate
+  endDate
+}
+
+fragment ContentLinkFragment on Content {
+  __isContent: __typename
+  id
+  metadata {
+    type
+    name
+    tagNames
+  }
+  userProgressData {
+    ...ProgressFrameFragment
+  }
+  ... on MediaContent {
+    mediaRecords {
+      id
+      name
+      type
+      aiProcessingProgress {
+        queuePosition
+        state
+      }
+      suggestedTags
+      summary
+    }
+    aiProcessingProgress {
+      queuePosition
+      state
+    }
+  }
+  ... on AssignmentAssessment {
+    assignment {
+      assignmentType
+    }
+  }
+  __typename
+}
+
+fragment OtherContentFragment on Chapter {
+  contentsWithNoSection {
+    __typename
+    id
+    ...ContentLinkFragment
+  }
+}
+
+fragment ProgressFrameFragment on UserProgressData {
+  isLearned
+}
+
+fragment RewardScoresFragment on RewardScores {
+  health {
+    ...RewardScoresStatFragment
+  }
+  fitness {
+    ...RewardScoresStatFragment
+  }
+  growth {
+    ...RewardScoresStatFragment
+  }
+  power {
+    ...RewardScoresStatFragment
+  }
+}
+
+fragment RewardScoresStatFragment on RewardScore {
+  value
+  percentage
+  log {
+    date
+    difference
+    associatedContents {
+      __typename
+      id
+      metadata {
+        name
+      }
+    }
+  }
+}
+
+fragment StudentChapterFragment on Chapter {
+  id
+  title
+  number
+  suggestedStartDate
+  suggestedEndDate
+  description
+  ...ChapterHeaderFragment
+  ...OtherContentFragment
+  skills {
+    id
+    skillName
+    skillCategory
+  }
+  sections {
+    id
+    ...StudentSectionFragment
+  }
+}
+
+fragment StudentSectionFragment on Section {
+  id
+  name
+  stages {
+    id
+    position
+    requiredContentsProgress
+    ...StudentStageFragment
+  }
+}
+
+fragment StudentStageFragment on Stage {
+  requiredContentsProgress
+  requiredContents {
+    __typename
+    ...ContentLinkFragment
+    id
+  }
+  optionalContents {
+    __typename
+    ...ContentLinkFragment
+    id
+  }
+}
+
+fragment SuggestionFragment on Suggestion {
+  content {
+    __typename
+    ...ContentLinkFragment
+  }
+  type
+}

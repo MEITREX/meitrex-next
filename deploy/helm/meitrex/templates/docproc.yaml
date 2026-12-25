@@ -1,0 +1,85 @@
+{{- $v := .Values }}
+{{- if $v.docproc.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  {{- include "meitrex.metadata" (list . "docproc") | nindent 2 }}
+spec:
+  selector:
+    {{- include "meitrex.selectorLabels" (list . "docproc") | nindent 4 }}
+  ports:
+    - {name: http, port: 8080, targetPort: http}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  {{- include "meitrex.metadata" (list . "docproc") | nindent 2 }}
+spec:
+  replicas: {{ $v.docproc.replicas }}
+  selector:
+    matchLabels:
+      {{- include "meitrex.selectorLabels" (list . "docproc") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "meitrex.selectorLabels" (list . "docproc") | nindent 8 }}
+      annotations:
+        {{- include "meitrex.secretChecksum" . | nindent 8 }}
+        {{- with $v.docproc.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      {{- include "meitrex.podSpec" (list . 10001) | nindent 6 }}
+      containers:
+        - name: docproc
+          image: {{ include "meitrex.image" (list . $v.docproc.image) | quote }}
+          imagePullPolicy: {{ $v.image.pullPolicy }}
+          {{- include "meitrex.containerSecurity" . | nindent 10 }}
+          ports:
+            - {name: http, containerPort: 8080}
+          env:
+            {{- include "meitrex.secretEnv" (list "DOCPROC_TOKEN" (include "meitrex.secretName" .) "docproc-token") | nindent 12 }}
+            - {name: DOCPROC_ALLOWED_URLS, value: {{ printf "%s/" (include "meitrex.storageEndpoint" .) | quote }}}
+            - {name: DOCPROC_MAX_CONCURRENT, value: {{ $v.docproc.maxConcurrent | quote }}}
+            - {name: DOCPROC_WORK_DIR, value: /work}
+            - {name: DOCPROC_DOCUMENT_TIMEOUT_SECONDS, value: {{ $v.docproc.documentTimeoutSeconds | quote }}}
+            - {name: DOCPROC_MEDIA_TIMEOUT_SECONDS, value: {{ $v.docproc.mediaTimeoutSeconds | quote }}}
+            {{- with $v.docproc.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          startupProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 3
+            failureThreshold: 40
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 15
+            timeoutSeconds: 10
+            failureThreshold: 6
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 10
+          resources:
+            {{- toYaml $v.docproc.resources | nindent 12 }}
+          volumeMounts:
+            - {name: work, mountPath: /work}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: work
+          emptyDir: {sizeLimit: {{ $v.docproc.workSize }}}
+        - name: tmp
+          emptyDir: {sizeLimit: 1Gi}
+{{- if gt (int $v.docproc.replicas) 1 }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  {{- include "meitrex.metadata" (list . "docproc") | nindent 2 }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      {{- include "meitrex.selectorLabels" (list . "docproc") | nindent 6 }}
+{{- end }}
+{{- end }}

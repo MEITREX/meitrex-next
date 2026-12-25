@@ -1,0 +1,34 @@
+extend type Query {
+  """Only of the current user, also for super users."""
+  getPlayerHexadScoreById(userId: UUID!): PlayerHexadScore!
+  PlayerHexadScoreExists(userId: UUID!): Boolean!
+  achievementsByCourseId(courseId: UUID!): [Achievement!]!
+  """
+  Of another user only the completed achievements in courses both are in, without counters and start time.
+  """
+  achievementsByUserId(userId: UUID): [Achievement!]!
+  """Empty for users the current one shares no course with. The time an item was unlocked is only shown to its owner."""
+  itemsByUserId(userId: UUID!): [UserItem!]!
+  inventoryForUser: Inventory!
+  """
+  The whole catalogue for each of the given users, at most 100, once for each user. To show users with their picture and
+  frame, `equippedItems` is much smaller. Without items for users the current one shares no course with. The time an item was
+  unlocked is only shown to its owner.
+  """
+  inventoriesForUsers(userIds: [UUID!]!): [Inventory!]!
+  """
+  What the given users, at most 100, have equipped, in the order of the ids and once for each user.
+  All values are null for users the current one shares no course with.
+  """
+  equippedItems(userIds: [UUID!]!): [EquippedItems!]!
+  """Name and level of a user. Empty if the current user shares no course with them."""
+  getUser(userID: ID!): [User!]
+  getWeeklyCourseLeaderboards(courseID: ID!, date: String!): [Leaderboard!]
+  getMonthlyCourseLeaderboards(courseID: ID!, date: String!): [Leaderboard!]
+  getAllTimeCourseLeaderboards(courseID: ID!, date: String!): [Leaderboard!]
+  """
+  Returns a string which the tutor in the immersive widget should say.
+  🔒 The user must have access to the courses with the given ids to access their contents, otherwise an error is thrown.
+  """
+  tutorImmersiveWidgetSpeechContent(courseId: UUID!): String!
+}

@@ -1,0 +1,45 @@
+/* Colours of the Mermaid drawings, see ../mermaid.ts */
+.diagram {
+  --mermaid-fontFamily: var(--mx-font-body);
+  --mermaid-background: var(--mx-surface);
+  --mermaid-mainBkg: var(--mx-primary-soft);
+  --mermaid-primaryColor: var(--mx-primary-soft);
+  --mermaid-primaryBorderColor: var(--mx-primary);
+  --mermaid-primaryTextColor: var(--mx-fg);
+  --mermaid-nodeTextColor: var(--mx-fg);
+  --mermaid-nodeBorder: var(--mx-primary);
+  --mermaid-textColor: var(--mx-fg);
+  --mermaid-titleColor: var(--mx-fg);
+  --mermaid-lineColor: var(--mx-line-control);
+  --mermaid-arrowheadColor: var(--mx-line-control);
+  --mermaid-clusterBkg: var(--mx-surface-muted);
+  --mermaid-clusterBorder: var(--mx-line-strong);
+  --mermaid-edgeLabelBackground: var(--mx-surface);
+  --mermaid-flowchartEdgeLabelColor: var(--mx-fg-muted);
+  --mermaid-actorBkg: var(--mx-primary-soft);
+  --mermaid-actorBorder: var(--mx-primary);
+  --mermaid-actorTextColor: var(--mx-fg);
+  --mermaid-actorLineColor: var(--mx-line-strong);
+  --mermaid-signalColor: var(--mx-fg-muted);
+  --mermaid-signalTextColor: var(--mx-fg);
+  --mermaid-labelBoxBkgColor: var(--mx-surface-muted);
+  --mermaid-labelBoxBorderColor: var(--mx-line-strong);
+  --mermaid-labelTextColor: var(--mx-fg);
+  --mermaid-loopTextColor: var(--mx-fg);
+  --mermaid-noteBkgColor: var(--mx-warning-soft);
+  --mermaid-noteBorderColor: var(--mx-warning);
+  --mermaid-noteTextColor: var(--mx-fg);
+
+  margin: 20px 0;
+  padding: 16px;
+  overflow-x: auto;
+  border: 1px solid var(--mx-line-strong);
+  border-radius: var(--mx-radius-card);
+}
+
+/* A wide drawing scrolls in its box instead of becoming unreadable. */
+.diagram svg {
+  display: block;
+  margin: 0 auto;
+  min-width: calc(var(--diagram-width) * 0.6);
+}

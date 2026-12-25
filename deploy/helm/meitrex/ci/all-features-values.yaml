@@ -1,0 +1,45 @@
+hosts: {app: learn.example.org, files: files.example.org, auth: auth.example.org}
+timeZone: Europe/Vienna
+imagePullSecrets: [{name: regcred}]
+commonLabels: {team: e-learning}
+storageClass: fast
+nodeSelector: {kubernetes.io/arch: amd64}
+tolerations: [{key: dedicated, operator: Equal, value: meitrex, effect: NoSchedule}]
+core:
+  config: {logging: {level: {root: warn}}}
+  extraEnv: [{name: HTTPS_PROXY, value: "http://proxy.example.org:3128"}]
+docproc: {replicas: 2}
+ai:
+  enabled: true
+  baseUrl: http://litellm.ai.svc:4000/v1
+  models: {chat: chat, utility: small, embedding: embedding, rerank: rerank}
+  config: {max-concurrent-turns: 40}
+programming:
+  builds: {allowEgress: true, egressExcept: [203.0.113.0/24, "2001:db8::/48"], allowedImages: [ghcr.io/meitrex/]}
+  buildAgent:
+    replicas: 2
+    runtimeClassName: gvisor
+    nodeSelector: {example.org/pool: builds}
+    imagePullSecrets: [regcred]
+  eduide:
+    enabled: true
+    url: https://eduide.example.org
+    templates: {java-gradle: java-25-standalone, python-pytest: python-standalone}
+settings:
+  pinned: {ai.tutor.enabled: true, ai.limits.turns-per-day: 50}
+keycloak:
+  path: /
+  apiClients: [reporting]
+  exposeAdmin: true
+  registration: true
+  trustedProxies: [10.244.0.0/16]
+  extraEgress: [{ports: [{protocol: TCP, port: 636}]}]
+ingress:
+  className: nginx
+  preset: nginx
+  annotations: {cert-manager.io/cluster-issuer: letsencrypt}
+networkPolicy:
+  ingressFrom: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ingress-nginx}}}]
+  coreExtraEgress: [{ports: [{protocol: TCP, port: 3128}]}]
+metrics:
+  serviceMonitor: {enabled: true, labels: {release: prometheus}}

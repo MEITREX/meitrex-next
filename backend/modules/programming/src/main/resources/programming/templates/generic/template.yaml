@@ -1,0 +1,12 @@
+# Any language: an image with sh, tar and find, and a phase that writes JUnit XML to results/.
+name: Other language
+image: busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
+assignmentPaths: ['.']
+timeoutSeconds: 60
+cpuMillis: 1000
+memoryMb: 256
+phases:
+  - name: test
+    # /input is read-only: the student's code cannot change the script while it runs
+    script: exec sh /input/work/tests.sh
+    resultPaths: ['results/*.xml']

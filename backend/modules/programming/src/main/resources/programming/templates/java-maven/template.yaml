@@ -1,0 +1,26 @@
+name: Java 25 (Maven)
+image: ghcr.io/meitrex/build-java:25
+eduideTemplate: java-25-standalone
+assignmentPaths: [src]
+timeoutSeconds: 180
+cpuMillis: 2000
+memoryMb: 1536
+phases:
+  - name: compile
+    studentLog: true
+    script: |
+      mvn -o -B -q compile || exit 1
+      # Ares watches only this package, and classes elsewhere could replace those of a library
+      others=$(ls target/classes | grep -vx exercise)
+      if [ -n "$others" ]; then echo "All classes have to be in the package exercise. These are not:" $others; exit 1; fi
+  - name: compile-tests
+    # its output quotes the tests, so students get only the message
+    studentMessage: "The tests don't compile against your code: check names and signatures given in the statement."
+    script: |
+      # student code outside of a test with these annotations could change the results
+      unsupervised=$(grep -rl '@Test' test | xargs -r grep -L '@Public')
+      if [ -n "$unsupervised" ]; then echo "Add the annotations @Policy and @Public to these classes, as in the template: $unsupervised"; exit 1; fi
+      mvn -o -B -q test-compile
+  - name: test
+    script: mvn -o -B test
+    resultPaths: ['target/surefire-reports/*.xml']

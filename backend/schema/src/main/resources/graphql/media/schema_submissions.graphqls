@@ -1,0 +1,96 @@
+type SubmissionExercise {
+  assessmentId: UUID
+  courseId: UUID!
+  endDate: DateTime!
+  files: [File!]!
+  solutions: [SubmissionSolution!]!
+  tasks: [Task!]!
+}
+
+type File {
+  id: UUID!
+  uploadUrl: String
+  """Always saves the file under its name; it is never opened in the browser."""
+  downloadUrl: String
+  name: String!
+  """False until the server has received the file; there is no downloadUrl before that."""
+  uploaded: Boolean!
+}
+
+type Task {
+  name: String!
+  itemId: UUID!
+  maxScore: Int!
+  number: Int!
+}
+
+type SubmissionSolution {
+  id: UUID
+  userId: UUID!
+  userName: String!
+  firstName: String!
+  lastName: String!
+  submissionDate: DateTime
+  files: [File!]!
+  result: Result!
+}
+
+type Result {
+  id: UUID
+  status: Status!
+  results: [TaskResult!]!
+}
+
+type TaskResult {
+  itemId: UUID!
+  """Null if no score has been entered yet, which is not the same as 0."""
+  score: Int
+}
+
+enum Status {
+  pending
+  passed
+  failed
+}
+
+input InputResult {
+  id: UUID!
+  assessmentId: UUID!
+  courseId: UUID!
+  status: Status!
+  results: [InputTaskResult!]!
+}
+
+input InputTaskResult {
+  itemId: UUID!
+  """Null takes back a score entered before. Tasks that are not in the list keep theirs."""
+  score: Int
+}
+
+input InputSubmissionSolution {
+  courseId: UUID!
+  submissionExerciseId: UUID!
+}
+
+input InputSubmissionExercise {
+  endDate: DateTime!
+  tasks: [InputTask]
+}
+
+input InputTask {
+  number: Int!
+  name: String!
+  itemId: UUID!
+  maxScore: Int!
+}
+
+type SubmissionMutation {
+  """Id of the Submission to modify."""
+  assessmentId: UUID!
+  """removes Task with the given id"""
+  removeTask(itemId: UUID!): SubmissionExercise
+  """
+  mutates the submission, if there are task in the input they get not changed
+  """
+  mutateSubmission(assessmentId: UUID!, input: InputSubmissionExercise!): SubmissionExercise
+}

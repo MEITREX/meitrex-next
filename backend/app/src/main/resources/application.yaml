@@ -1,0 +1,48 @@
+# Settings shared by all deployments. Every value can be overridden through the environment.
+spring:
+  application.name: meitrex
+  datasource:
+    url: ${MEITREX_DB_URL:jdbc:postgresql://localhost:5432/meitrex}
+    username: ${MEITREX_DB_USERNAME:meitrex}
+    password: ${MEITREX_DB_PASSWORD:meitrex}
+    hikari:
+      # Connections to the database per replica; the server must allow them all, and twice as many during an update.
+      maximum-pool-size: ${MEITREX_DB_POOL_SIZE:30}
+      minimum-idle: 5
+  security.oauth2.resourceserver.jwt:
+    # The issuer as it appears in tokens, that is, Keycloak's public address.
+    issuer-uri: ${MEITREX_OIDC_ISSUER:http://localhost:9009/realms/meitrex}
+    # Where the core fetches the keys; may be an address inside the deployment.
+    jwk-set-uri: ${MEITREX_OIDC_JWKS_URI:${spring.security.oauth2.resourceserver.jwt.issuer-uri}/protocol/openid-connect/certs}
+  servlet.multipart.enabled: false
+
+server:
+  port: 8080
+  forward-headers-strategy: framework
+  shutdown: graceful
+
+management:
+  # Its own port, so that forwarding port 8080 to the outside does not publish the metrics.
+  server.port: 8081
+  endpoints.web.exposure.include: health,prometheus
+  endpoint.health.probes.enabled: true
+
+meitrex:
+  web:
+    public-url: ${MEITREX_PUBLIC_URL:http://localhost:3005}
+    # Comma-separated Keycloak clients whose tokens are accepted.
+    allowed-clients: ${MEITREX_OIDC_CLIENTS:frontend}
+  storage:
+    endpoint: ${MEITREX_STORAGE_ENDPOINT:http://localhost:9000}
+    public-endpoint: ${MEITREX_STORAGE_PUBLIC_ENDPOINT:${meitrex.storage.endpoint}}
+    access-key: ${MEITREX_STORAGE_ACCESS_KEY:}
+    secret-key: ${MEITREX_STORAGE_SECRET_KEY:}
+  keycloak:
+    # Address for the core itself; may be inside the deployment.
+    server-url: ${MEITREX_KEYCLOAK_URL:http://localhost:9009}
+    realm: ${MEITREX_KEYCLOAK_REALM:meitrex}
+    # Confidential client whose service account has the role realm-management/view-users, and manage-users to delete accounts.
+    client-id: ${MEITREX_KEYCLOAK_CLIENT_ID:meitrex-core}
+    client-secret: ${MEITREX_KEYCLOAK_CLIENT_SECRET:}
+    # Deletes the account in Keycloak too when a user is deleted. Off: the account stays, only the data goes.
+    delete-accounts: ${MEITREX_KEYCLOAK_DELETE_ACCOUNTS:false}

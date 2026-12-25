@@ -1,0 +1,14 @@
+{
+  "recommendations": [
+    "fwcd.kotlin",
+    "vscjava.vscode-gradle",
+    "vscjava.vscode-java-debug",
+    "meta.relay",
+    "graphql.vscode-graphql-syntax",
+    "dbaeumer.vscode-eslint",
+    "esbenp.prettier-vscode",
+    "bradlc.vscode-tailwindcss",
+    "charliermarsh.ruff",
+    "editorconfig.editorconfig"
+  ]
+}

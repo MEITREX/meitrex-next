@@ -1,0 +1,22 @@
+# Added to compose.dev.yaml by ./dev, where the core runs outside of Docker.
+services:
+  # Signed URLs contain the address of the storage. Inside its container the storage therefore listens on the same port as
+  # outside, so that localhost:<port> is right for the core, for browsers and for docproc, which shares its network.
+  rustfs:
+    environment:
+      RUSTFS_ADDRESS: :${STORAGE_PORT:-9000}
+      RUSTFS_CONSOLE_ADDRESS: :${STORAGE_CONSOLE_PORT:-9001}
+    ports: !override
+      - "127.0.0.1:${STORAGE_PORT:-9000}:${STORAGE_PORT:-9000}"
+      - "127.0.0.1:${STORAGE_CONSOLE_PORT:-9001}:${STORAGE_CONSOLE_PORT:-9001}"
+      - "127.0.0.1:${DOCPROC_PORT:-8092}:${DOCPROC_PORT:-8092}"
+    healthcheck:
+      test: [CMD, curl, -fsS, -o, /dev/null, "http://127.0.0.1:${STORAGE_PORT:-9000}/health/ready"]
+
+  docproc:
+    extends: {file: compose.yaml, service: docproc}
+    profiles: !reset []
+    network_mode: service:rustfs
+    environment:
+      DOCPROC_ALLOWED_URLS: http://localhost:${STORAGE_PORT:-9000}/
+      DOCPROC_PORT: ${DOCPROC_PORT:-8092}

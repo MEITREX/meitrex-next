@@ -1,0 +1,21 @@
+{{- if .Values.metrics.serviceMonitor.enabled }}
+{{- $endpoints := dict "core" (dict "port" "management" "path" "/actuator/prometheus") }}
+{{- if .Values.docproc.enabled }}{{- $_ := set $endpoints "docproc" (dict "port" "http" "path" "/metrics") }}{{- end }}
+{{- if .Values.keycloak.enabled }}{{- $_ := set $endpoints "keycloak" (dict "port" "management" "path" "/metrics") }}{{- end }}
+{{- range $component, $endpoint := $endpoints }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  {{- include "meitrex.metadata" (list $ $component) | nindent 2 }}
+    {{- with $.Values.metrics.serviceMonitor.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "meitrex.selectorLabels" (list $ $component) | nindent 6 }}
+  endpoints:
+    - {{ mustMerge $endpoint (dict "interval" $.Values.metrics.serviceMonitor.interval) | toJson }}
+{{- end }}
+{{- end }}

@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 600 600">
+  <defs>
+    <style>
+      .cls-1 {
+        fill: url(#Unbenannter_Verlauf_377-7);
+      }
+
+      .cls-1, .cls-2, .cls-3, .cls-4, .cls-5, .cls-6, .cls-7, .cls-8, .cls-9 {
+        stroke-width: 0px;
+      }
+
+      .cls-2 {
+        fill: url(#Unbenannter_Verlauf_377-3);
+      }
+
+      .cls-3 {
+        fill: url(#Unbenannter_Verlauf_377-6);
+      }
+
+      .cls-4 {
+        fill: url(#Unbenannter_Verlauf_377-4);
+      }
+
+      .cls-5 {
+        fill: #706f6f;
+      }
+
+      .cls-6 {
+        fill: url(#Unbenannter_Verlauf_377-5);
+      }
+
+      .cls-7 {
+        fill: #878787;
+      }
+
+      .cls-8 {
+        fill: url(#Unbenannter_Verlauf_377);
+      }
+
+      .cls-9 {
+        fill: url(#Unbenannter_Verlauf_377-2);
+      }
+    </style>
+    <linearGradient id="Unbenannter_Verlauf_377" data-name="Unbenannter Verlauf 377" x1="75.31" y1="305.66" x2="95.76" y2="305.66" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#626160"/>
+      <stop offset="1" stop-color="#a3a2a1"/>
+    </linearGradient>
+    <linearGradient id="Unbenannter_Verlauf_377-2" data-name="Unbenannter Verlauf 377" x1="147.65" x2="168.09" xlink:href="#Unbenannter_Verlauf_377"/>
+    <linearGradient id="Unbenannter_Verlauf_377-3" data-name="Unbenannter Verlauf 377" x1="219.62" x2="240.06" xlink:href="#Unbenannter_Verlauf_377"/>
+    <linearGradient id="Unbenannter_Verlauf_377-4" data-name="Unbenannter Verlauf 377" x1="293.42" x2="313.87" xlink:href="#Unbenannter_Verlauf_377"/>
+    <linearGradient id="Unbenannter_Verlauf_377-5" data-name="Unbenannter Verlauf 377" x1="362.65" x2="383.09" xlink:href="#Unbenannter_Verlauf_377"/>
+    <linearGradient id="Unbenannter_Verlauf_377-6" data-name="Unbenannter Verlauf 377" x1="434.87" x2="455.31" xlink:href="#Unbenannter_Verlauf_377"/>
+    <linearGradient id="Unbenannter_Verlauf_377-7" data-name="Unbenannter Verlauf 377" x1="507.76" x2="528.2" xlink:href="#Unbenannter_Verlauf_377"/>
+  </defs>
+  <g id="top_bar" data-name="top bar">
+    <g>
+      <rect class="cls-5" x="34.19" y="40.44" width="28.26" height="23.56" transform="translate(51.08 -18.87) rotate(45)"/>
+      <rect class="cls-5" x="537.55" y="40.46" width="28.26" height="23.56" transform="translate(124.65 405.4) rotate(-45)"/>
+      <rect class="cls-7" x="30" y="30.56" width="540" height="20"/>
+      <rect class="cls-5" x="50" y="50.56" width="500" height="20"/>
+    </g>
+  </g>
+  <g id="top_bar_Kopie" data-name="top bar Kopie">
+    <g>
+      <rect class="cls-5" x="537.55" y="547.34" width="28.26" height="23.56" transform="translate(546.42 1344.57) rotate(-135)"/>
+      <rect class="cls-5" x="34.19" y="547.32" width="28.26" height="23.56" transform="translate(477.83 920.27) rotate(135)"/>
+      <rect class="cls-7" x="30" y="560.78" width="540" height="20" transform="translate(600 1141.56) rotate(180)"/>
+      <rect class="cls-5" x="50" y="540.78" width="500" height="20" transform="translate(600 1101.56) rotate(180)"/>
+    </g>
+  </g>
+  <g id="Ebene_4" data-name="Ebene 4">
+    <rect class="cls-8" x="75.31" y="60.55" width="20.44" height="490.22"/>
+    <rect class="cls-9" x="147.65" y="60.55" width="20.44" height="490.22"/>
+    <rect class="cls-2" x="219.62" y="60.55" width="20.44" height="490.22"/>
+    <rect class="cls-4" x="293.42" y="60.55" width="20.44" height="490.22"/>
+    <rect class="cls-6" x="362.65" y="60.55" width="20.44" height="490.22"/>
+    <rect class="cls-3" x="434.87" y="60.55" width="20.44" height="490.22"/>
+    <rect class="cls-1" x="507.76" y="60.55" width="20.44" height="490.22"/>
+  </g>
+</svg>

@@ -1,0 +1,16 @@
+extend type AssignmentAssessment {
+  """
+  The assignment of the assessment.
+  If this is null the system is in an inconsistent state and the assessment should be deleted.
+  """
+  assignment: Assignment @skipcodegen
+}
+
+extend type Mutation {
+  """
+  Creates a new assignment assessment and a new, linked assignment with the given properties.
+  """
+  createAssignmentAssessment(assessmentInput: CreateAssessmentInput!, assignmentInput: CreateAssignmentInput!): AssignmentAssessment!
+  """Creates a new UML Assessment and the corresponding UML Exercise."""
+  createUMLAssessment(assessmentInput: CreateAssessmentInput!, createUmlExerciseInput: CreateUmlExerciseInput!): Assessment!
+}

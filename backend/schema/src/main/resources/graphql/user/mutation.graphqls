@@ -1,0 +1,19 @@
+extend type Mutation {
+  updateSettings(userId: UUID!, input: SettingsInput!): Settings!
+  defaultSettings(userId: UUID!): Settings!
+  """
+  What others see instead of the user name; blank removes it. Fails with the code NICKNAME_TAKEN if somebody else has this
+  nickname or user name, in upper or lower case.
+  """
+  setNickname(nickname: String!): UserInfo!
+  """
+  Deletes the data of a user in the whole application, and the account itself if MEITREX is allowed to manage accounts.
+  Cannot be undone. Only for super users, and not for themselves; fails with the code LAST_SUPER_USER for the last one.
+  """
+  deleteUser(userId: UUID!): UserDeletion!
+  """
+  The same for the current user. Fails with the code FEATURE_DISABLED unless the setting `user.self-deletion` is on, and with
+  the code SOLE_COURSE_ADMINISTRATOR while a course has no other administrator.
+  """
+  deleteMyAccount: UserDeletion!
+}

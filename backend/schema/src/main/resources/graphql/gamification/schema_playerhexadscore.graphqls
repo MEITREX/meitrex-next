@@ -1,0 +1,61 @@
+enum PlayerType {
+  PHILANTHROPIST
+  SOCIALISER
+  FREE_SPIRIT
+  ACHIEVER
+  PLAYER
+  DISRUPTOR
+}
+
+"""
+The statements of Hexad-12, the short version of the Gamification User Types Hexad scale (Krath, Altmeyer, Tondello and
+Nacke 2023, https://doi.org/10.1145/3544548.3580968), two for each type. The names contain the numbers of the authors.
+"""
+enum HexadStatement {
+  PHILANTHROPIST_1
+  PHILANTHROPIST_4
+  SOCIALISER_2
+  SOCIALISER_4
+  ACHIEVER_2
+  ACHIEVER_4
+  PLAYER_2
+  PLAYER_4
+  FREE_SPIRIT_1
+  FREE_SPIRIT_3
+  DISRUPTOR_3
+  DISRUPTOR_4
+}
+
+input HexadAnswerInput {
+  statement: HexadStatement!
+  """From 1, strongly disagree, to 7, strongly agree."""
+  agreement: Int!
+}
+
+input PlayerAnswerInput {
+  noNotification: Boolean
+  """One for each statement, or none to skip the survey."""
+  answers: [HexadAnswerInput!]!
+}
+
+type PlayerTypeScore {
+  type: PlayerType!
+  """How strong the type is, from 0 to 100. The types are independent, so the values do not add up to anything."""
+  value: Float!
+}
+
+type PlayerHexadScore {
+  defaultInput: Boolean!
+  scores: [PlayerTypeScore!]!
+}
+
+type User {
+  id: UUID!
+  refUserID: UUID
+  name: String
+  email: String
+  xpValue: Int!
+  requiredXP: Float!
+  exceedingXP: Float!
+  level: Int!
+}

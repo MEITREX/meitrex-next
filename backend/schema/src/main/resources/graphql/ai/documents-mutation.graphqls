@@ -1,0 +1,8 @@
+input GenerateMediaRecordLinksInput {
+  contentId: UUID!
+}
+
+input IngestMediaRecordInput {
+  """UUID of the media record of this document."""
+  id: UUID!
+}

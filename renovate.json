@@ -1,0 +1,101 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests", "docker:pinDigests", ":semanticCommitsDisabled"],
+  "schedule": ["before 6am on monday"],
+  "prConcurrentLimit": 8,
+  "minimumReleaseAge": "5 days",
+  "lockFileMaintenance": { "enabled": true, "schedule": ["before 6am on the first day of the month"] },
+  "vulnerabilityAlerts": { "minimumReleaseAge": null, "schedule": ["at any time"] },
+  "packageRules": [
+    {
+      "description": "One pull request per part for everything small",
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "matchFileNames": ["backend/**"],
+      "groupName": "backend, small updates"
+    },
+    {
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "matchFileNames": ["frontend/**"],
+      "groupName": "frontend, small updates"
+    },
+    {
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "matchFileNames": ["services/docproc/**"],
+      "groupName": "docproc, small updates"
+    },
+    {
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "matchFileNames": ["docs/**"],
+      "groupName": "docs, small updates"
+    },
+    {
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "matchManagers": ["github-actions"],
+      "groupName": "workflows, small updates"
+    },
+    {
+      "description": "Chart, compose and tests run the same version of the services",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["pgvector/pgvector", "rustfs/rustfs", "quay.io/keycloak/keycloak"],
+      "groupName": "{{depName}}"
+    },
+    {
+      "description": "Images that tests start, and defaults in the code: a tag is enough",
+      "matchDatasources": ["docker"],
+      "matchFileNames": ["**/*.kt", "**/template.yaml"],
+      "pinDigests": false
+    },
+    {
+      "description": "A new major version of PostgreSQL can't open the old data directory",
+      "matchPackageNames": ["pgvector/pgvector"],
+      "allowedVersions": "/-pg18$/"
+    },
+    {
+      "description": "Version 1 needs a Vite with known vulnerabilities, so follow the alpha versions of 2 until it is released, see docs/development/contributing.md",
+      "matchPackageNames": ["vitepress"],
+      "ignoreUnstable": false,
+      "respectLatest": false
+    },
+    {
+      "description": "vscode-languageserver must match the version HyLiMo is built with, see frontend/pnpm-workspace.yaml",
+      "matchPackageNames": ["vscode-languageserver"],
+      "enabled": false
+    },
+    {
+      "description": "Updated by hand, because the viewer relies on details of it, see docs/design/office-viewer.md",
+      "matchPackageNames": ["@silurus/ooxml"],
+      "enabled": false
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Tools that the workflows download",
+      "managerFilePatterns": ["/^\\.github/workflows/.+\\.yml$/"],
+      "matchStrings": ["HELM_VERSION: (?<currentValue>v\\S+)"],
+      "depNameTemplate": "helm/helm",
+      "datasourceTemplate": "github-releases"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.github/workflows/.+\\.yml$/"],
+      "matchStrings": ["KUBECONFORM_VERSION: (?<currentValue>v\\S+)"],
+      "depNameTemplate": "yannh/kubeconform",
+      "datasourceTemplate": "github-releases"
+    },
+    {
+      "customType": "regex",
+      "description": "Images named in the chart's values as a plain string",
+      "managerFilePatterns": ["/^deploy/helm/meitrex/values\\.yaml$/"],
+      "matchStrings": ["(?:image|helperImage): (?<depName>[a-z][a-z0-9./-]+):(?<currentValue>[A-Za-z0-9][\\w.-]*)@(?<currentDigest>sha256:[a-f0-9]+)"],
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Images that workflows and their scripts start",
+      "managerFilePatterns": ["/^\\.github/(?:workflows/.+\\.yml|scripts/.+\\.sh)$/"],
+      "matchStrings": ["(?<depName>(?:rhysd/actionlint|anchore/grype)):(?<currentValue>[\\w.-]+)@(?<currentDigest>sha256:[a-f0-9]+)"],
+      "datasourceTemplate": "docker"
+    }
+  ]
+}

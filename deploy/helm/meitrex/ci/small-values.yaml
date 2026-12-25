@@ -1,0 +1,9 @@
+# Courses, media and quizzes only.
+hosts: {app: learn.example.org}
+frontend: {replicas: 1}
+docproc: {enabled: false}
+programming: {enabled: false}
+core: {replicas: 2}
+keycloak: {theme: {enabled: false}}
+networkPolicy: {enabled: false}
+ingress: {tls: {enabled: false}}

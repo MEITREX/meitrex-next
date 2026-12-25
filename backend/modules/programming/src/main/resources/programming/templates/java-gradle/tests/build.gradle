@@ -1,0 +1,48 @@
+// Runs in the build container without a network. Student files are below assignment/; their own build files are not used.
+// Only libraries in the build image can be added here, see backend/build-agent/images/README.md.
+plugins {
+    id 'java'
+}
+
+repositories {
+    mavenCentral()
+}
+
+configurations {
+    aresAgent { transitive = false }
+}
+
+dependencies {
+    testImplementation platform('org.junit:junit-bom:6.1.3')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testImplementation 'org.assertj:assertj-core:3.27.7'
+    // Ares keeps the student's code away from files, processes and the test runner, see policy.yaml
+    testImplementation 'de.tum.cit.ase:ares:2.2.2'
+    aresAgent 'de.tum.cit.ase:ares:2.2.2:agent'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+sourceSets {
+    main { java { srcDirs = ['assignment/src'] } }
+    test {
+        java { srcDirs = ['test'] }
+        resources { srcDirs = ['test'] }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+
+compileJava.doLast {
+    // Ares watches only this package, and classes elsewhere could replace those of a library
+    def others = destinationDirectory.get().asFile.list().findAll { it != 'exercise' }
+    if (others) throw new GradleException("All classes have to be in the package exercise. These are not: ${others.join(', ')}")
+}
+
+test {
+    useJUnitPlatform()
+    maxHeapSize = '512m'
+    jvmArgs "-javaagent:${configurations.aresAgent.singleFile}"
+    // what a solution prints would only make the results large
+    reports.junitXml.includeSystemOutLog = false
+    reports.junitXml.includeSystemErrLog = false
+}

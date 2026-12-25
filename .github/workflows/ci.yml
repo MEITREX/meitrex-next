@@ -1,0 +1,368 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  merge_group:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  # Which parts of the repository changed. On main everything runs, so that caches are filled and nothing is missed.
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      backend: ${{ github.event_name != 'pull_request' || steps.filter.outputs.backend == 'true' }}
+      frontend: ${{ github.event_name != 'pull_request' || steps.filter.outputs.frontend == 'true' }}
+      docproc: ${{ github.event_name != 'pull_request' || steps.filter.outputs.docproc == 'true' }}
+      deploy: ${{ github.event_name != 'pull_request' || steps.filter.outputs.deploy == 'true' }}
+      docs: ${{ github.event_name != 'pull_request' || steps.filter.outputs.docs == 'true' }}
+      exercise-images: ${{ github.event_name != 'pull_request' || steps.filter.outputs.exercise-images == 'true' }}
+      images: ${{ steps.images.outputs.list }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: filter
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          filters: |
+            ci: &ci
+              - '.github/workflows/ci.yml'
+            backend:
+              - *ci
+              - 'backend/**'
+              - 'docs/reference/settings.json'
+              # the tutor explains MEITREX with these pages
+              - 'docs/guide/student/**'
+            frontend:
+              - *ci
+              - 'frontend/**'
+              - 'backend/schema/src/main/resources/**'
+            docproc:
+              - *ci
+              - 'services/docproc/**'
+            deploy:
+              - *ci
+              - 'deploy/**'
+            # the documentation and what docs/.vitepress/reference generates pages from
+            docs:
+              - *ci
+              - 'docs/**'
+              - 'backend/schema/src/main/resources/**'
+              - 'backend/app/src/main/resources/**'
+              - 'backend/**/src/main/**/*.kt'
+              - 'services/docproc/README.md'
+              - 'services/docproc/src/meitrex_docproc/settings.py'
+              - 'frontend/README.md'
+              - 'frontend/docker/start.sh'
+              - 'frontend/styles/tokens.css'
+              - 'deploy/compose/.env.example'
+            backend-image:
+              - *ci
+              - 'backend/Dockerfile*'
+              - 'backend/gradle/**'
+              - 'backend/**/*.kts'
+            exercise-images:
+              - *ci
+              - 'backend/build-agent/images/**'
+              - 'backend/modules/programming/src/main/resources/programming/templates/**'
+            frontend-image:
+              - *ci
+              - 'frontend/Dockerfile'
+              - 'frontend/.dockerignore'
+              - 'frontend/package.json'
+              - 'frontend/pnpm-lock.yaml'
+              - 'frontend/docker/**'
+              - 'frontend/scripts/vite/**'
+              - 'frontend/vite.config.ts'
+            docproc-image:
+              - *ci
+              - 'services/docproc/**'
+      # Pull requests build an image only if a change can break its build; the code itself is compiled by the other jobs.
+      - id: images
+        env:
+          BACKEND: ${{ steps.filter.outputs.backend-image }}
+          FRONTEND: ${{ steps.filter.outputs.frontend-image }}
+        run: |
+          list=()
+          if [ "$BACKEND" = true ]; then
+            list+=('{"name":"core","context":"backend","target":"app"}' '{"name":"build-agent","context":"backend","target":"build-agent"}')
+          fi
+          if [ "$FRONTEND" = true ]; then
+            list+=('{"name":"frontend","context":"frontend","target":""}')
+          fi
+          echo "list=[$(IFS=,; echo "${list[*]}")]" >> "$GITHUB_OUTPUT"
+
+  backend-build:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - run: ./gradlew assemble testClasses
+
+  # Every module starts its own Spring context and database, so the tests are split over three machines.
+  # The projects are taken from the source tree: a new module is tested without a change here.
+  backend-test:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2]
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - name: Test
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          mapfile -t tasks < <(
+            find . -name build.gradle.kts -not -path './build.gradle.kts' -not -path './buildSrc/*' -printf '%h\n' |
+              sort | awk -v shard="$SHARD" 'NR % 3 == shard { sub(/^\./, ""); gsub("/", ":"); print $0 ":test" }'
+          )
+          echo "${tasks[@]}"
+          ./gradlew "${tasks[@]}" --continue
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: test-reports-${{ matrix.shard }}
+          path: backend/**/build/reports/tests
+          retention-days: 7
+
+  frontend:
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {check: eslint, run: pnpm run lint:eslint}
+          - {check: types, run: pnpm run lint:ts}
+          - {check: test, run: pnpm test}
+          - {check: format, run: pnpm run check-format}
+          - {check: build, run: pnpm run build}
+    name: frontend-${{ matrix.check }}
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      # the generated files are not in git; this also checks every query against the schema
+      - run: pnpm run relay
+      - run: ${{ matrix.run }}
+
+  docproc:
+    needs: changes
+    if: needs.changes.outputs.docproc == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: services/docproc
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.14"
+          enable-cache: true
+          cache-dependency-glob: services/docproc/uv.lock
+      - run: uv sync --locked
+      - run: uv run ruff check
+      - run: uv run ruff format --check
+      - run: uv run pyright
+
+  # In the image, because LibreOffice and ffmpeg have to be the versions that run later.
+  docproc-test:
+    needs: changes
+    if: needs.changes.outputs.docproc == 'true'
+    # both, because the filter for system calls differs between processors
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: services/docproc
+          target: test
+          load: true
+          tags: docproc:test
+          cache-from: type=gha,scope=docproc-test-${{ matrix.runner }}
+          cache-to: type=gha,scope=docproc-test-${{ matrix.runner }},mode=max
+      - name: Run the tests, restricted as in operation
+        run: docker run --rm --read-only --cap-drop ALL --mount type=volume,dst=/work --tmpfs /tmp docproc:test
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: services/docproc
+
+  images:
+    needs: changes
+    if: needs.changes.outputs.images != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJson(needs.changes.outputs.images) }}
+    name: image-${{ matrix.image.name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.image.context }}
+          target: ${{ matrix.image.target }}
+          # only the core uses it
+          build-contexts: student-guide=docs/guide/student
+
+  # The images in which student code is built. release.yml publishes them from the same files.
+  exercise-images:
+    needs: changes
+    if: needs.changes.outputs.exercise-images == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: sh backend/build-agent/images/build.sh
+
+  # Dead links and pages missing in the sidebar fail the build. docs.yml publishes the site from main.
+  docs:
+    needs: changes
+    if: needs.changes.outputs.docs == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: docs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: docs/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: docs/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run build
+
+  chart:
+    needs: changes
+    if: needs.changes.outputs.deploy == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      HELM_VERSION: v4.3.3
+      # new versions need the new sums: https://get.helm.sh/helm-<version>-linux-amd64.tar.gz.sha256sum, and CHECKSUMS of the release
+      HELM_SHA256: 6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656
+      KUBECONFORM_VERSION: v0.8.0
+      KUBECONFORM_SHA256: 9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install helm and kubeconform
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin" && cd "$RUNNER_TEMP/bin"
+          curl -fsSLo helm.tar.gz "https://get.helm.sh/helm-$HELM_VERSION-linux-amd64.tar.gz"
+          curl -fsSLo kubeconform.tar.gz "https://github.com/yannh/kubeconform/releases/download/$KUBECONFORM_VERSION/kubeconform-linux-amd64.tar.gz"
+          sha256sum --check <<< "$HELM_SHA256  helm.tar.gz"$'\n'"$KUBECONFORM_SHA256  kubeconform.tar.gz"
+          tar xzf helm.tar.gz --strip-components=1 linux-amd64/helm
+          tar xzf kubeconform.tar.gz kubeconform
+          echo "$PWD" >> "$GITHUB_PATH"
+      - run: python3 -c 'import yaml' || sudo apt-get install --yes python3-yaml
+      - run: deploy/scripts/check-chart.sh
+
+  compose:
+    needs: changes
+    if: needs.changes.outputs.deploy == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check the files, also with everything from .env.example switched on
+        working-directory: deploy/compose
+        run: |
+          sed 's/^#\([A-Z]\)/\1/' .env.example > "$RUNNER_TEMP/all.env"
+          docker compose -f compose.dev.yaml config --quiet
+          docker compose -f compose.yaml config --quiet
+          docker compose --env-file "$RUNNER_TEMP/all.env" -f compose.yaml config --quiet
+      - name: Start database, object storage and sign-in
+        run: docker compose -f deploy/compose/compose.dev.yaml up --detach --wait --wait-timeout 300
+      - name: Sign in with a demo user
+        run: |
+          curl -fsS http://localhost:9009/realms/meitrex/protocol/openid-connect/token -d grant_type=password \
+            -d client_id=frontend -d username=lecturer -d password=meitrex-demo -o /dev/null
+      - if: failure()
+        run: docker compose -f deploy/compose/compose.dev.yaml logs
+
+  workflows:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color
+      - name: Check the command for developers
+        run: shellcheck dev && ./dev --help
+      - run: shellcheck .github/scripts/*.sh deploy/scripts/*.sh
+
+  security:
+    permissions:
+      contents: read
+      security-events: write
+    uses: ./.github/workflows/security.yml
+
+  # The one check that branch protection has to require: skipped jobs are fine, failed ones are not.
+  ci:
+    if: always()
+    needs: [changes, backend-build, backend-test, frontend, docproc, docproc-test, images, exercise-images, docs, chart, compose, workflows, security]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          case " $RESULTS " in *failure*|*cancelled*) exit 1 ;; esac

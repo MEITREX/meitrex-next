@@ -1,0 +1,25 @@
+type Achievement implements HasGoal {
+  id: UUID
+  name: String!
+  imageUrl: String!
+  adaptive: Boolean!
+  courseId: UUID!
+  userId: UUID!
+  trackingStartTime: DateTime
+  trackingEndTime: DateTime
+  requiredCount: Int
+  completedCount: Int
+  completed: Boolean!
+  description: String!
+}
+
+interface HasGoal {
+  courseId: UUID!
+  userId: UUID!
+  trackingStartTime: DateTime
+  trackingEndTime: DateTime
+  requiredCount: Int
+  completedCount: Int
+  completed: Boolean!
+  description: String!
+}

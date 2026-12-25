@@ -1,0 +1,54 @@
+extend type MediaContent {
+  """The media records linked to this media content."""
+  mediaRecords: [MediaRecord!]! @skipcodegen
+}
+
+extend type SubmissionAssessment {
+  """Nothing can be handed in after this date."""
+  dueDate: DateTime @skipcodegen
+}
+
+extend type Mutation {
+  """Creates a new media content and links the given media records to it."""
+  createMediaContentAndLinkRecords(contentInput: CreateMediaContentInput!, mediaRecordIds: [UUID!]!): MediaContent!
+  """
+  Creates a new submission exercise assessment and a new, linked submission exercise with the given properties.
+  🔒 The user must be an administrator of the course the chapter is in to perform this action.
+  """
+  createSubmissionAssessment(assessmentInput: CreateAssessmentInput!, submissionExerciseInput: InputSubmissionExercise!): SubmissionAssessment!
+}
+
+extend type Course {
+  """The media records which are linked to this course. Students get those they can open through a content of the course."""
+  mediaRecords: [MediaRecord!]! @skipcodegen
+}
+
+extend type DocumentRecordSegment {
+  """The media record this segment is part of."""
+  mediaRecord: MediaRecord! @skipcodegen
+}
+
+extend type VideoRecordSegment {
+  """The media record this segment is part of."""
+  mediaRecord: MediaRecord! @skipcodegen
+}
+
+extend type SubmissionMutation {
+  """Add a task to the Submission."""
+  addTask(submissionInput: InputTaskWithoutItem!, assessmentId: UUID!, item: CreateItemInput!): TaskOutput!
+  """Updates a task to the Submission."""
+  updateTask(submissionInput: InputTask!, assessmentId: UUID!, item: ItemInput!): TaskOutput!
+}
+
+extend type DocumentSource {
+  mediaRecords: [MediaRecord!]! @skipcodegen
+}
+
+extend type VideoSource {
+  mediaRecords: [MediaRecord!]! @skipcodegen
+}
+
+extend type UserInfo {
+  """Media records of this user."""
+  mediaRecords: [MediaRecord!]! @skipcodegen
+}

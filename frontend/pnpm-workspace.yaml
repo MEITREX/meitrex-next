@@ -1,0 +1,14 @@
+# react-pdf bundles its own pdfjs-dist; hoist it so that the worker file we
+# reference by URL is always the same version.
+publicHoistPattern:
+  - pdfjs-dist
+
+# @hylimo/language-server is pinned to vscode-languageserver 9, i.e. protocol
+# 3.17. vscode-jsonrpc throws on message types created by another copy of itself,
+# so HyLiMo's message definitions have to come from that same version.
+overrides:
+  "@hylimo/diagram-protocol>vscode-languageserver-protocol": 3.17.5
+  # sprotty 1.5 registers the touch and pointer tools that @hylimo/diagram-ui
+  # 2.2 brings itself; the diagram then fails with "already registered on VNode".
+  sprotty: 1.4.0
+  sprotty-protocol: 1.4.0

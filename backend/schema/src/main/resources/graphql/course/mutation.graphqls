@@ -1,0 +1,63 @@
+extend type Mutation {
+  """
+  Creates a new course with the given input and returns the created course.
+  """
+  createCourse(input: CreateCourseInput!): Course!
+  """
+  Creates a new chapter with the given input and returns the created chapter.
+  The course id must be a course id of an existing course.
+  🔒 The user must be an admin in this course to perform this action.
+  """
+  createChapter(input: CreateChapterInput!): Chapter!
+  """
+  Updates an existing course with the given input and returns the updated course.
+  The course id must be a course id of an existing course.
+  🔒 The user must be an admin in this course to perform this action.
+  """
+  updateCourse(input: UpdateCourseInput!): Course!
+  """
+  Updates an existing chapter with the given input and returns the updated chapter.
+  The chapter id must be a chapter id of an existing chapter.
+  🔒 The user must be an admin in this course to perform this action.
+  """
+  updateChapter(input: UpdateChapterInput!): Chapter!
+  """
+  Deletes an existing course, throws an error if no course with the given id exists.
+  🔒 The user must be an admin in this course to perform this action.
+  """
+  deleteCourse(id: UUID!): UUID!
+  """
+  Deletes an existing chapter, throws an error if no chapter with the given id exists.
+  🔒 The user must be an admin in this course to perform this action.
+  """
+  deleteChapter(id: UUID!): UUID!
+  """Lets the current user join a course as a student."""
+  joinCourse(courseId: UUID!): CourseMembership!
+  """
+  Lets the current user leave a course. Returns the membership that was deleted.
+  """
+  leaveCourse(courseId: UUID!): CourseMembership!
+  """
+  Adds the specified user to the specified course with the specified role. Fails if the user does not exist.
+  🔒 The calling user must be an admin in this course to perform this action.
+  """
+  createMembership(input: CourseMembershipInput!): CourseMembership!
+  """
+  Adds several people to a course with the same role. Each entry is the user name, the e-mail address or the id of a user
+  and must match exactly, except for case. An entry with "@" is an e-mail address, and only addresses that their owner has
+  confirmed are found. At most 1000 entries. Those that are found are added even if others are not.
+  Fails with the code `USER_DIRECTORY_UNAVAILABLE`, without adding anybody, if users cannot be looked up at the moment.
+  🔒 The calling user must be an admin in this course to perform this action.
+  """
+  addCourseMembers(courseId: UUID!, users: [String!]!, role: UserRoleInCourse!): AddedCourseMembers!
+  """
+  Updates a user's membership in a course with the given input.
+  🔒 The calling user must be an admin in this course to perform this action.
+  """
+  updateMembership(input: CourseMembershipInput!): CourseMembership!
+  """
+  Removes the specified user's access to the specified course.
+  🔒 The calling user must be an admin in this course to perform this action.
+  """
+  deleteMembership(input: CourseMembershipInput!): CourseMembership!
+}

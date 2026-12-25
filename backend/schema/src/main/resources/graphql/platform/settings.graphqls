@@ -1,0 +1,61 @@
+enum SettingType {
+  BOOLEAN
+  INTEGER
+  DECIMAL
+  TEXT
+  CHOICE
+  MULTI_CHOICE
+}
+
+"""One thing an administrator can configure, with its current value."""
+type AdminSetting {
+  key: String!
+  """Groups settings on the admin page, for example "gamification"."""
+  category: String!
+  label: String!
+  description: String!
+  type: SettingType!
+  """Allowed values of CHOICE and MULTI_CHOICE."""
+  options: [String!]!
+  """Smallest allowed value of INTEGER and DECIMAL."""
+  minimum: Float
+  """Largest allowed value of INTEGER and DECIMAL; null if there is no limit."""
+  maximum: Float
+  """Longest allowed TEXT."""
+  maxLength: Int
+  value: JSON
+  defaultValue: JSON
+  """Whether course administrators may override the value for their course."""
+  overridableInCourse: Boolean!
+  """Whether the value shown is an override of the course asked for."""
+  overriddenInCourse: Boolean!
+  """The value for the whole installation, which holds in a course without an override."""
+  globalValue: JSON
+  """Off for the whole installation means off in every course, whatever the course has chosen."""
+  globalOffWins: Boolean!
+  """The deployment fixes this value; it cannot be changed here."""
+  pinnedByDeployment: Boolean!
+}
+
+"""A setting the user interface needs in order to show or hide features."""
+type PublicSetting {
+  key: String!
+  value: JSON
+}
+
+extend type Query {
+  """
+  All settings, or with a course id those the course can override.
+  🔒 Global: super-user. Course: administrator of the course.
+  """
+  adminSettings(courseId: UUID): [AdminSetting!]!
+  """Settings that decide what the user interface offers, with the overrides of the course applied."""
+  publicSettings(courseId: UUID): [PublicSetting!]!
+}
+
+extend type Mutation {
+  """🔒 Global: super-user. Course: administrator of the course."""
+  updateSetting(key: String!, value: JSON!, courseId: UUID): AdminSetting!
+  """Goes back to the default, or for a course to the global value."""
+  resetSetting(key: String!, courseId: UUID): AdminSetting!
+}

@@ -1,0 +1,23 @@
+extend type FlashcardSetAssessment {
+  """The FlashcardSet of the assessment."""
+  flashcardSet: FlashcardSet @skipcodegen
+}
+
+extend type Mutation {
+  """
+  Creates a new flashcard set assessment and a new, linked flashcard set with the given properties.
+  """
+  createFlashcardSetAssessment(assessmentInput: CreateAssessmentInput!, flashcardSetInput: CreateFlashcardSetInput!): FlashcardSetAssessment
+}
+
+extend type FlashcardSetMutation {
+  """
+  Creates a new flashcard and its associated item by internally fetching and mutating the assessment with the new
+  item provided. The created item's id is then used to create the flashcard.
+  """
+  createFlashcard(item: CreateItemInput!, assessmentId: UUID!, flashcardInput: CreateFlashcardInputWithoutItem!): FlashcardOutput!
+  """
+  Updates a flashcard by updating the associated item and the flashcard itself.
+  """
+  updateFlashcard(item: ItemInput!, assessmentId: UUID!, flashcardInput: UpdateFlashcardInput!): FlashcardOutput!
+}

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <pattern id="pattern" patternUnits="userSpaceOnUse" width="100" height="100">
+        <rect width="100%" height="100%" fill="azure"/>
+        <path d="M -25 0 q 25 25 50 0 q 25 -25 50 0 q 25 25 50 0 q 25 -25 50 0" stroke="skyblue" fill="none" stroke-width="3" opacity="70%"/>
+        <path d="M -25 25 q 25 25 50 0 q 25 -25 50 0 q 25 25 50 0 q 25 -25 50 0" stroke="steelblue" fill="none" stroke-width="3" opacity="70%"/>
+        <path d="M -25 50 q 25 25 50 0 q 25 -25 50 0 q 25 25 50 0 q 25 -25 50 0" stroke="tomato" fill="none" stroke-width="3" opacity="70%"/>
+        <path d="M -25 75 q 25 25 50 0 q 25 -25 50 0 q 25 25 50 0 q 25 -25 50 0" stroke="silver" fill="none" stroke-width="3" opacity="70%"/>
+        <path d="M -25 100 q 25 25 50 0 q 25 -25 50 0 q 25 25 50 0 q 25 -25 50 0" stroke="skyblue" fill="none" stroke-width="3" opacity="70%"/>
+    </pattern>
+  </defs>
+  <rect width="100%" height="100%" fill="url(#pattern)"/>
+</svg>

@@ -1,0 +1,14 @@
+dist
+.pnpm-store
+pnpm-lock.yaml
+
+# keycloak theme
+keycloak-theme/gits-theme/login/resources/css/login.css
+keycloak-theme/gits-theme/login/*.ftl
+
+# graphql codegen
+__generated__
+src/schema.graphql
+
+# data files
+*.json

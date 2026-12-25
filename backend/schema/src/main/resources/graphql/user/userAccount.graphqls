@@ -1,0 +1,18 @@
+type UserAccount {
+  id: UUID!
+  """Null if the account was deleted in the user directory, but MEITREX still has data of the user."""
+  user: UserInfo
+  numberOfCourses: Int!
+  """Courses that nobody but super users could manage without this user."""
+  soleAdministratorOf: [Course!]!
+  """Set once the deletion of the data has begun."""
+  deletedAt: DateTime
+}
+
+type UserDeletion {
+  """
+  Whether the account itself is deleted as well. Otherwise the user can still sign in and starts anew, and the account has
+  to be deleted where it is managed.
+  """
+  accountDeleted: Boolean!
+}

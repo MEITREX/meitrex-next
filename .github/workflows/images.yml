@@ -1,0 +1,97 @@
+# Every week: do the images of the latest release have holes for which fixed packages exist? If so, the run fails, the
+# holes appear under "Security", "Code scanning", and the images are built again from main, to see whether a new release
+# would close them. Released images are never replaced: installations get the repaired ones with a new version.
+# What to do then: docs/development/contributing.md, "When a released image has a hole"
+name: Released images
+
+on:
+  schedule:
+    - cron: "41 3 * * 2"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  latest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.latest.outputs.version }}
+      registry: ${{ steps.latest.outputs.registry }}
+      owner: ${{ steps.latest.outputs.owner }}
+    steps:
+      - id: latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[].tagName')
+          [ -n "$tag" ] || echo "::notice::Nothing has been released yet"
+          {
+            echo "version=${tag#v}"
+            echo "registry=ghcr.io/${GITHUB_REPOSITORY,,}"
+            echo "owner=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
+          } >> "$GITHUB_OUTPUT"
+
+  scan:
+    needs: latest
+    if: needs.latest.outputs.version != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [core, build-agent, frontend, docproc, keycloak-theme]
+        include:
+          - {image: build-java, tag: "25"}
+          - {image: build-python, tag: "3.14"}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - env:
+          IMAGE: ${{ matrix.tag && needs.latest.outputs.owner || needs.latest.outputs.registry }}/${{ matrix.image }}:${{ matrix.tag && format('{0}-', matrix.tag) || '' }}${{ needs.latest.outputs.version }}
+        run: .github/scripts/scan-image.sh "$IMAGE" high result.sarif
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        if: always() && hashFiles('result.sarif') != ''
+        with:
+          sarif_file: result.sarif
+          category: image-${{ matrix.image }}
+
+  rebuild:
+    needs: scan
+    if: failure() && needs.scan.result == 'failure'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {image: core, context: backend, target: app}
+          - {image: build-agent, context: backend, target: build-agent}
+          - {image: frontend, context: frontend}
+          - {image: docproc, context: services/docproc}
+          - {image: keycloak-theme, context: frontend/keycloak-theme, file: deploy/keycloak-theme/Dockerfile}
+          - {image: build-java, context: backend/modules/programming/src/main/resources/programming/templates, file: backend/build-agent/images/java/Dockerfile}
+          - {image: build-python, context: backend/build-agent/images/python}
+    name: rebuild-${{ matrix.image }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # without a cache, so with the packages of today
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          target: ${{ matrix.target }}
+          build-contexts: student-guide=docs/guide/student
+          outputs: type=docker,dest=${{ runner.temp }}/image.tar
+      - name: Would a new release close the holes?
+        run: .github/scripts/scan-image.sh "$RUNNER_TEMP/image.tar" high

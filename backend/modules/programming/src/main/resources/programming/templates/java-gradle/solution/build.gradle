@@ -1,0 +1,8 @@
+// For work on your own computer or in the browser IDE. Grading uses its own build files.
+plugins {
+    id 'java'
+}
+
+sourceSets {
+    main { java { srcDirs = ['src'] } }
+}

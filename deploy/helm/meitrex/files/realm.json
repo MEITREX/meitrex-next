@@ -1,0 +1,139 @@
+{
+  "realm": "${MEITREX_REALM:meitrex}",
+  "enabled": true,
+  "displayName": "MEITREX",
+  "loginTheme": "gits-theme",
+  "sslRequired": "external",
+  "registrationAllowed": "${MEITREX_REGISTRATION:false}",
+  "verifyEmail": "${MEITREX_REGISTRATION:false}",
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": false,
+  "editUsernameAllowed": false,
+  "bruteForceProtected": true,
+  "passwordPolicy": "length(10) and notUsername(undefined)",
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 7200,
+  "ssoSessionMaxLifespan": 36000,
+  "revokeRefreshToken": true,
+  "refreshTokenMaxReuse": 0,
+  "components": {
+    "org.keycloak.userprofile.UserProfileProvider": [
+      {
+        "providerId": "declarative-user-profile",
+        "config": {
+          "kc.user.profile.config": [
+            "{\"attributes\":[{\"name\":\"username\",\"displayName\":\"${username}\",\"validations\":{\"length\":{\"min\":3,\"max\":255},\"username-prohibited-characters\":{},\"up-username-not-idn-homograph\":{}},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]}},{\"name\":\"email\",\"displayName\":\"${email}\",\"validations\":{\"email\":{},\"length\":{\"max\":255}},\"required\":{\"roles\":[\"user\"]},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"${MEITREX_EMAIL_EDITOR:admin}\"]}},{\"name\":\"firstName\",\"displayName\":\"${firstName}\",\"validations\":{\"length\":{\"max\":255},\"person-name-prohibited-characters\":{}},\"required\":{\"roles\":[\"user\"]},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]}},{\"name\":\"lastName\",\"displayName\":\"${lastName}\",\"validations\":{\"length\":{\"max\":255},\"person-name-prohibited-characters\":{}},\"required\":{\"roles\":[\"user\"]},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]}}],\"groups\":[{\"name\":\"user-metadata\",\"displayHeader\":\"User metadata\",\"displayDescription\":\"Attributes, which refer to user metadata\"}]}"
+          ]
+        }
+      }
+    ]
+  },
+  "roles": {
+    "realm": [
+      {
+        "name": "super-user",
+        "description": "Administrator of the platform: all courses and the settings"
+      },
+      {
+        "name": "course-creator",
+        "description": "May create courses"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "frontend",
+      "name": "MEITREX",
+      "description": "Web application, signs users in",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": "${MEITREX_DIRECT_GRANTS:false}",
+      "redirectUris": [
+        "${MEITREX_PUBLIC_URL}",
+        "${MEITREX_PUBLIC_URL}/*"
+      ],
+      "webOrigins": [
+        "${MEITREX_PUBLIC_URL}"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "${MEITREX_PUBLIC_URL}##${MEITREX_PUBLIC_URL}/*"
+      },
+      "fullScopeAllowed": false
+    },
+    {
+      "clientId": "meitrex-core",
+      "name": "MEITREX core",
+      "description": "Reads names and roles of users for the application, and deletes accounts if it may",
+      "publicClient": false,
+      "secret": "${MEITREX_KEYCLOAK_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "defaultClientScopes": [
+        "basic",
+        "roles",
+        "kc-admin-api"
+      ],
+      "optionalClientScopes": []
+    }
+  ],
+  "scopeMappings": [
+    {
+      "client": "frontend",
+      "roles": [
+        "super-user",
+        "course-creator"
+      ]
+    }
+  ],
+  "clientScopeMappings": {
+    "realm-management": [
+      {
+        "client": "meitrex-core",
+        "roles": [
+          "view-users",
+          "${MEITREX_ACCOUNTS_ROLE:query-users}"
+        ]
+      }
+    ]
+  },
+  "users": [
+    {
+      "username": "service-account-meitrex-core",
+      "enabled": true,
+      "serviceAccountClientId": "meitrex-core",
+      "clientRoles": {
+        "realm-management": [
+          "view-users",
+          "${MEITREX_ACCOUNTS_ROLE:query-users}"
+        ]
+      }
+    },
+    {
+      "username": "${MEITREX_SUPER_USER:admin}",
+      "enabled": true,
+      "email": "${MEITREX_SUPER_USER_EMAIL:admin@example.org}",
+      "emailVerified": true,
+      "firstName": "MEITREX",
+      "lastName": "Administrator",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${MEITREX_SUPER_USER_PASSWORD}"
+        }
+      ],
+      "requiredActions": [
+        "${MEITREX_SUPER_USER_ACTION:UPDATE_PASSWORD}"
+      ],
+      "realmRoles": [
+        "${MEITREX_DEFAULT_ROLE:default-roles-meitrex}",
+        "super-user",
+        "course-creator"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+extend type Skill {
+  """The skill levels of the current user in this chapter."""
+  skillLevels: SkillLevels @skipcodegen
+  skillValue: SkillValue! @skipcodegen
+  skillAllUsersStats: SkillAllUsersStats! @skipcodegen
+}

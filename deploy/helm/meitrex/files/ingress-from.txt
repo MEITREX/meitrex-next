@@ -1,0 +1,19 @@
+networkPolicy.ingressFrom is required: who may connect to the application, Keycloak and the file storage.
+Write the namespace of your ingress controller or Gateway into your values file.
+
+For ingress-nginx:
+
+  networkPolicy:
+    ingressFrom:
+      - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ingress-nginx}}
+
+For a Gateway, the namespace its proxy pods run in, e.g. of Envoy Gateway:
+
+  networkPolicy:
+    ingressFrom:
+      - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: envoy-gateway-system}}
+
+If no other pod of the cluster needs to be kept out:
+
+  networkPolicy:
+    allowAllIngress: true

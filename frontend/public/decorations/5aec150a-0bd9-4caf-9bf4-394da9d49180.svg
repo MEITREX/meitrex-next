@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <pattern id="pattern" patternUnits="userSpaceOnUse" width="60" height="60">
+        <rect width="100%" height="100%" fill="#0e1821"/>
+
+        <circle cx="0" cy="0" r="8" stroke="#ffbb33" fill="transparent" stroke-width="2" opacity="50%"/>
+        <circle cx="60" cy="60" r="8" stroke="#ffbb33" fill="transparent" stroke-width="2" opacity="50%"/>
+        <circle cx="60" cy="0" r="8" stroke="#ffbb33" fill="transparent" stroke-width="2" opacity="50%"/>
+        <circle cx="0" cy="60" r="8" stroke="#ffbb33" fill="transparent" stroke-width="2" opacity="50%"/>
+
+        <path d="M 30 30 m -8 -8 l 16 16" stroke="crimson" stroke-width="2" stroke-linecap="round" opacity="50%"/>
+        <path d="M 30 30 m 8 -8 l -16 16" stroke="crimson" stroke-width="2" stroke-linecap="round" opacity="50%"/>
+
+    </pattern>
+  </defs>
+  <rect width="100%" height="100%" fill="url(#pattern)"/>
+</svg>

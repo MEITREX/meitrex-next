@@ -1,0 +1,192 @@
+/* The default theme in the design of the application, see frontend/styles/tokens.css */
+:root,
+.dark {
+  --vp-font-family-base: var(--mx-font-body);
+  --vp-font-family-mono: var(--mx-font-mono);
+
+  --vp-c-bg: var(--mx-surface);
+  --vp-c-bg-alt: var(--mx-surface-muted);
+  --vp-c-bg-elv: var(--mx-surface);
+  --vp-c-bg-soft: var(--mx-surface-muted);
+  --vp-c-border: var(--mx-line-strong);
+  --vp-c-divider: var(--mx-line);
+  --vp-c-gutter: var(--mx-line);
+  --vp-c-text-1: var(--mx-fg);
+  --vp-c-text-2: var(--mx-fg-muted);
+  --vp-c-text-3: var(--mx-fg-subtle);
+
+  --vp-c-brand-1: var(--mx-primary);
+  --vp-c-brand-2: var(--mx-primary-dark);
+  --vp-c-brand-3: var(--mx-primary);
+  --vp-c-brand-soft: var(--mx-primary-soft);
+  --vp-c-warning-1: var(--mx-warning);
+  --vp-c-warning-soft: var(--mx-warning-soft);
+  --vp-c-danger-1: var(--mx-error);
+  --vp-c-danger-soft: var(--mx-error-soft);
+  --vp-c-success-1: var(--mx-success);
+  --vp-c-success-soft: var(--mx-success-soft);
+
+  --vp-button-brand-text: var(--mx-on-primary);
+  --vp-button-brand-hover-text: var(--mx-on-primary);
+  --vp-button-brand-active-text: var(--mx-on-primary);
+
+  --vp-code-color: var(--mx-fg);
+  --vp-backdrop-bg-color: var(--mx-overlay);
+  --vp-shadow-3: var(--mx-shadow-popover);
+}
+
+/* word mark */
+.VPNavBarTitle .title {
+  font-family: var(--mx-font-brand);
+  font-weight: 700;
+  font-size: 1.25rem;
+  color: var(--mx-brand);
+}
+
+/* shape */
+.vp-doc div[class*="language-"],
+.vp-doc .custom-block {
+  border-radius: var(--mx-radius-box);
+}
+
+.VPNavBarSearchButton,
+.VPLocalSearchBox .shell,
+.VPLocalSearchBox .search-bar {
+  border-radius: var(--mx-radius-control);
+}
+
+.vp-doc img {
+  border-radius: var(--mx-radius-box);
+}
+
+.vp-doc a:not(.header-anchor) {
+  font-weight: 400;
+}
+
+/* Tables scroll in their own box; on phones, words must not be cut into single letters. */
+.vp-doc table {
+  font-size: 14px;
+}
+
+.vp-doc :is(th, td) {
+  vertical-align: top;
+  background: transparent;
+}
+
+.vp-doc td code {
+  overflow-wrap: anywhere;
+}
+
+.vp-doc td:first-child code {
+  overflow-wrap: normal;
+}
+
+@media (max-width: 639px) {
+  .vp-doc td:last-child:not(:first-child) {
+    min-width: 11rem;
+  }
+}
+
+:is(a, button, summary, [tabindex="0"]):focus-visible {
+  outline: 3px solid var(--mx-focus);
+  outline-offset: 2px;
+}
+
+/* start page */
+.start {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 32px 24px 64px;
+}
+
+@media (min-width: 640px) {
+  .start {
+    padding: 64px 32px 96px;
+  }
+}
+
+.start h1 {
+  font-size: 32px;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.start > p {
+  max-width: 68ch;
+}
+
+/* The list of audiences as cards. It is an ordinary list in index.md, so that its links are checked. */
+.start > ul {
+  display: grid;
+  gap: 16px;
+  margin: 32px 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 640px) {
+  .start > ul {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.start > ul > li,
+.start > ul > li + li {
+  position: relative;
+  margin: 0;
+  padding: 20px;
+  border: 1px solid var(--mx-line-strong);
+  border-radius: var(--mx-radius-card);
+}
+
+.start > ul > li:hover {
+  background: var(--mx-surface-hover);
+}
+
+.start h2 {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 19px;
+  line-height: 24px;
+  font-weight: 500;
+}
+
+.start h2 .header-anchor {
+  display: none;
+}
+
+/* the whole card leads to its first link */
+.start h2 a:not(.header-anchor)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--mx-radius-card);
+}
+
+.start li p {
+  margin: 8px 0 0;
+  line-height: 1.5;
+  color: var(--mx-fg-muted);
+}
+
+.start li p a {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-right: 20px;
+}
+
+.start li a {
+  text-decoration: none;
+}
+
+.start li a:hover {
+  text-decoration: underline;
+}
+
+.VPLastUpdated time {
+  margin-left: 0.25em;
+}

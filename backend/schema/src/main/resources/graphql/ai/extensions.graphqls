@@ -1,0 +1,81 @@
+extend type Query {
+  """
+  Performs a semantic search with the specified search term. Returns at most `count` results. If a courseWhitelist is 
+  provided, only results from the specified courses will be returned.
+  """
+  semanticSearch(queryText: String!, count: Int! = 10, courseWhitelist: [UUID!]): [SemanticSearchResult!]!
+  """
+  Returns semantic search results of entities that are semantically similar to the entity with the specified ID.
+  Returns at most `count` results. If `excludeEntitiesWithSameParent` is true, segments from the same entity as the
+  specified segment will be excluded from the results.
+  `segmentId` may also be the item id of a quiz question or flashcard the user can see. Then only segments of media records
+  are returned.
+  """
+  getSemanticallySimilarEntities(segmentId: UUID!, count: Int! = 10, excludeEntitiesWithSameParent: Boolean, courseWhitelist: [UUID!]): [SemanticSearchResult!]!
+}
+
+extend type MediaContent {
+  """
+  Links between segments of the media records that are part of this media content.
+  A link is created if the segments show the same thing, i.e. a video segment and a
+  PDF page are linked if the graphics match (i.e. the PDF is shown on-screen in the
+  video.)
+  """
+  segmentLinks: [MediaRecordSegmentLink!]! @skipcodegen
+  """
+  The progress of processing the media content. In particular when processing is done,
+  links between segments of the content's media records will have been created (the ones
+  which can be retrieved via the MediaContent.segmentLinks field).
+  """
+  aiProcessingProgress: AiEntityProcessingProgress! @skipcodegen
+}
+
+extend type FlashcardSetAssessment {
+  """
+  The progress of processing the assessment. In particular when processing is done,
+  the assessment's task contents will have been indexed for search.
+  """
+  aiProcessingProgress: AiEntityProcessingProgress! @skipcodegen
+  """Tags suggested for this assessment by the AI system."""
+  suggestedTags: [String!]! @skipcodegen
+}
+
+extend type QuizAssessment {
+  """
+  The progress of processing the assessment. In particular when processing is done,
+  the assessment's task contents will have been indexed for search.
+  """
+  aiProcessingProgress: AiEntityProcessingProgress! @skipcodegen
+  """Tags suggested for this assessment by the AI system."""
+  suggestedTags: [String!]! @skipcodegen
+}
+
+extend type AssignmentAssessment {
+  """
+  The progress of processing the assessment. In particular when processing is done,
+  the assessment's task contents will have been indexed for search.
+  """
+  aiProcessingProgress: AiEntityProcessingProgress! @skipcodegen
+  """Tags suggested for this assessment by the AI system."""
+  suggestedTags: [String!]! @skipcodegen
+}
+
+extend type MediaRecord {
+  """Returns the segments this media record consists of."""
+  segments: [MediaRecordSegment!]! @skipcodegen
+  """
+  Returns a closed captions string formatted in WebVTT format for the media record if it is of type video,
+  returns null otherwise.
+  """
+  closedCaptions: String @skipcodegen
+  """The progress of the AI processing of this media record's content."""
+  aiProcessingProgress: AiEntityProcessingProgress! @skipcodegen
+  """Tags suggested for this media record by the AI system."""
+  suggestedTags: [String!]! @skipcodegen
+  """
+  Gets a short summary/overview of the contents of the media record. Returns a list of strings,
+  where each string can be treated as a paragraph.
+  If no summary is available, returns an empty list.
+  """
+  summary: [String!]! @skipcodegen
+}

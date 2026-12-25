@@ -1,0 +1,13 @@
+spring:
+  application.name: meitrex-build-agent
+  threads.virtual.enabled: true
+  main.banner-mode: off
+server:
+  port: 8090
+  shutdown: graceful
+management:
+  endpoints.web.exposure.include: health,prometheus
+  endpoint.health:
+    probes.enabled: true
+    show-details: always # not reachable from outside; says why the agent takes no jobs
+    group.readiness.include: readinessState,executor

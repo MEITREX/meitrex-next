@@ -1,0 +1,13 @@
+scalar DateTime @specifiedBy(url: "https://scalars.graphql.org/andimarek/date-time.html")
+
+scalar Date @specifiedBy(url: "https://tools.ietf.org/html/rfc3339")
+
+scalar Time @specifiedBy(url: "https://tools.ietf.org/html/rfc3339")
+
+scalar LocalTime
+
+scalar UUID @specifiedBy(url: "https://tools.ietf.org/html/rfc4122")
+
+scalar Url @specifiedBy(url: "https://www.w3.org/Addressing/URL/url-spec.txt")
+
+scalar JSON @specifiedBy(url: "https://www.json.org/json-en.html")

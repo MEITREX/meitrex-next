@@ -1,0 +1,60 @@
+"""
+A grading contains a user's achieved credits on an assignment and its exercises and subexercises.
+"""
+type Grading {
+  """ID of the assignment."""
+  assessmentId: UUID!
+  """ID of the student the grading belongs to."""
+  studentId: UUID!
+  """The date and time of when the tutor corrected the assignment."""
+  date: DateTime
+  """The absolute number of achieved credits on the assignment. Null as long as not everything is graded."""
+  achievedCredits: Float
+  """
+  List of exercise-gradings for each exercise in the assignment that is graded at least partly. Can be empty, if there are no exercises within the assignment.
+  """
+  exerciseGradings: [ExerciseGrading!]
+}
+
+type ExerciseGrading {
+  """ID of the exercise."""
+  itemId: UUID!
+  """ID of the student the exercise-grading belongs to."""
+  studentId: UUID!
+  """The absolute number of achieved credits on the exercise: the sum of the subexercises graded so far, if it has any."""
+  achievedCredits: Float!
+  """
+  List of subexercise-gradings for each graded subexercise in the exercise. Can be empty, if there are no subexercises within the exercise.
+  """
+  subexerciseGradings: [SubexerciseGrading]!
+}
+
+type SubexerciseGrading {
+  """ID of the subexercise."""
+  itemId: UUID!
+  """ID of the student the subexercise-grading belongs to."""
+  studentId: UUID!
+  """The absolute number of achieved credits on the subexercise."""
+  achievedCredits: Float!
+}
+
+"""Credits of one student."""
+input GradingInput {
+  """A student of the course."""
+  studentId: UUID!
+  """
+  Credits on the whole assignment, between 0 and its total credits. Null removes the grading. Only for assignments
+  without exercises; otherwise the credits are the sum of the items.
+  """
+  achievedCredits: Float
+  """Items that are left out stay as they are."""
+  items: [ItemGradingInput!]! = []
+}
+
+"""Credits of one student on a subexercise, or on an exercise without subexercises."""
+input ItemGradingInput {
+  """ID of the subexercise, or of an exercise without subexercises."""
+  itemId: UUID!
+  """Between 0 and the credits of the item. Null means not graded, and removes credits entered before."""
+  achievedCredits: Float
+}

@@ -1,0 +1,31 @@
+{
+  "baseline": {"recallAt3": 1.0, "mrr": 1.0},
+  "pages": [
+    "Hash tables store key-value pairs in buckets. A hash function maps each key to a bucket. Two keys in one bucket are a collision.",
+    "Kollisionsbehandlung: Verkettung legt alle Einträge eines Buckets in einer Liste ab. Offene Adressierung sucht einen freien Platz im Feld.",
+    "Binary search trees keep smaller keys in the left subtree and larger keys in the right subtree. Lookup takes time proportional to the height.",
+    "AVL-Bäume sind höhenbalanciert. Nach dem Einfügen stellen Rotationen die Balance wieder her.",
+    "Quicksort chooses a pivot and partitions the array. The worst case is quadratic, the average case is n log n.",
+    "Mergesort teilt die Folge in zwei Hälften, sortiert beide rekursiv und mischt sie. Es ist stabil und braucht zusätzlichen Speicher.",
+    "Dijkstra's algorithm finds shortest paths from one vertex if no edge has a negative weight. It uses a priority queue.",
+    "Dynamische Programmierung speichert Ergebnisse überlappender Teilprobleme. Beispiel: das Rucksackproblem.",
+    "Threads share memory. A lock protects a critical section. Two threads that wait for each other are in a deadlock.",
+    "Ein Entwurfsmuster beschreibt eine bewährte Lösung. Beobachter werden benachrichtigt, wenn sich ein Subjekt ändert."
+  ],
+  "questions": [
+    {"query": "What is a collision in a hash table?", "page": 0},
+    {"query": "Wie funktioniert offene Adressierung?", "page": 1},
+    {"query": "In which subtree are larger keys?", "page": 2},
+    {"query": "Wozu dienen Rotationen bei AVL-Bäumen?", "page": 3},
+    {"query": "Why is quicksort quadratic in the worst case?", "page": 4},
+    {"query": "Ist Mergesort stabil?", "page": 5},
+    {"query": "shortest path with negative edge weights", "page": 6},
+    {"query": "Was ist das Rucksackproblem?", "page": 7},
+    {"query": "How does a deadlock happen between threads?", "page": 8},
+    {"query": "Wann wird ein Beobachter benachrichtigt?", "page": 9},
+    {"query": "Was ist der pivot bei Quicksort?", "page": 4},
+    {"query": "Erkläre mir bitte den Unterschied zwischen lock und deadlock", "page": 8},
+    {"query": "priority queue", "page": 6},
+    {"query": "Bucket", "page": 0}
+  ]
+}

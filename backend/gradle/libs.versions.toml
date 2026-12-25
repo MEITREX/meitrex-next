@@ -1,0 +1,44 @@
+[versions]
+jsoup = "1.24.1"
+kotlin = "2.4.21"
+springBoot = "4.2.1"
+springModulith = "2.2.0"
+dgsCodegen = "8.9.0"
+extendedScalars = "24.1"
+extendedValidation = "24.0"
+aws = "2.61.7"
+jgit = "8.0.0.202612020050-r"
+springmockk = "5.0.1"
+mockk = "1.14.13"
+openai = "5.12.1"
+pgvector = "0.1.6"
+dockerJava = "3.7.1"
+kubernetes = "8.0.0"
+archunit = "1.5.1"
+
+[libraries]
+kotlin-gradle = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
+kotlin-allopen = { module = "org.jetbrains.kotlin:kotlin-allopen", version.ref = "kotlin" }
+kotlin-noarg = { module = "org.jetbrains.kotlin:kotlin-noarg", version.ref = "kotlin" }
+boot-gradle = { module = "org.springframework.boot:spring-boot-gradle-plugin", version.ref = "springBoot" }
+boot-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "springBoot" }
+modulith-bom = { module = "org.springframework.modulith:spring-modulith-bom", version.ref = "springModulith" }
+extended-scalars = { module = "com.graphql-java:graphql-java-extended-scalars", version.ref = "extendedScalars" }
+extended-validation = { module = "com.graphql-java:graphql-java-extended-validation", version.ref = "extendedValidation" }
+aws-bom = { module = "software.amazon.awssdk:bom", version.ref = "aws" }
+aws-s3 = { module = "software.amazon.awssdk:s3" }
+aws-http = { module = "software.amazon.awssdk:apache5-client" }
+jgit = { module = "org.eclipse.jgit:org.eclipse.jgit", version.ref = "jgit" }
+jgit-http = { module = "org.eclipse.jgit:org.eclipse.jgit.http.server", version.ref = "jgit" }
+springmockk = { module = "com.ninja-squad:springmockk", version.ref = "springmockk" }
+mockk = { module = "io.mockk:mockk", version.ref = "mockk" }
+openai = { module = "com.openai:openai-java", version.ref = "openai" }
+pgvector = { module = "com.pgvector:pgvector", version.ref = "pgvector" }
+docker-java = { module = "com.github.docker-java:docker-java", version.ref = "dockerJava" }
+docker-java-transport = { module = "com.github.docker-java:docker-java-transport-httpclient5", version.ref = "dockerJava" }
+kubernetes-client = { module = "io.fabric8:kubernetes-client", version.ref = "kubernetes" }
+jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
+archunit = { module = "com.tngtech.archunit:archunit-junit5", version.ref = "archunit" }
+
+[plugins]
+dgs-codegen = { id = "com.netflix.dgs.codegen", version.ref = "dgsCodegen" }

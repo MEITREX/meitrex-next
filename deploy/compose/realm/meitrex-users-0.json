@@ -1,0 +1,82 @@
+{
+  "realm": "meitrex",
+  "users": [
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "username": "lecturer",
+      "enabled": true,
+      "email": "lecturer@example.org",
+      "emailVerified": true,
+      "firstName": "Lea",
+      "lastName": "Lecturer",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "meitrex-demo",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-meitrex",
+        "course-creator"
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "username": "tutor",
+      "enabled": true,
+      "email": "tutor@example.org",
+      "emailVerified": true,
+      "firstName": "Tom",
+      "lastName": "Tutor",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "meitrex-demo",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-meitrex"
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "username": "student1",
+      "enabled": true,
+      "email": "student1@example.org",
+      "emailVerified": true,
+      "firstName": "Sam",
+      "lastName": "Student",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "meitrex-demo",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-meitrex"
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000004",
+      "username": "student2",
+      "enabled": true,
+      "email": "student2@example.org",
+      "emailVerified": true,
+      "firstName": "Sofia",
+      "lastName": "Student",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "meitrex-demo",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-meitrex"
+      ]
+    }
+  ]
+}

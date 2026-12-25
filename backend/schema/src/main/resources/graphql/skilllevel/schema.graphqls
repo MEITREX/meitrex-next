@@ -1,0 +1,65 @@
+"""The four skill level of a user."""
+type SkillLevels {
+  """remember represents how much user remember the concept"""
+  remember: SkillLevel
+  """understand represents how well the user understands learned content."""
+  understand: SkillLevel
+  """
+  apply represents the how well user applies the learned concept during assessment.
+  """
+  apply: SkillLevel
+  """apply is how much user can evaluate information and draw conclusions"""
+  analyze: SkillLevel
+  """
+  evaluate represent how well a user can use the learned content to evaluate
+  """
+  evaluate: SkillLevel
+  """
+  create represents how well a user can create new things based on the learned content
+  """
+  create: SkillLevel
+}
+
+"""The skill level of a user."""
+type SkillLevel {
+  """
+  The value of the skill level.
+  levels are between 0 and 1.
+  """
+  value: Float!
+  """A log of the changes to the skill level"""
+  log: [SkillLevelLogItem!]!
+}
+
+"""An item in the skill level change log."""
+type SkillLevelLogItem {
+  """The date when the skill level changed."""
+  date: DateTime!
+  """The difference between the previous and the new skill level."""
+  difference: Float!
+  """The old skill level."""
+  oldValue: Float!
+  """The new skill level."""
+  newValue: Float!
+  """The ids of the contents that are associated with the change."""
+  associatedItemId: UUID!
+  """the response of the user to the item"""
+  userResponse: Float!
+  """the probability of a correct response, that M-Elo predicts"""
+  predictedCorrectness: Float!
+}
+
+type SkillValue {
+  skillId: UUID!
+  skillValue: Float!
+}
+
+"""
+Figures over all users, rounded so that they do not reveal the values of single users: the average (the sum divided by the
+number) to one decimal, the number down to a multiple of five. Both are 0 for fewer than ten users.
+"""
+type SkillAllUsersStats {
+  skillId: UUID!
+  skillValueSum: Float!
+  participantCount: Int!
+}

@@ -1,0 +1,67 @@
+"""
+Graded work of a course: an exercise sheet, a physical test or a programming exercise.
+"""
+type Assignment {
+  """
+  Identifier of the assignment, same as the identifier of the assessment.
+  """
+  assessmentId: UUID!
+  """Id of the course this assignment belongs to."""
+  courseId: UUID!
+  """
+  List of exercises making up the assignment.
+  Null for a CODE_ASSIGNMENT, whose credits come from tests, see programmingExercise.
+  Empty for students while the content is locked, unless they have a result already.
+  """
+  exercises: [Exercise!]
+  """The date at which the assignment had to be handed in (optional)."""
+  date: DateTime
+  """Number of total credits in the assignment. Null for students while the content is locked."""
+  totalCredits: Float
+  """Type of the assignment, e.g. exercise sheet or physical test."""
+  assignmentType: AssignmentType!
+  """Description of the assignment (optional). Null for students while the content is locked, see exercises."""
+  description: String
+  """
+  The required percentage to pass the assignment. A value between 0 and 1. Defaults to 0.5. (optional)
+  Null for students while the content is locked.
+  """
+  requiredPercentage: Float
+}
+
+type Exercise {
+  """Unique identifier of the exercise and the id of the corresponding item"""
+  itemId: UUID!
+  """
+  The amount of credits that can be earned on this exercise including all sub-exercises.
+  """
+  totalExerciseCredits: Float!
+  """Sub-exercises making up the exercise, i.e. parts a),b),c),..."""
+  subexercises: [Subexercise!]!
+  """
+  The number of the exercise on the exercise sheet, may be something such as 2 (optional).
+  """
+  number: String
+  """Feedback given by a tutor on the exercise (optional)."""
+  tutorFeedback: String
+}
+
+type Subexercise {
+  """Unique identifier of the exercise and the id of the corresponding item"""
+  itemId: UUID!
+  """The amount of credits that can be earned on this sub-exercise."""
+  totalSubexerciseCredits: Float!
+  """
+  The number of the exercise on the exercise sheet, may be something such as 2b (optional).
+  """
+  number: String
+  """Feedback given by a tutor on the exercise (optional)."""
+  tutorFeedback: String
+}
+
+"""The type of assignment."""
+enum AssignmentType {
+  EXERCISE_SHEET
+  PHYSICAL_TEST
+  CODE_ASSIGNMENT
+}

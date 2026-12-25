@@ -1,0 +1,88 @@
+extend type Quiz {
+  """
+  True if the current user receives this quiz without its solutions, because the server corrects the answers (setting
+  `quiz.server-side-correction.enabled`, students only). The solution fields then hold these placeholders:
+  MultipleChoiceAnswer.correct = false; ClozeBlankElement.correctAnswer = ""; AssociationQuestion.correctAssociations = [];
+  ExactAnswerQuestion.correctAnswers = []; NumericQuestion.correctAnswer = 0 and tolerance = 0;
+  ClozeQuestion.additionalWrongAnswers = [], and allBlanks = [] unless showBlanksList is true; every feedback = null.
+  Do not judge answers with them: send the answers with `submitQuizAnswers`.
+  SelfAssessmentQuestion.solutionSuggestion is always filled, because the user compares their own answer with it.
+  """
+  solutionsHidden: Boolean! @skipcodegen
+}
+
+extend type MultipleChoiceAnswer {
+  """Identifies the answer in `QuestionAnswerInput.selectedAnswerIds`."""
+  answerId: UUID!
+}
+
+extend type Mutation {
+  """
+  Corrects the answers of the current user to a quiz on the server, records the result as progress and returns the correction.
+  Send one entry for each question of `Quiz.selectedQuestions`; questions left out count as answered wrongly.
+  Students must have the content unlocked. In a RANDOM quiz they may only answer the questions selected for them, once: for
+  another attempt, query `selectedQuestions` again.
+  Error codes: NOT_AVAILABLE (locked); QUESTIONS_NOT_LOADED (no questions are selected for the student, for example because
+  the answers have been submitted already) and QUESTION_NOT_SELECTED (others are selected by now): query `selectedQuestions` again.
+  🔒 The user must be enrolled in the course the quiz is in to perform this action.
+  """
+  submitQuizAnswers(input: SubmitQuizAnswersInput!): QuizCorrection!
+}
+
+input SubmitQuizAnswersInput {
+  """ID of the quiz, which is the ID of the assessment."""
+  quizId: UUID!
+  answers: [QuestionAnswerInput!]!
+}
+
+"""
+The answer to one question. Set the field that fits the type of the question; without it the question counts as answered wrongly.
+"""
+input QuestionAnswerInput {
+  """ID of the question, `Question.itemId`."""
+  questionId: UUID!
+  """True if a hint was used for the question."""
+  usedHint: Boolean! = false
+  """MULTIPLE_CHOICE: `answerId` of every answer the user ticked."""
+  selectedAnswerIds: [UUID!]
+  """CLOZE: what the user put into the blanks."""
+  blanks: [ClozeBlankAnswerInput!]
+  """ASSOCIATION: the pairs the user made from leftSide and rightSide."""
+  associations: [AssociationAnswerInput!]
+  """EXACT_ANSWER: the text the user entered."""
+  text: String
+  """NUMERIC: the number the user entered."""
+  number: Float
+  """SELF_ASSESSMENT: whether the user considers their answer correct."""
+  selfAssessedCorrect: Boolean
+}
+
+input ClozeBlankAnswerInput {
+  """Index of the blank in `ClozeQuestion.clozeElements`, starting at 0 and counting text elements too."""
+  elementIndex: Int!
+  answer: String!
+}
+
+input AssociationAnswerInput {
+  """An entry of `AssociationQuestion.leftSide`."""
+  left: String!
+  """An entry of `AssociationQuestion.rightSide`."""
+  right: String!
+}
+
+type QuizCorrection {
+  """The result of the whole quiz, the same as `logQuizCompleted` returns."""
+  feedback: QuizCompletionFeedback!
+  """One entry for each submitted answer, in the order they were sent."""
+  questions: [QuestionCorrection!]!
+}
+
+type QuestionCorrection {
+  questionId: UUID!
+  correct: Boolean!
+  """
+  The question with its solution fields filled, whatever `Quiz.solutionsHidden` says.
+  Null if the course does not reveal solutions (setting `quiz.correction.show-solutions`).
+  """
+  solution: Question
+}

@@ -1,0 +1,100 @@
+type MediaRecord {
+  """ID of the media record"""
+  id: UUID!
+  """Ids of the courses this MediaRecord is associated with"""
+  courseIds: [UUID!]!
+  """Name of the media record"""
+  name: String!
+  """User ID of the creator of the media record."""
+  creatorId: UUID!
+  """Type of the media record"""
+  type: MediaType!
+  """IDs of the MediaContents this media record is associated with"""
+  contentIds: [UUID!]!
+  uploadUrl: String! @deprecated(reason: "Always empty. Use createMediaRecordUpload, which knows the size of the file.")
+  """
+  Temporary download url for the media record. Empty without a file, and for students as long as no content that shows it
+  is available.
+  """
+  downloadUrl: String!
+  """
+  Like downloadUrl, but the browser saves the file under the name of the record instead of opening it. Null whenever
+  downloadUrl is empty.
+  """
+  attachmentUrl: String
+  """
+  Temporary download url for the media record where, if the media record is uploaded in a non-standardized format, a
+  converted version of that file is served.
+  
+  For documents, this is a PDF version of the document.
+  
+  May be NULL if no standardized version is available.
+  """
+  standardizedDownloadUrl: String
+  """
+  Temporary upload url for the media record which can only be used from within the system.
+  (This is necessary because the MinIO pre-signed URLs cannot be changed, meaning we cannot use the same URL for both
+  internal and external access because the hostname changes.)
+  """
+  internalUploadUrl: String!
+  """
+  Temporary download url for the media record which can only be used from within the system.
+  (This is necessary because the MinIO pre-signed URLs cannot be changed, meaning we cannot use the same URL for both
+  internal and external access because the hostname changes.)
+  """
+  internalDownloadUrl: String!
+  """Content type of the uploaded file. Null while no file has been received."""
+  contentType: String
+  """Size of the uploaded file in bytes. Null while no file has been received."""
+  fileSize: Float
+  """Number of pages of a document. Null until the file has been processed, or if AI processing is switched off."""
+  pageCount: Int
+  """Length of a video or audio file. Null until the file has been processed, or if AI processing is switched off."""
+  durationSeconds: Float
+  """The progress data of the given user for this medium."""
+  userProgressData: MediaRecordProgressData!
+}
+
+type MediaRecordProgressData {
+  """Whether the medium has been worked on by the user."""
+  workedOn: Boolean!
+  """
+  Date on which the medium was worked on by the user.
+  This is null if the medium has not been worked on by the user.
+  """
+  dateWorkedOn: DateTime
+}
+
+input CreateMediaRecordInput {
+  """
+  Name of the media record. Cannot be blank, maximum length 255 characters.
+  """
+  name: String! @NotBlank @Size(max: 255)
+  """Type of the media record."""
+  type: MediaType!
+  """IDs of the MediaContents this media record is associated with"""
+  contentIds: [UUID!]!
+}
+
+input UpdateMediaRecordInput {
+  """ID of the media record which should be updated"""
+  id: UUID!
+  """
+  New name of the media record. Cannot be blank, maximum length 255 characters.
+  """
+  name: String! @NotBlank @Size(max: 255)
+  """New type of the media record."""
+  type: MediaType!
+  """IDs of the MediaContents this media record is associated with"""
+  contentIds: [UUID!]!
+}
+
+"""The type of the media record"""
+enum MediaType {
+  VIDEO
+  AUDIO
+  IMAGE
+  PRESENTATION
+  DOCUMENT
+  URL
+}

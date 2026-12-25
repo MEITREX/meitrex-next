@@ -1,0 +1,10 @@
+[
+  {"id": "quiz-master", "name": "Quiz Master", "needsAllGoals": true, "goals": [{"type": "QUIZZES", "required": 5, "minimumScore": 1.0}]},
+  {"id": "forum-answer", "name": "Forum Answer", "needsAllGoals": true, "goals": [{"type": "FORUM_ANSWERS", "required": 3}]},
+  {"id": "login", "name": "Login Achievement", "needsAllGoals": true, "goals": [{"type": "LOGIN_STREAK", "required": 3}]},
+  {"id": "quizzer", "name": "Quizzer", "needsAllGoals": false, "goals": [{"type": "QUIZZES", "required": 2, "minimumScore": 1.0}, {"type": "QUIZZES", "required": 4, "minimumScore": 0.5}]},
+  {"id": "first-start", "name": "A First Start", "needsAllGoals": true, "goals": [{"type": "LOGIN_STREAK", "required": 1}, {"type": "FIRST_CHAPTER", "required": 1}]},
+  {"id": "gambler", "name": "Gambler", "needsAllGoals": true, "goals": [{"type": "LOTTERY_RUNS", "required": 5}]},
+  {"id": "fast-fashion", "name": "Fast Fashion", "needsAllGoals": true, "goals": [{"type": "ITEMS_RECEIVED", "required": 5}]},
+  {"id": "curious", "name": "Curious", "needsAllGoals": true, "goals": [{"type": "TUTOR_QUESTIONS", "required": 5}]}
+]

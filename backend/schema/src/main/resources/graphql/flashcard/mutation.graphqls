@@ -1,0 +1,42 @@
+extend type Mutation {
+  """
+  Modify a flashcard set.
+  🔒 The user must be an admin the course the flashcard set is in to perform this action.
+  """
+  mutateFlashcardSet(assessmentId: UUID!): FlashcardSetMutation!
+  """Delete a flashcard set together with its content."""
+  deleteFlashcardSet(assessmentId: UUID!): UUID! @deprecated(reason: "Use mutateContent.deleteContent, which has the same effect.")
+  """
+  Logs that a user has learned a flashcard. Refused for students while the content is locked.
+  🔒 The user must be enrolled in the course the flashcard set is in to perform this action.
+  """
+  logFlashcardLearned(input: LogFlashcardLearnedInput!): FlashcardLearnedFeedback!
+}
+
+type FlashcardSetMutation {
+  """ID of the flashcard set that is being modified."""
+  assessmentId: UUID!
+  """
+  Deletes the flashcard with the specified ID. Throws an error if the flashcard does not exist.
+  """
+  deleteFlashcard(id: UUID!): UUID!
+}
+
+"""Feedback for the logFlashcardLearned mutation."""
+type FlashcardLearnedFeedback {
+  """Whether the flashcard was learned correctly."""
+  success: Boolean!
+  """Next date when the flashcard should be learned again."""
+  nextLearnDate: DateTime!
+  """Progress of the whole flashcard set."""
+  flashcardSetProgress: FlashcardSetProgress!
+}
+
+type FlashcardSetProgress {
+  """Percentage of how many flashcards in the set have been learned."""
+  percentageLearned: Float!
+  """
+  Percentage of how many flashcards have been learned correctly of the ones that have been learned.
+  """
+  correctness: Float!
+}

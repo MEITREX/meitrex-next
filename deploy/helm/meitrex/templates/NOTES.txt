@@ -1,0 +1,72 @@
+{{- $v := .Values -}}
+{{- $secret := include "meitrex.secretName" . -}}
+MEITREX {{ $v.image.tag | default .Chart.AppVersion }} is being started.
+
+  Application     {{ include "meitrex.publicUrl" . }}
+{{- if $v.rustfs.enabled }}
+  File storage    {{ include "meitrex.storagePublicEndpoint" . }}   (needs DNS and a certificate too)
+{{- end }}
+{{- if $v.keycloak.enabled }}
+  Sign-in         {{ include "meitrex.issuer" . }}
+
+First administrator: {{ $v.keycloak.superUser.username }}; the password must be changed at the first sign-in:
+
+  kubectl -n {{ .Release.Namespace }} get secret {{ $secret }} -o jsonpath='{.data.super-user-password}' | base64 -d; echo
+
+Users and the realm are managed in the Keycloak console (user "admin", password in keycloak-admin-password of the same secret):
+{{- if $v.keycloak.exposeAdmin }}
+
+  {{ include "meitrex.keycloakPublicUrl" . }}/admin
+{{- else }}
+
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "meitrex.componentName" (list . "keycloak") }} 8080
+  http://localhost:8080{{ include "meitrex.keycloakPath" . }}/admin
+{{- end }}
+{{- end }}
+
+Check the installation:
+
+  helm -n {{ .Release.Namespace }} test {{ .Release.Name }}
+{{- if not $v.secrets.existingSecret }}
+
+Keep a copy of the secret {{ $secret }} with your backups: without it, database and file storage can't be opened again.
+{{- end }}
+{{- $open := list }}
+{{- if not $v.networkPolicy.enabled }}
+{{- $open = append $open "networkPolicy.enabled is off: every pod of the cluster can reach the database, the file storage and all interfaces of this release." }}
+{{- else }}
+{{- if $v.networkPolicy.allowAllIngress }}
+{{- $open = append $open "networkPolicy.allowAllIngress: every pod of the cluster may connect to the application, Keycloak and the file storage, also to the interfaces that are not routed to the outside. Name your ingress controller in networkPolicy.ingressFrom instead." }}
+{{- end }}
+{{- $x := $v.networkPolicy.external }}
+{{- $anywhere := list }}
+{{- if and (not $v.rustfs.enabled) (not $x.storage) }}{{- $anywhere = append $anywhere (printf "storage (%score, port %s)" (ternary "document processing, which opens files of users, and the " "" $v.docproc.enabled) (include "meitrex.urlPort" $v.rustfs.external.endpoint)) }}{{ end }}
+{{- if and (not $v.postgres.enabled) (not $x.postgres) }}{{- $anywhere = append $anywhere (printf "postgres (core%s, port %v)" (ternary " and Keycloak" "" $v.keycloak.enabled) $v.postgres.external.port) }}{{ end }}
+{{- if and (not $v.keycloak.enabled) (not $x.keycloak) }}{{- $anywhere = append $anywhere (printf "keycloak (core, port %s)" (include "meitrex.urlPort" $v.keycloak.external.url)) }}{{ end }}
+{{- if and $v.ai.enabled (not $x.ai) }}{{- $anywhere = append $anywhere (printf "ai (core, port %s)" (include "meitrex.urlPort" $v.ai.baseUrl)) }}{{ end }}
+{{- if and $v.keycloak.enabled (not $x.identityProviders) }}{{- $anywhere = append $anywhere "identityProviders (Keycloak, port 443)" }}{{ end }}
+{{- if and $v.programming.enabled $v.programming.buildAgent.enabled (not $x.kubernetesApi) }}{{- $anywhere = append $anywhere "kubernetesApi (build agents, ports 443 and 6443)" }}{{ end }}
+{{- with $anywhere }}
+{{- $open = append $open (printf "Outgoing connections to any address are possible for: %s. Say where these services are in networkPolicy.external." (join "; " .)) }}
+{{- end }}
+{{- range $name, $rules := dict "keycloak.extraEgress" (ternary $v.keycloak.extraEgress list $v.keycloak.enabled) "networkPolicy.coreExtraEgress" $v.networkPolicy.coreExtraEgress }}
+{{- range $rules }}{{- if not .to }}{{- $open = append $open (printf "%s has a rule without \"to\", which allows its ports at any address. Add the address of your mail server, directory or proxy." $name) }}{{ end }}{{ end }}
+{{- end }}
+{{- end }}
+{{- if and $v.keycloak.enabled (eq (include "meitrex.authHost" .) $v.hosts.app) }}
+{{- $open = append $open "hosts.auth is empty: Keycloak has the same address as the application, so a script that gets into the application could also use Keycloak's pages. For real users, give Keycloak a name of its own, e.g. auth.<app>." }}
+{{- end }}
+{{- if and $v.programming.enabled (not $v.programming.builds.allowedImages) }}
+{{- $open = append $open "programming.builds.allowedImages is empty: course administrators may run any image of any registry in this cluster." }}
+{{- end }}
+{{- if and $v.programming.enabled $v.programming.builds.allowEgress (not $v.programming.builds.egressExcept) }}
+{{- $open = append $open "programming.builds.allowEgress: if pods, services or nodes of the cluster have public addresses, list them in programming.builds.egressExcept, or student code can reach them." }}
+{{- end }}
+{{- with $open | uniq }}
+
+Before real users come, look at these points (docs/operations/kubernetes.md, "Before real users come"):
+{{- range . }}
+
+- {{ . }}
+{{- end }}
+{{- end }}

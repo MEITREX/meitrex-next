@@ -1,0 +1,108 @@
+{{- $v := .Values }}
+{{- if $v.networkPolicy.enabled }}
+{{- $tests := dict "podSelector" (dict "matchLabels" (include "meitrex.selectorLabels" (list . "test") | fromYaml)) }}
+{{- $monitoring := dict "namespaceSelector" (dict "matchLabels" (dict "kubernetes.io/metadata.name" $v.networkPolicy.monitoringNamespace)) }}
+{{- $dns := include "meitrex.dnsEgress" . | fromYaml }}
+{{- $components := dict }}
+{{- /* peers of this release, by component */}}
+{{- range list "core" "frontend" "docproc" "build-agent" "postgres" "rustfs" "keycloak" }}
+{{- $_ := set $components . (dict "podSelector" (dict "matchLabels" (include "meitrex.selectorLabels" (list $ .) | fromYaml))) }}
+{{- end }}
+
+{{- /* Who may connect to what. "public" ports are open to networkPolicy.ingressFrom. */}}
+{{- $in := dict }}
+{{- $out := dict }}
+{{- $public := dict "core" 8080 "frontend" 3000 }}
+
+{{- $_ := set $in "core" (list (dict "port" 8081 "from" (list $monitoring $tests))) }}
+{{- $_ := set $in "frontend" list }}
+{{- $core := list $dns }}
+{{- $_ := set $out "frontend" list }}
+
+{{- if $v.postgres.enabled }}
+{{- $from := list $components.core }}
+{{- if $v.keycloak.enabled }}{{- $from = append $from $components.keycloak }}{{- end }}
+{{- $_ := set $in "postgres" (list (dict "port" 5432 "from" $from)) }}
+{{- $_ := set $out "postgres" list }}
+{{- end }}
+{{- $database := ternary
+      (dict "to" (list $components.postgres) "ports" (list (dict "protocol" "TCP" "port" 5432)))
+      (include "meitrex.externalEgress" (list $v.networkPolicy.external.postgres $v.postgres.external.port) | fromYaml) $v.postgres.enabled }}
+{{- $core = append $core $database }}
+
+{{- $storage := dict }}
+{{- if $v.rustfs.enabled }}
+{{- $_ := set $public "rustfs" 9000 }}
+{{- $_ := set $in "rustfs" (list (dict "port" 9000 "from" (list $components.core $components.docproc $tests))) }}
+{{- $_ := set $out "rustfs" list }}
+{{- $storage = dict "to" (list $components.rustfs) "ports" (list (dict "protocol" "TCP" "port" 9000)) }}
+{{- else }}
+{{- $storage = include "meitrex.externalEgress" (list $v.networkPolicy.external.storage (include "meitrex.urlPort" $v.rustfs.external.endpoint)) | fromYaml }}
+{{- end }}
+{{- $core = append $core $storage }}
+
+{{- if $v.keycloak.enabled }}
+{{- $_ := set $public "keycloak" 8080 }}
+{{- $_ := set $in "keycloak" (list (dict "port" 8080 "from" (list $components.core $tests)) (dict "port" 9000 "from" (list $monitoring))) }}
+{{- $_ := set $out "keycloak" (concat (list $dns $database (include "meitrex.externalEgress" (list $v.networkPolicy.external.identityProviders 443) | fromYaml)) $v.keycloak.extraEgress) }}
+{{- $core = append $core (dict "to" (list $components.keycloak) "ports" (list (dict "protocol" "TCP" "port" 8080))) }}
+{{- else }}
+{{- $core = append $core (include "meitrex.externalEgress" (list $v.networkPolicy.external.keycloak (include "meitrex.urlPort" $v.keycloak.external.url)) | fromYaml) }}
+{{- end }}
+
+{{- if $v.docproc.enabled }}
+{{- $_ := set $in "docproc" (list (dict "port" 8080 "from" (list $components.core $monitoring $tests))) }}
+{{- /* it opens untrusted files, so it reaches DNS and the object storage and nothing else. Storage outside of the release
+       is any address on its port, unless networkPolicy.external.storage says where it is. */}}
+{{- $_ := set $out "docproc" (list $dns $storage) }}
+{{- $core = append $core (dict "to" (list $components.docproc) "ports" (list (dict "protocol" "TCP" "port" 8080))) }}
+{{- end }}
+
+{{- if and $v.programming.enabled $v.programming.buildAgent.enabled }}
+{{- $_ := set $in "build-agent" (list (dict "port" 8090 "from" (list $monitoring))) }}
+{{- $_ := set $in "core" (append $in.core (dict "port" 8080 "from" (list (index $components "build-agent")))) }}
+{{- /* a policy cannot name the API server, only its usual ports and, if you know it, its address */}}
+{{- $_ := set $out "build-agent" (list $dns
+      (dict "to" (list $components.core) "ports" (list (dict "protocol" "TCP" "port" 8080)))
+      (include "meitrex.externalEgress" (list $v.networkPolicy.external.kubernetesApi 443 6443) | fromYaml)) }}
+{{- end }}
+
+{{- if $v.ai.enabled }}
+{{- $core = append $core (include "meitrex.externalEgress" (list $v.networkPolicy.external.ai (include "meitrex.urlPort" $v.ai.baseUrl)) | fromYaml) }}
+{{- end }}
+{{- $_ := set $in "core" (append $in.core (dict "port" 8080 "from" (list $tests))) }}
+{{- $_ := set $in "frontend" (list (dict "port" 3000 "from" (list $tests))) }}
+{{- $_ := set $out "core" (concat (uniq $core) $v.networkPolicy.coreExtraEgress) }}
+{{- $_ := set $out "test" (list $dns (dict "to" (list (dict "podSelector" (dict "matchLabels" (dict "app.kubernetes.io/instance" .Release.Name)))))) }}
+{{- $_ := set $in "test" list }}
+
+{{- range $component, $rules := $in }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  {{- include "meitrex.metadata" (list $ $component) | nindent 2 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "meitrex.selectorLabels" (list $ $component) | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    {{- with index $public $component }}
+    - ports: [{protocol: TCP, port: {{ . }}}]
+      {{- if not $v.networkPolicy.allowAllIngress }}
+      from:
+        {{- toYaml $v.networkPolicy.ingressFrom | nindent 8 }}
+      {{- end }}
+    {{- end }}
+    {{- range $rules }}
+    - ports: [{protocol: TCP, port: {{ .port }}}]
+      from:
+        {{- toYaml .from | nindent 8 }}
+    {{- else }}
+    {{- if not (index $public $component) }} []{{ end }}
+    {{- end }}
+  egress:
+    {{- toYaml (index $out $component) | nindent 4 }}
+{{- end }}
+{{- end }}

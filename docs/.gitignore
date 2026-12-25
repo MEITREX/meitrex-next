@@ -1,0 +1,9 @@
+node_modules
+.vitepress/cache
+.vitepress/dist
+
+# written from the sources by .vitepress/reference
+reference/graphql/
+reference/events.md
+reference/settings.md
+reference/environment.md

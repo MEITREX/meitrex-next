@@ -1,0 +1,25 @@
+// For VS Code and GitHub Codespaces. After the start: ./dev. Guide: docs/development/setup.md
+{
+  "name": "MEITREX",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+  "features": {
+    // a Docker of its own, so that localhost means the same for the core, for the containers and for the forwarded ports
+    "ghcr.io/devcontainers/features/docker-in-docker:4": {},
+    "ghcr.io/devcontainers/features/java:1": { "version": "25" },
+    "ghcr.io/devcontainers/features/node:2": { "version": "22" }
+  },
+  "hostRequirements": { "cpus": 4, "memory": "8gb", "storage": "32gb" },
+  "postCreateCommand": "npm install --global corepack",
+  // Signed file addresses and the sign-in contain these ports, so they must be the same outside.
+  "forwardPorts": [3005, 8080, 9009, 9000],
+  "portsAttributes": {
+    "3005": { "label": "MEITREX", "onAutoForward": "openBrowserOnce", "requireLocalPort": true },
+    "8080": { "label": "Core", "onAutoForward": "silent", "requireLocalPort": true },
+    "9009": { "label": "Sign-in", "onAutoForward": "silent", "requireLocalPort": true },
+    "9000": { "label": "Files", "onAutoForward": "silent", "requireLocalPort": true }
+  },
+  "otherPortsAttributes": { "onAutoForward": "ignore" },
+  "customizations": {
+    "vscode": { "extensions": ["fwcd.kotlin", "vscjava.vscode-gradle", "meta.relay", "dbaeumer.vscode-eslint", "esbenp.prettier-vscode", "bradlc.vscode-tailwindcss"] }
+  }
+}

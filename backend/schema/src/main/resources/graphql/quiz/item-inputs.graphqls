@@ -1,0 +1,52 @@
+type QuizOutput {
+  assessmentId: UUID!
+  questionPool: [Question!]!
+  modifiedQuestion: Question!
+}
+
+input CreateMultipleChoiceQuestionInputWithoutItem {
+  number: Int
+  text: JSON!
+  answers: [MultipleChoiceAnswerInput!]!
+  hint: JSON
+}
+
+input CreateAssociationQuestionInputWithoutItem {
+  number: Int
+  text: JSON!
+  correctAssociations: [CreateAssociationInput!]!
+  hint: JSON
+}
+
+input CreateClozeQuestionInputWithoutItem {
+  number: Int
+  clozeElements: [CreateClozeElementInput!]!
+  additionalWrongAnswers: [String!]! = []
+  showBlanksList: Boolean! = true
+  hint: JSON
+}
+
+input CreateExactAnswerQuestionInputWithoutItem {
+  number: Int
+  text: JSON!
+  caseSensitive: Boolean! = false
+  correctAnswers: [String!]!
+  feedback: JSON
+  hint: JSON
+}
+
+input CreateNumericQuestionInputWithoutItem {
+  number: Int
+  text: JSON!
+  hint: JSON
+  correctAnswer: Float!
+  tolerance: Float!
+  feedback: JSON
+}
+
+input CreateSelfAssessmentQuestionInputWithoutItem {
+  number: Int
+  text: JSON!
+  solutionSuggestion: JSON!
+  hint: JSON
+}

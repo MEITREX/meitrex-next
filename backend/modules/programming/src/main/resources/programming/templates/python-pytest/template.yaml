@@ -1,0 +1,15 @@
+name: Python 3 (pytest)
+image: ghcr.io/meitrex/build-python:3.14
+eduideTemplate: python-standalone
+assignmentPaths: [src]
+timeoutSeconds: 120
+cpuMillis: 1000
+memoryMb: 512
+phases:
+  - name: compile
+    studentLog: true
+    script: python3 -m compileall -q assignment/src
+  - name: test
+    # -P keeps the working directory off the import path; exec, because conftest.py ends all other processes
+    script: exec python3 -P -m pytest tests --junitxml=results/tests.xml
+    resultPaths: ['results/tests.xml']

@@ -1,0 +1,71 @@
+extend type Query {
+  """
+  Returns the media records with the given IDs. Throws an error if a MediaRecord corresponding to a given ID
+  cannot be found.
+  
+  🔒 If the mediaRecord is associated with coursed the user must be a member of at least one of the courses.
+  """
+  mediaRecordsByIds(ids: [UUID!]!): [MediaRecord!]!
+  """
+  Like mediaRecordsByIds() returns the media records with the given IDs, but instead of throwing an error if an ID
+  cannot be found, it instead returns NULL for that media record.
+  
+  🔒 If the mediaRecord is associated with coursed the user must be a member of at least one of the courses.
+  """
+  findMediaRecordsByIds(ids: [UUID!]!): [MediaRecord]!
+  """
+  Returns all media records of the system.
+  
+  🔒 The user must be a super-user, otherwise an exception is thrown.
+  """
+  mediaRecords: [MediaRecord!]! @deprecated(reason: "In production there should probably be no way to get all media records of the system.")
+  """
+  Returns all media records which the current user created.
+  
+  🔒 If the mediaRecord is associated with coursed the user must be a member of at least one of the courses.
+  """
+  userMediaRecords: [MediaRecord!]!
+  """
+  Returns the media records associated the given content IDs as a list of lists where each sublist contains
+  the media records associated with the content ID at the same index in the input list
+  
+  🔒 If the mediaRecord is associated with courses the user must be a member of at least one of the courses.
+  """
+  mediaRecordsByContentIds(contentIds: [UUID!]!): [[MediaRecord!]!]!
+  """
+  Returns all media records for the given CourseIds. Students get those they can open through a content of the course.
+  
+  🔒 If the mediaRecord is associated with coursed the user must be a member of at least one of the courses.
+  """
+  mediaRecordsForCourses(courseIds: [UUID!]!): [[MediaRecord!]!]!
+  """Returns all media records which were created by the users."""
+  mediaRecordsForUsers(userIds: [UUID!]!): [[MediaRecord!]!]!
+  """Returns the forum"""
+  forum(id: UUID!): Forum
+  """
+  Returns the forum of the course and creates new forum if it does not exist
+  """
+  forumByCourseId(id: UUID!): Forum
+  """Returns thread for ContentId"""
+  threadsByContentId(id: UUID!): [Thread!]!
+  """Returns thread"""
+  thread(id: UUID!): Thread
+  """Returns open threads"""
+  openQuestionByCourseId(id: UUID!): [Thread!]!
+  """Returns latest activities"""
+  forumActivity(id: UUID!): [ForumActivityEntry!]!
+  """Returns latest activities by User Id"""
+  forumActivityByUserId: [ForumActivityEntry!]!
+  """Returns latest other user activities by User Id"""
+  otherUserForumActivityByUserId(otherUserId: UUID!): [ForumActivityEntry!]!
+  """
+  Returns the exercise and the submission by the user
+  🔒 The user must be a member of the course the exercise is in.
+  """
+  submissionExerciseByUser(assessmentId: UUID!): SubmissionExercise!
+  """
+  Returns the exercise with all submissions by all users, their files, and results including drafts
+  🔒 The user must be a tutor in the course the exercise is in to perform this action.
+  """
+  submissionExerciseForLecturer(assessmentId: UUID!): SubmissionExercise!
+}

@@ -1,0 +1,20 @@
+<svg width="600px" height="600px" xmlns="http://www.w3.org/2000/svg">
+    <!-- shadow -->
+    <rect x="65" y="550" width="500" height="20" fill="#aaaaaa"/>
+    <rect x="550" y="35" width="20" height="535" fill="#aaaaaa"/>
+
+    <!-- window border -->
+    <rect x="50" y="80" width="500" height="470" fill="transparent" stroke="#111111" stroke-width="8"/>
+    
+    <rect x="50" y="20" width="500" height="60" fill="white" stroke="#111111" stroke-width="8"/>
+
+    <!-- the 3 buttons -->
+    <rect x="495" y="30" width="45" height="40" fill="LightCoral" stroke="#111111" stroke-width="4"/>
+    <path d="M 517.5 50 m -10 -10 l 20 20 M 517.5 50 m -10 10 l 20 -20" stroke="#111111" stroke-width="4" fill="none"/>
+
+    <rect x="440" y="30" width="45" height="40" fill="white" stroke="#111111" stroke-width="4"/>
+    <path d="M 462.5 50 m -10 -10 l 20 0 l 0 20 l -20 0 l 0 -20" stroke="#111111" stroke-width="4" fill="none"/>
+
+    <rect x="385" y="30" width="45" height="40" fill="white" stroke="#111111" stroke-width="4"/>
+    <path d="M 407.5 50 m -10 10 l 20 0" stroke="#111111" stroke-width="4" fill="none"/>
+</svg>

@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <pattern id="pattern" patternUnits="userSpaceOnUse" width="60" height="60">
+        <rect width="100%" height="100%" fill="gainsboro"/>
+
+        <rect x="00" y="00" width="10" height="10" fill="#79cef6"/>
+        <rect x="12" y="00" width="10" height="10" fill="#88ccec"/>
+        <rect x="24" y="00" width="10" height="10" fill="#66afd2"/>
+        <rect x="36" y="00" width="10" height="10" fill="#66afd2"/>
+        <rect x="48" y="00" width="10" height="10" fill="#79cef6"/>
+
+        <rect x="00" y="12" width="10" height="10" fill="#79cef6"/>
+        <rect x="12" y="12" width="10" height="10" fill="#99cfe9"/>
+        <rect x="24" y="12" width="10" height="10" fill="#5db2da"/>
+        <rect x="36" y="12" width="10" height="10" fill="#79cef6"/>
+        <rect x="48" y="12" width="10" height="10" fill="#88ccec"/>
+
+        <rect x="00" y="24" width="10" height="10" fill="#66afd2"/>
+        <rect x="12" y="24" width="10" height="10" fill="#c2e4f5"/>
+        <rect x="24" y="24" width="10" height="10" fill="#79cef6"/>
+        <rect x="36" y="24" width="10" height="10" fill="#79cef6"/>
+        <rect x="48" y="24" width="10" height="10" fill="#99cfe9"/>
+
+        <rect x="00" y="36" width="10" height="10" fill="#79cef6"/>
+        <rect x="12" y="36" width="10" height="10" fill="#88ccec"/>
+        <rect x="24" y="36" width="10" height="10" fill="#79cef6"/>
+        <rect x="36" y="36" width="10" height="10" fill="#66afd2"/>
+        <rect x="48" y="36" width="10" height="10" fill="#c2e4f5"/>
+
+        <rect x="00" y="48" width="10" height="10" fill="#99cfe9"/>
+        <rect x="12" y="48" width="10" height="10" fill="#66afd2"/>
+        <rect x="24" y="48" width="10" height="10" fill="#79cef6"/>
+        <rect x="36" y="48" width="10" height="10" fill="#5db2da"/>
+        <rect x="48" y="48" width="10" height="10" fill="#79cef6"/>
+    </pattern>
+  </defs>
+  <rect width="100%" height="100%" fill="url(#pattern)"/>
+</svg>

@@ -1,0 +1,39 @@
+{{- $v := .Values }}
+apiVersion: v1
+kind: Pod
+metadata:
+  {{- include "meitrex.metadata" (list . "test") | nindent 2 }}
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  {{- include "meitrex.podSpec" (list . 10001) | nindent 2 }}
+  restartPolicy: Never
+  containers:
+    - name: smoke
+      image: {{ $v.tests.image | quote }}
+      {{- include "meitrex.containerSecurity" . | nindent 6 }}
+      resources:
+        requests: {cpu: 10m, memory: 16Mi}
+        limits: {memory: 64Mi}
+      command: [sh, -euc]
+      args:
+        - |
+          check() { # name, expected status, url
+            status=$(curl -sS -o /dev/null -w '%{http_code}' --retry 10 --retry-delay 3 --retry-connrefused --max-time 10 "$3") || status="no answer"
+            if [ "$status" = "$2" ]; then echo "ok    $1"; else echo "FAIL  $1: $status instead of $2"; failed=1; fi
+          }
+          failed=
+          check "core is ready" 200 http://{{ include "meitrex.componentName" (list . "core") }}:8081/actuator/health/readiness
+          check "API asks for a sign-in" 401 http://{{ include "meitrex.componentName" (list . "core") }}:8080/graphql
+          check "frontend answers" 200 http://{{ include "meitrex.componentName" (list . "frontend") }}:3000/
+          {{- if $v.docproc.enabled }}
+          check "docproc is ready" 200 http://{{ include "meitrex.componentName" (list . "docproc") }}:8080/readyz
+          {{- end }}
+          {{- if $v.rustfs.enabled }}
+          check "object storage is ready" 200 http://{{ include "meitrex.componentName" (list . "rustfs") }}:9000/health/ready
+          {{- end }}
+          {{- if $v.keycloak.enabled }}
+          check "realm exists" 200 {{ include "meitrex.keycloakInternalUrl" . }}/realms/{{ $v.keycloak.realm }}/.well-known/openid-configuration
+          {{- end }}
+          [ -z "$failed" ]

@@ -1,0 +1,121 @@
+extend type Mutation {
+  """
+  Creates a new media record
+  🔒 The user must have the "course-creator" role to perform this action.
+  🔒 If the mediaRecord is associated with courses the user must be an administrator of all courses or a super-user.
+  """
+  createMediaRecord(input: CreateMediaRecordInput!): MediaRecord!
+  """
+  Updates an existing media record with the given UUID. Fails with the code USED_IN_OTHER_COURSE if only that is in the way.
+  🔒 If the mediaRecord is associated with courses the user must be an administrator of all of them.
+  """
+  updateMediaRecord(input: UpdateMediaRecordInput!): MediaRecord!
+  """
+  Deletes the media record with the given UUID. Fails with the code USED_IN_OTHER_COURSE if only that is in the way; then
+  removeMediaRecordsFromCourse takes it out of one course.
+  🔒 If the mediaRecord is associated with courses the user must be an administrator of all of them.
+  """
+  deleteMediaRecord(id: UUID!): UUID!
+  """
+  For a given MediaContent, sets the linked media records of it to the ones with the given UUIDs.
+  This means that for the content, all already linked media records are removed and replaced by the given ones.
+  🔒 If the mediaRecord is associated with courses the user must be an administrator of at least one of the courses.
+  """
+  setLinkedMediaRecordsForContent(contentId: UUID!, mediaRecordIds: [UUID!]!): [MediaRecord!]!
+  """
+  Logs that a media has been worked on by the current user.
+  See https://gits-enpro.readthedocs.io/en/latest/dev-manuals/gamification/userProgress.html
+  
+  Possible side effects:
+  When all media records of a content have been worked on by a user,
+  a user-progress event is emitted for the content.
+  🔒 The user must be allowed to open the file, otherwise the call fails with the code NOT_AVAILABLE.
+  """
+  logMediaRecordWorkedOn(mediaRecordId: UUID!): MediaRecord!
+  """
+  Add the MediaRecords with the given UUIDS to the Course with the given UUID. Students can open them only once a content
+  of the course shows them and is available.
+  🔒 If the mediaRecord is associated with courses the user must be an administrator of at least one of the courses.
+  """
+  setMediaRecordsForCourse(courseId: UUID!, mediaRecordIds: [UUID!]!): [MediaRecord!]!
+  """create question thread"""
+  createQuestionThread(thread: InputQuestionThread!): QuestionThread
+  """create info thread"""
+  createInfoThread(thread: InputInfoThread!): InfoThread
+  """adds post to a Thread"""
+  addPost(post: InputPost!): Post
+  """upvotes the post by the user"""
+  upvotePost(postId: UUID!): Post
+  """downvote the post by the user"""
+  downvotePost(postId: UUID!): Post
+  """update post"""
+  updatePost(post: InputPost!): Post
+  """delete post"""
+  deletePost(postId: UUID!): Post
+  """delete thread"""
+  deleteThread(threadId: UUID!): Thread
+  """add Thread to MediaRecord"""
+  addThreadToContent(threadContentReference: InputThreadContentReference!): ThreadContentReference
+  """add Answer to QuestionThread"""
+  selectAnswer(postId: UUID!): QuestionThread!
+  """
+  changes a submission exercise and its tasks
+  🔒 The user must be an administrator of the course the exercise is in to perform this action.
+  """
+  mutateSubmission(assessmentId: UUID!): SubmissionMutation!
+  """
+  Creates a solution for an exercise and returns it. Fails with the code LIMIT_REACHED if the student has very many already.
+  """
+  uploadSolution(solution: InputSubmissionSolution!): SubmissionSolution!
+  """
+  Updates the result for a solution. With the status pending it is a draft that the student does not see, also if it was
+  published before. Any other status publishes it and needs a score for every task, given now or before; otherwise the call
+  fails with the code SCORES_MISSING, names the tasks and saves nothing. The ids of the assessment and course are ignored.
+  🔒 The user must be a tutor in the course the exercise is in to perform this action.
+  """
+  updateResult(result: InputResult!): Result!
+  """
+  Adds a file to an exercise. Upload it to the returned uploadUrl, which takes only a file of exactly this size (in bytes).
+  🔒 The user must be an administrator of the course the exercise is in to perform this action.
+  """
+  createExerciseFile(name: String!, assessmentId: UUID!, fileSize: Float!): File
+  """
+  deletes exercise file with the given id
+  🔒 The user must be an administrator of the course the exercise is in to perform this action.
+  """
+  deleteExerciseFile(fileId: UUID!, assessmentId: UUID!): File
+  """
+  Adds a file to a solution. Upload it to the returned uploadUrl, which takes only a file of exactly this size (in bytes).
+  Fails with the code LIMIT_REACHED if the student has handed in too many files or too much, and with ALREADY_GRADED if the
+  solution has a published result.
+  """
+  createSolutionFile(name: String!, solutionId: UUID!, assessmentId: UUID!, fileSize: Float!): File
+  """Deletes a file of a solution. Fails with the code ALREADY_GRADED if the solution has a published result."""
+  deleteSolutionFile(fileId: UUID!, solutionId: UUID!): File
+  """
+  Returns a temporary address to upload the file of the record to, with HTTP PUT. It works for one file of exactly this size
+  (in bytes). A file the record has already is replaced once the new one is accepted. Fails with the code FILE_TOO_LARGE,
+  or USED_IN_OTHER_COURSE.
+  🔒 The user must be an administrator of all courses of the record, or its creator while it is in no course.
+  """
+  createMediaRecordUpload(id: UUID!, fileSize: Float!): String!
+  """
+  Removes records from a course and from all contents of this course. Other courses that use them are not affected.
+  Returns the given ids.
+  🔒 The user must be an administrator of the course.
+  """
+  removeMediaRecordsFromCourse(courseId: UUID!, mediaRecordIds: [UUID!]!): [UUID!]!
+  """
+  Tells the server that the upload to the address from createMediaRecordUpload is finished, so that the file is used at once. Without this
+  call the server notices the file by itself, but later. Fails with the code UPLOAD_NOT_FOUND, FILE_TOO_LARGE or
+  FILE_TYPE_NOT_ALLOWED; in the last two cases the file is deleted.
+  🔒 The user must be allowed to change the media record.
+  """
+  confirmMediaRecordUpload(id: UUID!): MediaRecord!
+  """
+  Like confirmMediaRecordUpload, for a file made with createExerciseFile or createSolutionFile. A rejected file is
+  removed from the exercise or solution.
+  🔒 The user must be an administrator of the course for a file of an exercise, or the owner of the solution.
+  """
+  confirmSubmissionFileUpload(fileId: UUID!): File!
+}

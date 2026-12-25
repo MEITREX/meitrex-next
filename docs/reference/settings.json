@@ -1,0 +1,1009 @@
+[ {
+  "key" : "ai.code-feedback.enabled",
+  "label" : "Tutor reads own code",
+  "description" : "The tutor may read the latest code submission of the student who asks.",
+  "type" : "BOOLEAN",
+  "default" : true,
+  "perCourse" : true,
+  "globalOffWins" : true
+}, {
+  "key" : "ai.enabled",
+  "label" : "AI features",
+  "description" : "Everything that sends text, pictures or sound to a model, search by meaning included. A course can switch it off, but not on if it is off here.",
+  "type" : "BOOLEAN",
+  "default" : true,
+  "perCourse" : true,
+  "globalOffWins" : true
+}, {
+  "key" : "ai.enrichment.enabled",
+  "label" : "Titles, summaries and tags",
+  "description" : "Generated for uploaded files.",
+  "type" : "BOOLEAN",
+  "default" : true,
+  "perCourse" : true,
+  "globalOffWins" : true
+}, {
+  "key" : "ai.hints.enabled",
+  "label" : "AI hints",
+  "description" : "Hints for quiz questions for which the lecturer wrote none.",
+  "type" : "BOOLEAN",
+  "default" : true,
+  "perCourse" : true,
+  "globalOffWins" : true
+}, {
+  "key" : "ai.limits.course-tokens-per-day",
+  "label" : "Tokens of a course",
+  "description" : "For everybody in one course together in 24 hours; 0: no limit.",
+  "type" : "INTEGER",
+  "default" : 50000000,
+  "minimum" : 0,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "ai.limits.hints-per-day",
+  "label" : "Hints",
+  "description" : "Per user in 24 hours.",
+  "type" : "INTEGER",
+  "default" : 50,
+  "minimum" : 0,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "ai.limits.tokens-per-day",
+  "label" : "Tokens",
+  "description" : "Per user in 24 hours, questions and answers of all features.",
+  "type" : "INTEGER",
+  "default" : 500000,
+  "minimum" : 0,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "ai.limits.total-tokens-per-day",
+  "label" : "Tokens of the installation",
+  "description" : "For everybody and everything in 24 hours; 0: no limit. The processing of files counts too, and waits when they are used up.",
+  "type" : "INTEGER",
+  "default" : 200000000,
+  "minimum" : 0,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "ai.limits.turns-per-day",
+  "label" : "Questions to the tutor",
+  "description" : "Per user in 24 hours.",
+  "type" : "INTEGER",
+  "default" : 100,
+  "minimum" : 0,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "ai.model.chat",
+  "label" : "Model: chat",
+  "description" : "Answers students. Empty: the model the deployment names.",
+  "type" : "TEXT",
+  "default" : "",
+  "maxLength" : 200,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "ai.model.embedding",
+  "label" : "Model: embedding",
+  "description" : "Search by meaning. After a change the index is built again in the background. Empty: the model the deployment names.",
+  "type" : "TEXT",
+  "default" : "",
+  "maxLength" : 200,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "ai.model.rerank",
+  "label" : "Model: rerank",
+  "description" : "Sorts search results. Empty: the model the deployment names.",
+  "type" : "TEXT",
+  "default" : "",
+  "maxLength" : 200,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "ai.model.transcription",
+  "label" : "Model: transcription",
+  "description" : "Turns speech into text. Empty: the model the deployment names.",
+  "type" : "TEXT",
+  "default" : "",
+  "maxLength" : 200,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "ai.model.utility",
+  "label" : "Model: utility",
+  "description" : "Titles, summaries, tags, hints and feedback; the chat model if empty. Empty: the model the deployment names.",
+  "type" : "TEXT",
+  "default" : "",
+  "maxLength" : 200,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "ai.model.verifier",
+  "label" : "Model: verifier",
+  "description" : "Checks the citations of the tutor. Empty: the model the deployment names.",
+  "type" : "TEXT",
+  "default" : "",
+  "maxLength" : 200,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "ai.model.vision",
+  "label" : "Model: vision",
+  "description" : "Reads pages and video frames without text. Empty: the model the deployment names.",
+  "type" : "TEXT",
+  "default" : "",
+  "maxLength" : 200,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "ai.personalisation.enabled",
+  "label" : "Personalised answers",
+  "description" : "The tutor adapts to player type and skill level.",
+  "type" : "BOOLEAN",
+  "default" : true,
+  "perCourse" : true,
+  "globalOffWins" : true
+}, {
+  "key" : "ai.proactive-feedback.enabled",
+  "label" : "Feedback after quizzes and assignments",
+  "description" : "A short message of the tutor about the result.",
+  "type" : "BOOLEAN",
+  "default" : true,
+  "perCourse" : true,
+  "globalOffWins" : true
+}, {
+  "key" : "ai.transcription.enabled",
+  "label" : "Transcripts",
+  "description" : "Speech of uploaded recordings becomes searchable text and captions.",
+  "type" : "BOOLEAN",
+  "default" : true,
+  "perCourse" : true,
+  "globalOffWins" : true
+}, {
+  "key" : "ai.tutor.course-instructions",
+  "label" : "Instructions for the tutor in this course",
+  "description" : "Added to the prompt in chats of this course, for example on terms or how far it may help. Students can get the tutor to repeat it, so write no solutions here.",
+  "type" : "TEXT",
+  "default" : "",
+  "maxLength" : 4000,
+  "perCourse" : true,
+  "globalOffWins" : false
+}, {
+  "key" : "ai.tutor.enabled",
+  "label" : "AI tutor",
+  "description" : "The chat that answers questions from the course material.",
+  "type" : "BOOLEAN",
+  "default" : true,
+  "perCourse" : true,
+  "globalOffWins" : true
+}, {
+  "key" : "ai.tutor.instructions",
+  "label" : "Instructions for the tutor",
+  "description" : "Added to the prompt in every course. Students can get the tutor to repeat it, so write nothing secret here.",
+  "type" : "TEXT",
+  "default" : "",
+  "maxLength" : 4000,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "ai.tutor.retention-days",
+  "label" : "Days until chats are deleted",
+  "description" : "Counted from the last question; 0 keeps them.",
+  "type" : "INTEGER",
+  "default" : 180,
+  "minimum" : 0,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "ai.tutor.verify",
+  "label" : "Check citations",
+  "description" : "A second model checks whether each cited page supports the statement.",
+  "type" : "BOOLEAN",
+  "default" : true,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "assignment.uml.auto-evaluation",
+  "label" : "Evaluate UML solutions automatically",
+  "description" : "Whether a language model grades submitted UML solutions. If not, or without AI, tutors grade them.",
+  "type" : "BOOLEAN",
+  "default" : true,
+  "perCourse" : true,
+  "globalOffWins" : false
+}, {
+  "key" : "assignment.uml.auto-points-provisional",
+  "label" : "Automatic points of UML solutions are provisional",
+  "description" : "Students see the points of the language model at once, but the exercise only counts as passed when a tutor has confirmed or corrected them. Changing this does not affect solutions that are evaluated already.",
+  "type" : "BOOLEAN",
+  "default" : false,
+  "perCourse" : true,
+  "globalOffWins" : false
+}, {
+  "key" : "content.repetition.enabled",
+  "label" : "Repeat learned contents",
+  "description" : "Assessments with a learning interval become due again some time after a student has learned them.",
+  "type" : "BOOLEAN",
+  "default" : true,
+  "perCourse" : true,
+  "globalOffWins" : false
+}, {
+  "key" : "content.repetition.maxIntervalDays",
+  "label" : "Longest learning interval in days",
+  "description" : "The interval grows with each success. It never gets longer than this.",
+  "type" : "INTEGER",
+  "default" : 365,
+  "minimum" : 1,
+  "maximum" : 3650,
+  "perCourse" : true,
+  "globalOffWins" : false
+}, {
+  "key" : "content.stages.inOrder",
+  "label" : "Work on stages in order",
+  "description" : "Students can open a stage only after they have finished the required contents of the stage before it.",
+  "type" : "BOOLEAN",
+  "default" : true,
+  "perCourse" : true,
+  "globalOffWins" : false
+}, {
+  "key" : "course.chapters.announce-start",
+  "label" : "Announce opened chapters",
+  "description" : "Notify the members of a course when a chapter reaches its start date.",
+  "type" : "BOOLEAN",
+  "default" : true,
+  "perCourse" : true,
+  "globalOffWins" : false
+}, {
+  "key" : "course.former-members.keep-days",
+  "label" : "Keep the data of people who left (days)",
+  "description" : "What somebody did in a course is deleted this many days after they left it or were removed: progress, answers, submissions and also their grades, so save the grades you still need before that. Whoever joins again earlier finds everything as it was. With 0 it is deleted in the next night.",
+  "type" : "INTEGER",
+  "default" : 90,
+  "minimum" : 0,
+  "maximum" : 3650,
+  "perCourse" : true,
+  "globalOffWins" : false
+}, {
+  "key" : "course.self-enrollment.enabled",
+  "label" : "Students can join courses themselves",
+  "description" : "If switched off, only course administrators add members.",
+  "type" : "BOOLEAN",
+  "default" : true,
+  "perCourse" : true,
+  "globalOffWins" : false
+}, {
+  "key" : "flashcard.maximum-interval-days",
+  "label" : "Longest pause between two reviews (days)",
+  "description" : "The time until a flashcard is due again doubles with every success, up to this number of days.",
+  "type" : "INTEGER",
+  "default" : 36500,
+  "minimum" : 1,
+  "maximum" : 36500,
+  "perCourse" : true,
+  "globalOffWins" : false
+}, {
+  "key" : "gamification.achievements.coins",
+  "label" : "Coins for an achievement",
+  "description" : "",
+  "type" : "INTEGER",
+  "default" : 1000,
+  "minimum" : 0,
+  "maximum" : 1000000,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "gamification.achievements.enabled",
+  "label" : "Achievements",
+  "description" : "Users complete achievements in each course.",
+  "type" : "BOOLEAN",
+  "default" : true,
+  "perCourse" : true,
+  "globalOffWins" : true
+}, {
+  "key" : "gamification.achievements.followUps",
+  "label" : "Follow-up achievements",
+  "description" : "How often a completed achievement is followed by one that takes three times as much.",
+  "type" : "INTEGER",
+  "default" : 10,
+  "minimum" : 0,
+  "maximum" : 10,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "gamification.contributionsPerDay",
+  "label" : "Contributions per day that count",
+  "description" : "Applies to each of these on its own: posts, answers and accepted answers in the forum, questions to the tutor.",
+  "type" : "INTEGER",
+  "default" : 10,
+  "minimum" : 1,
+  "maximum" : 1000,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "gamification.enabled",
+  "label" : "Gamification",
+  "description" : "Master switch. Off means that nothing is awarded and every gamification feature disappears; existing data is kept.",
+  "type" : "BOOLEAN",
+  "default" : true,
+  "perCourse" : true,
+  "globalOffWins" : true
+}, {
+  "key" : "gamification.items.enabled",
+  "label" : "Items, shop and inventory",
+  "description" : "Users earn coins, buy items and decorate their profile. Off also stops the lottery.",
+  "type" : "BOOLEAN",
+  "default" : true,
+  "perCourse" : false,
+  "globalOffWins" : true
+}, {
+  "key" : "gamification.items.startingCoins",
+  "label" : "Coins a new user starts with",
+  "description" : "",
+  "type" : "INTEGER",
+  "default" : 500,
+  "minimum" : 0,
+  "maximum" : 1000000,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "gamification.items.submissionCoins",
+  "label" : "Coins for a submission",
+  "description" : "",
+  "type" : "INTEGER",
+  "default" : 500,
+  "minimum" : 0,
+  "maximum" : 1000000,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "gamification.items.submissionItemChance",
+  "label" : "Chance of an item for a submission",
+  "description" : "Between 0 and 1.",
+  "type" : "DECIMAL",
+  "default" : 0.5,
+  "minimum" : 0.0,
+  "maximum" : 1.0,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "gamification.leaderboards.attemptDecay",
+  "label" : "Leaderboard decay per attempt",
+  "description" : "The points are halved after 1/decay attempts; 0 gives every attempt the same points.",
+  "type" : "DECIMAL",
+  "default" : 0.75,
+  "minimum" : 0.0,
+  "maximum" : 10.0,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "gamification.leaderboards.enabled",
+  "label" : "Leaderboards",
+  "description" : "Course members see each other's scores.",
+  "type" : "BOOLEAN",
+  "default" : true,
+  "perCourse" : true,
+  "globalOffWins" : true
+}, {
+  "key" : "gamification.leaderboards.periods",
+  "label" : "Leaderboard periods",
+  "description" : "Which leaderboards a course has.",
+  "type" : "MULTI_CHOICE",
+  "default" : [ "WEEKLY", "MONTHLY", "ALL_TIME" ],
+  "options" : [ "WEEKLY", "MONTHLY", "ALL_TIME" ],
+  "perCourse" : true,
+  "globalOffWins" : false
+}, {
+  "key" : "gamification.leaderboards.points",
+  "label" : "Leaderboard points for a perfect first attempt",
+  "description" : "",
+  "type" : "INTEGER",
+  "default" : 100,
+  "minimum" : 0,
+  "maximum" : 1000000,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "gamification.loginStreaks.enabled",
+  "label" : "Login streaks",
+  "description" : "Opening a course on consecutive days counts towards achievements.",
+  "type" : "BOOLEAN",
+  "default" : true,
+  "perCourse" : true,
+  "globalOffWins" : true
+}, {
+  "key" : "gamification.lottery.enabled",
+  "label" : "Lottery",
+  "description" : "Users spend coins on a random item. Needs items.",
+  "type" : "BOOLEAN",
+  "default" : true,
+  "perCourse" : false,
+  "globalOffWins" : true
+}, {
+  "key" : "gamification.lottery.price",
+  "label" : "Price of a lottery run",
+  "description" : "",
+  "type" : "INTEGER",
+  "default" : 3000,
+  "minimum" : 0,
+  "maximum" : 1000000,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "gamification.playerTypes.enabled",
+  "label" : "Player types",
+  "description" : "A survey finds each user's player type, and widgets and quests are recommended to match it.",
+  "type" : "BOOLEAN",
+  "default" : true,
+  "perCourse" : false,
+  "globalOffWins" : true
+}, {
+  "key" : "gamification.playerTypes.feedbackMaxDays",
+  "label" : "Longest time between feedback requests in days",
+  "description" : "",
+  "type" : "INTEGER",
+  "default" : 30,
+  "minimum" : 1,
+  "maximum" : 365,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "gamification.playerTypes.feedbackMinDays",
+  "label" : "Shortest time between feedback requests in days",
+  "description" : "",
+  "type" : "INTEGER",
+  "default" : 8,
+  "minimum" : 1,
+  "maximum" : 365,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "gamification.quests.coins",
+  "label" : "Coins for a quest",
+  "description" : "",
+  "type" : "INTEGER",
+  "default" : 200,
+  "minimum" : 0,
+  "maximum" : 1000000,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "gamification.quests.enabled",
+  "label" : "Daily quests",
+  "description" : "Users get new quests in each course every day.",
+  "type" : "BOOLEAN",
+  "default" : true,
+  "perCourse" : true,
+  "globalOffWins" : true
+}, {
+  "key" : "gamification.quests.maxMultiplier",
+  "label" : "Highest quest reward multiplier",
+  "description" : "",
+  "type" : "DECIMAL",
+  "default" : 100.0,
+  "minimum" : 1.0,
+  "maximum" : 1000.0,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "gamification.quests.perDay",
+  "label" : "Quests per day",
+  "description" : "",
+  "type" : "INTEGER",
+  "default" : 3,
+  "minimum" : 1,
+  "maximum" : 10,
+  "perCourse" : true,
+  "globalOffWins" : false
+}, {
+  "key" : "gamification.quests.streakBonus",
+  "label" : "Quest streak bonus",
+  "description" : "Added to the reward multiplier for every day in a row on which all quests were completed.",
+  "type" : "DECIMAL",
+  "default" : 0.5,
+  "minimum" : 0.0,
+  "maximum" : 10.0,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "gamification.tutorWidget.enabled",
+  "label" : "Tutor widget",
+  "description" : "The tutor mascot greets users with a message about their recent work.",
+  "type" : "BOOLEAN",
+  "default" : true,
+  "perCourse" : true,
+  "globalOffWins" : true
+}, {
+  "key" : "gamification.tutorWidget.fallback",
+  "label" : "Tutor message without AI",
+  "description" : "Shown while the AI is off or does not answer.",
+  "type" : "TEXT",
+  "default" : "Let's work on some stuff!",
+  "maxLength" : 500,
+  "perCourse" : true,
+  "globalOffWins" : false
+}, {
+  "key" : "gamification.tutorWidget.refreshMinutes",
+  "label" : "Shortest time between new tutor messages in minutes",
+  "description" : "A new message is only written after new activity and not more often than this.",
+  "type" : "INTEGER",
+  "default" : 20,
+  "minimum" : 0,
+  "maximum" : 1000000,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "gamification.xp.achievement",
+  "label" : "XP for an achievement",
+  "description" : "",
+  "type" : "INTEGER",
+  "default" : 30,
+  "minimum" : 0,
+  "maximum" : 1000000,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "gamification.xp.answerAccepted",
+  "label" : "XP for an accepted forum answer",
+  "description" : "",
+  "type" : "INTEGER",
+  "default" : 80,
+  "minimum" : 0,
+  "maximum" : 1000000,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "gamification.xp.assignment",
+  "label" : "XP for a passed assignment",
+  "description" : "",
+  "type" : "INTEGER",
+  "default" : 80,
+  "minimum" : 0,
+  "maximum" : 1000000,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "gamification.xp.chapter",
+  "label" : "XP for a completed chapter",
+  "description" : "",
+  "type" : "INTEGER",
+  "default" : 200,
+  "minimum" : 0,
+  "maximum" : 1000000,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "gamification.xp.course",
+  "label" : "XP for a completed course",
+  "description" : "",
+  "type" : "INTEGER",
+  "default" : 500,
+  "minimum" : 0,
+  "maximum" : 1000000,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "gamification.xp.enabled",
+  "label" : "Experience points and levels",
+  "description" : "Users collect experience points and rise in level.",
+  "type" : "BOOLEAN",
+  "default" : true,
+  "perCourse" : true,
+  "globalOffWins" : true
+}, {
+  "key" : "gamification.xp.flashcard",
+  "label" : "XP for each learned flashcard",
+  "description" : "",
+  "type" : "INTEGER",
+  "default" : 2,
+  "minimum" : 0,
+  "maximum" : 1000000,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "gamification.xp.forumPost",
+  "label" : "XP for a new forum post",
+  "description" : "",
+  "type" : "INTEGER",
+  "default" : 20,
+  "minimum" : 0,
+  "maximum" : 1000000,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "gamification.xp.levelWeight",
+  "label" : "Level difficulty",
+  "description" : "The higher, the more experience points each level takes.",
+  "type" : "DECIMAL",
+  "default" : 600.0,
+  "minimum" : 1.0,
+  "maximum" : 1000000.0,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "gamification.xp.maxLevel",
+  "label" : "Highest level",
+  "description" : "",
+  "type" : "INTEGER",
+  "default" : 40,
+  "minimum" : 1,
+  "maximum" : 1000,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "gamification.xp.mediaUnit",
+  "label" : "XP for each minute of a video or page of a document",
+  "description" : "",
+  "type" : "INTEGER",
+  "default" : 2,
+  "minimum" : 0,
+  "maximum" : 1000000,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "gamification.xp.quizQuestion",
+  "label" : "XP for each question of a passed quiz",
+  "description" : "",
+  "type" : "INTEGER",
+  "default" : 2,
+  "minimum" : 0,
+  "maximum" : 1000000,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "gamification.xp.selfReportedPerDay",
+  "label" : "Minutes and pages of media per day that give XP",
+  "description" : "Applies to flashcards as well. Users say themselves what they have understood, so this limits what a day of clicking is worth.",
+  "type" : "INTEGER",
+  "default" : 500,
+  "minimum" : 0,
+  "maximum" : 1000000,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "gamification.xp.stage",
+  "label" : "XP for a completed stage",
+  "description" : "",
+  "type" : "INTEGER",
+  "default" : 20,
+  "minimum" : 0,
+  "maximum" : 1000000,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "gamification.xp.submission",
+  "label" : "XP for a submission and for each of its tasks solved at least by half",
+  "description" : "",
+  "type" : "INTEGER",
+  "default" : 30,
+  "minimum" : 0,
+  "maximum" : 1000000,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "media.forum.anonymous-posts",
+  "label" : "Anonymous forum posts",
+  "description" : "Lets authors hide their name from everybody in the course, lecturers included. The database still stores the author. Anonymous posts earn no experience points, since those would give the author away.",
+  "type" : "BOOLEAN",
+  "default" : false,
+  "perCourse" : true,
+  "globalOffWins" : true
+}, {
+  "key" : "media.forum.enabled",
+  "label" : "Course forum",
+  "description" : "Whether courses have a forum. Existing posts are kept while it is off.",
+  "type" : "BOOLEAN",
+  "default" : true,
+  "perCourse" : true,
+  "globalOffWins" : true
+}, {
+  "key" : "media.forum.profanity-filter",
+  "label" : "Filter swear words",
+  "description" : "Replaces German and English swear words in new posts with asterisks.",
+  "type" : "BOOLEAN",
+  "default" : true,
+  "perCourse" : true,
+  "globalOffWins" : false
+}, {
+  "key" : "media.material.file-types",
+  "label" : "File types for course material",
+  "description" : "File name extensions, separated by commas, such as \"pdf, pptx, mp4\". Empty allows every type. For documents and pictures the beginning of the file is checked too. This is no protection against harmful files.",
+  "type" : "TEXT",
+  "default" : "",
+  "maxLength" : 10000,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "media.material.max-size-mb",
+  "label" : "Largest file for course material (MB)",
+  "description" : "Larger files are refused. An S3 store accepts at most 5 GB in one upload.",
+  "type" : "INTEGER",
+  "default" : 2048,
+  "minimum" : 1,
+  "maximum" : 5120,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "media.submission.file-types",
+  "label" : "File types students may hand in",
+  "description" : "File name extensions, separated by commas. Empty allows every type. For documents and pictures the beginning of the file is checked too. This is no protection against harmful files.",
+  "type" : "TEXT",
+  "default" : "pdf",
+  "maxLength" : 10000,
+  "perCourse" : true,
+  "globalOffWins" : false
+}, {
+  "key" : "media.submission.max-size-mb",
+  "label" : "Largest file students may hand in (MB)",
+  "description" : "Larger files are refused.",
+  "type" : "INTEGER",
+  "default" : 25,
+  "minimum" : 1,
+  "maximum" : 5120,
+  "perCourse" : true,
+  "globalOffWins" : false
+}, {
+  "key" : "media.submission.max-total-size-mb",
+  "label" : "Most a student may hand in for one exercise (MB)",
+  "description" : "All files of one student together. A single file of the largest allowed size is always possible.",
+  "type" : "INTEGER",
+  "default" : 200,
+  "minimum" : 1,
+  "maximum" : 20480,
+  "perCourse" : true,
+  "globalOffWins" : false
+}, {
+  "key" : "notification.retention-days",
+  "label" : "Keep notifications for (days)",
+  "description" : "Older notifications are deleted every night, read or not.",
+  "type" : "INTEGER",
+  "default" : 365,
+  "minimum" : 1,
+  "maximum" : 3650,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "notification.sources",
+  "label" : "Sources of notifications",
+  "description" : "Parts of the application that may notify users. Users can opt out of what is allowed here.",
+  "type" : "MULTI_CHOICE",
+  "default" : [ "COURSE", "CHAPTER", "CONTENT", "MEDIA", "GAMIFICATION", "REWARD", "SKILL", "FLASHCARD", "QUIZ", "TUTOR", "PROGRAMMING" ],
+  "options" : [ "COURSE", "CHAPTER", "CONTENT", "MEDIA", "GAMIFICATION", "REWARD", "SKILL", "FLASHCARD", "QUIZ", "TUTOR", "PROGRAMMING" ],
+  "perCourse" : true,
+  "globalOffWins" : false
+}, {
+  "key" : "programming.builds.internet",
+  "label" : "Builds may use the internet",
+  "description" : "Course administrators may allow it per exercise. Works only if the deployment permits it as well.",
+  "type" : "BOOLEAN",
+  "default" : false,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "programming.builds.log_days",
+  "label" : "Keep build logs (days)",
+  "description" : "Older logs are deleted. Results stay.",
+  "type" : "INTEGER",
+  "default" : 180,
+  "minimum" : 1,
+  "maximum" : 3650,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "programming.builds.max_cpu",
+  "label" : "Most CPU of a build (thousandths of a core)",
+  "description" : "Limit that an exercise can request.",
+  "type" : "INTEGER",
+  "default" : 4000,
+  "minimum" : 100,
+  "maximum" : 64000,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "programming.builds.max_memory",
+  "label" : "Most memory of a build (MiB)",
+  "description" : "Limit that an exercise can request.",
+  "type" : "INTEGER",
+  "default" : 4096,
+  "minimum" : 64,
+  "maximum" : 65536,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "programming.builds.max_seconds",
+  "label" : "Longest build (seconds)",
+  "description" : "Limit for all phases of a build together.",
+  "type" : "INTEGER",
+  "default" : 600,
+  "minimum" : 10,
+  "maximum" : 3600,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "programming.enabled",
+  "label" : "Programming exercises",
+  "description" : "Course administrators can create programming exercises.",
+  "type" : "BOOLEAN",
+  "default" : true,
+  "perCourse" : true,
+  "globalOffWins" : true
+}, {
+  "key" : "programming.ide.enabled",
+  "label" : "Browser IDE",
+  "description" : "Students can open programming exercises in EduIDE, if this installation has one.",
+  "type" : "BOOLEAN",
+  "default" : true,
+  "perCourse" : true,
+  "globalOffWins" : true
+}, {
+  "key" : "programming.languages",
+  "label" : "Languages",
+  "description" : "Ids of the language templates to offer, separated by commas. Empty offers all.",
+  "type" : "TEXT",
+  "default" : "",
+  "maxLength" : 10000,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "quiz.client-reported-results.enabled",
+  "label" : "Accept results judged by the browser",
+  "description" : "Students' browsers may report which questions were answered correctly, which students can fake. Only has an effect where quizzes are not corrected on the server.",
+  "type" : "BOOLEAN",
+  "default" : false,
+  "perCourse" : true,
+  "globalOffWins" : true
+}, {
+  "key" : "quiz.correction.show-solutions",
+  "label" : "Show solutions after a quiz",
+  "description" : "The correction of a quiz contains the solutions. Otherwise students only learn which answers were right.",
+  "type" : "BOOLEAN",
+  "default" : true,
+  "perCourse" : true,
+  "globalOffWins" : false
+}, {
+  "key" : "quiz.server-side-correction.enabled",
+  "label" : "Correct quizzes on the server",
+  "description" : "Students receive quiz questions without the solutions, and the server corrects their answers.",
+  "type" : "BOOLEAN",
+  "default" : true,
+  "perCourse" : true,
+  "globalOffWins" : false
+}, {
+  "key" : "reward.enabled",
+  "label" : "Reward scores",
+  "description" : "Health, fitness, growth, strength and power, and the scoreboard. While this is off nothing is calculated; existing scores are kept.",
+  "type" : "BOOLEAN",
+  "default" : true,
+  "perCourse" : true,
+  "globalOffWins" : true
+}, {
+  "key" : "reward.fitness.decrease-per-day",
+  "label" : "Fitness: loss per late day",
+  "description" : "How strongly mistakes in the last attempt and days since a repetition was due lower the fitness while a content is due for repetition.",
+  "type" : "DECIMAL",
+  "default" : 2.0,
+  "minimum" : 0.0,
+  "maximum" : 100.0,
+  "perCourse" : true,
+  "globalOffWins" : false
+}, {
+  "key" : "reward.fitness.max-decrease-per-day",
+  "label" : "Fitness: largest loss per day",
+  "description" : "Points of fitness a user can lose in one day (0 to 100).",
+  "type" : "DECIMAL",
+  "default" : 20.0,
+  "minimum" : 0.0,
+  "maximum" : 100.0,
+  "perCourse" : true,
+  "globalOffWins" : false
+}, {
+  "key" : "reward.health.decrease-per-day",
+  "label" : "Health: loss per late day",
+  "description" : "Points of health lost every day, for each content that is not done and each day since its suggested date.",
+  "type" : "DECIMAL",
+  "default" : 0.5,
+  "minimum" : 0.0,
+  "maximum" : 100.0,
+  "perCourse" : true,
+  "globalOffWins" : false
+}, {
+  "key" : "reward.health.max-decrease-per-day",
+  "label" : "Health: largest loss per day",
+  "description" : "Points of health a user can lose in one day (0 to 100).",
+  "type" : "DECIMAL",
+  "default" : 20.0,
+  "minimum" : 0.0,
+  "maximum" : 100.0,
+  "perCourse" : true,
+  "globalOffWins" : false
+}, {
+  "key" : "reward.power.health-fitness-bonus",
+  "label" : "Power: bonus for health and fitness",
+  "description" : "Share of growth and strength added to the power for full health, and again for full fitness. 0.1 adds up to 20 percent.",
+  "type" : "DECIMAL",
+  "default" : 0.1,
+  "minimum" : 0.0,
+  "maximum" : 10.0,
+  "perCourse" : true,
+  "globalOffWins" : false
+}, {
+  "key" : "reward.scoreboard.enabled",
+  "label" : "Scoreboard",
+  "description" : "Whether members of a course can compare their power scores.",
+  "type" : "BOOLEAN",
+  "default" : true,
+  "perCourse" : true,
+  "globalOffWins" : true
+}, {
+  "key" : "skilllevel.correct-from",
+  "label" : "Correct from",
+  "description" : "How much of an item has to be right (0 to 1) to count as a right answer when the skill level is estimated.",
+  "type" : "DECIMAL",
+  "default" : 0.75,
+  "minimum" : 0.0,
+  "maximum" : 1.0,
+  "perCourse" : true,
+  "globalOffWins" : false
+}, {
+  "key" : "user.default-gamification",
+  "label" : "Gamification until users choose themselves",
+  "description" : "How gamification behaves for everybody, new or not, until they choose themselves.",
+  "type" : "CHOICE",
+  "default" : "ADAPTIVE_GAMIFICATION_ENABLED",
+  "options" : [ "GAMIFICATION_ENABLED", "ADAPTIVE_GAMIFICATION_ENABLED", "ALL_GAMIFICATION_DISABLED" ],
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "user.default-notifications-gamification",
+  "label" : "Gamification notifications until users choose themselves",
+  "description" : "Whether users who skipped the player type survey are reminded of it until they choose themselves.",
+  "type" : "BOOLEAN",
+  "default" : true,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "user.default-notifications-lecture",
+  "label" : "Lecture notifications until users choose themselves",
+  "description" : "Whether users are notified about new contents of their courses until they choose themselves.",
+  "type" : "BOOLEAN",
+  "default" : true,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "user.missing-accounts.enabled",
+  "label" : "Delete data of missing accounts",
+  "description" : "Whether the data of users is deleted some time after their account has disappeared from Keycloak.",
+  "type" : "BOOLEAN",
+  "default" : true,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "user.missing-accounts.keep-days",
+  "label" : "Days until the data of a missing account is deleted",
+  "description" : "If the account comes back before that, everything is still there. 0 deletes the data the next night.",
+  "type" : "INTEGER",
+  "default" : 30,
+  "minimum" : 0,
+  "maximum" : 3650,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "user.missing-accounts.limit-percent",
+  "label" : "Missing accounts in one night, in percent",
+  "description" : "If more accounts than this disappear at once, and more than 10, the user directory is probably out of order: nothing is deleted then. Raise it for a night after removing many accounts on purpose; 100 means no limit.",
+  "type" : "INTEGER",
+  "default" : 10,
+  "minimum" : 1,
+  "maximum" : 100,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "user.self-deletion",
+  "label" : "Users may delete their account",
+  "description" : "Lets users delete their account with all data in their settings, at once. While this is off, they have to ask an administrator.",
+  "type" : "BOOLEAN",
+  "default" : false,
+  "perCourse" : false,
+  "globalOffWins" : false
+} ]

@@ -1,0 +1,52 @@
+extend type Mutation {
+  """
+  Send the message from the user in the AI ChatBot
+  The message gets preprocessed to be categorized after which a different answer service/logic will be used.
+  """
+  sendMessage(userInput: String!, courseId: UUID): LectureQuestionResponse!
+  """
+  Generates a hint for a quiz question from the material of its course. The hint does not contain the solution.
+  Students get one only while the quiz is open to them and, if its questions are drawn at random, for the questions they got.
+  """
+  generateHint(questionId: UUID!): HintResponse!
+}
+
+extend type Subscription {
+  """
+  Subscribe to newly generated proactive feedback for the current user.
+  Emits feedback automatically when an assignment is completed.
+  """
+  proactiveFeedbackAdded(userId: UUID!): ProactiveFeedback!
+}
+
+type LectureQuestionResponse {
+  answer: String!
+  sources: [Source!]!
+}
+
+interface Source {
+  mediaRecordId: UUID!
+}
+
+type DocumentSource implements Source {
+  mediaRecordId: UUID!
+  page: Int!
+}
+
+type VideoSource implements Source {
+  mediaRecordId: UUID!
+  startTime: Float!
+}
+
+type HintResponse {
+  hint: String!
+}
+
+type ProactiveFeedback {
+  id: UUID!
+  assessmentId: UUID!
+  feedbackText: String!
+  correctness: Float!
+  success: Boolean!
+  createdAt: DateTime!
+}

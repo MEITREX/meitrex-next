@@ -1,0 +1,30 @@
+# Database, object storage and sign-in exist already; access through a Gateway.
+hosts: {app: learn.example.org}
+secrets: {existingSecret: meitrex-credentials}
+postgres:
+  enabled: false
+  external: {host: db.example.org, sslMode: verify-full, existingSecret: meitrex-db}
+rustfs:
+  enabled: false
+  external: {endpoint: "https://s3.example.org", region: eu-central-1, existingSecret: meitrex-s3}
+  bucketPrefix: meitrex-
+keycloak:
+  enabled: false
+  realm: university
+  external: {url: "https://sso.example.org/", clientId: meitrex, coreClientId: meitrex-core, existingSecret: meitrex-sso}
+programming:
+  tokenKey: {existingSecret: meitrex-git}
+  buildAgent: {createNamespace: false, namespace: student-builds}
+ai: {enabled: true, baseUrl: "https://llm.example.org/v1", existingSecret: meitrex-ai, models: {chat: chat}}
+ingress: {enabled: false}
+gateway:
+  enabled: true
+  parentRefs: [{name: public, namespace: gateways, sectionName: https}]
+networkPolicy:
+  allowAllIngress: true
+  external:
+    storage: [{ipBlock: {cidr: 192.0.2.0/24}}]
+    postgres: [{ipBlock: {cidr: 192.0.2.10/32}}]
+    keycloak: [{ipBlock: {cidr: 192.0.2.11/32}}]
+    ai: [{ipBlock: {cidr: 192.0.2.12/32}}]
+    kubernetesApi: [{ipBlock: {cidr: 192.0.2.1/32}}]

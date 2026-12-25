@@ -1,0 +1,114 @@
+extend type AssessmentSemanticSearchResult {
+  """The assessment this search result is referencing."""
+  assessment: Assessment! @skipcodegen
+}
+
+extend type FlashcardSet {
+  """The content this FlashcardSet belongs to."""
+  content: Content @skipcodegen
+}
+
+extend type Quiz {
+  """The content this quiz belongs to."""
+  content: Content @skipcodegen
+}
+
+extend type Assignment {
+  """The content this assignment belongs to."""
+  content: Content @skipcodegen
+}
+
+extend type Course {
+  """
+  Suggests content of the course which the current user should
+  learn next (both new content and content to repeat).
+  """
+  suggestions(
+    """The amount of suggestions to generate in total."""
+    amount: Int!
+    """
+    Only suggestions for these skill types will be generated.
+    If no skill types are given, suggestions for all skill types will be generated,
+    also containing suggestions for media content (which do not have a skill type).
+    """
+    skillTypes: [SkillType!]! = []
+  ): [Suggestion!]! @skipcodegen
+  """The progress of the current user in this course."""
+  userProgress: CompositeProgressInformation! @skipcodegen
+  skills: [Skill!]! @skipcodegen
+}
+
+extend type Chapter {
+  """Contents of this chapter."""
+  contents: [Content!]! @skipcodegen
+  """Contents of this chapter which are not in any section."""
+  contentsWithNoSection: [Content!]! @skipcodegen
+  """Sections of this chapter."""
+  sections: [Section!]! @skipcodegen
+  """
+  The skill types which are achievable in this chapter.
+  A skill type is achievable if there is at least one assessment in this chapter with this skill type.
+  """
+  achievableSkillTypes: [SkillType]! @skipcodegen
+  """The progress of the current user in this chapter."""
+  userProgress: CompositeProgressInformation! @skipcodegen
+  skills: [Skill]! @skipcodegen
+}
+
+extend type Mutation {
+  """Creates a new section in a chapter."""
+  createSection(input: CreateSectionInput!): Section!
+  """
+  Puts the sections of a chapter in the given order. The list must contain every section of the chapter exactly once.
+  🔒 The user must have admin access to the course of the chapter to perform this action.
+  """
+  updateSectionOrder(chapterId: UUID!, sectionIds: [UUID!]!): Chapter!
+}
+
+extend type Flashcard {
+  item: Item! @skipcodegen
+}
+
+extend type MediaRecord {
+  """
+  Returns the contents this media record is linked to. If the user does not have access to a particular
+  content, null will be returned in its place.
+  """
+  contents: [Content]! @skipcodegen
+}
+
+extend type MultipleChoiceQuestion {
+  item: Item! @skipcodegen
+}
+
+extend type ClozeQuestion {
+  item: Item! @skipcodegen
+}
+
+extend type AssociationQuestion {
+  item: Item! @skipcodegen
+}
+
+extend type ExactAnswerQuestion {
+  item: Item! @skipcodegen
+}
+
+extend type NumericQuestion {
+  item: Item! @skipcodegen
+}
+
+extend type SelfAssessmentQuestion {
+  item: Item! @skipcodegen
+}
+
+extend type RewardLogItem {
+  associatedContents: [Content]! @skipcodegen
+}
+
+extend type SkillLevelLogItem {
+  associatedContents: [Content]! @skipcodegen
+}
+
+extend type Task {
+  item: Item! @skipcodegen
+}

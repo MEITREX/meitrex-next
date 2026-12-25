@@ -1,0 +1,49 @@
+extend type QuizAssessment {
+  """
+  The quiz of the assessment.
+  If this is null the system is in an inconsistent state and the assessment should be deleted.
+  """
+  quiz: Quiz @skipcodegen
+}
+
+extend type Mutation {
+  """
+  Creates a new quiz assessment and a new, linked quiz with the given properties.
+  """
+  createQuizAssessment(assessmentInput: CreateAssessmentInput!, quizInput: CreateQuizInput!): QuizAssessment!
+}
+
+extend type QuizMutation {
+  """
+  Add a multiple choice question to the quiz questions, at the end of the list.
+  """
+  addMultipleChoiceQuestion(questionInput: CreateMultipleChoiceQuestionInputWithoutItem!, assessmentId: UUID!, item: CreateItemInput!): QuizOutput!
+  """Update a multiple choice question in the quiz questions."""
+  updateMultipleChoiceQuestion(questionInput: UpdateMultipleChoiceQuestionInput!, assessmentId: UUID!, item: ItemInput!): QuizOutput!
+  """Add a cloze question to the quiz questions, at the end of the list."""
+  addClozeQuestion(questionInput: CreateClozeQuestionInputWithoutItem!, assessmentId: UUID!, item: CreateItemInput!): QuizOutput!
+  """Update a cloze question in the quiz questions."""
+  updateClozeQuestion(questionInput: UpdateClozeQuestionInput!, assessmentId: UUID!, item: ItemInput!): QuizOutput!
+  """
+  Add an association question to the quiz questions, at the end of the list.
+  """
+  addAssociationQuestion(questionInput: CreateAssociationQuestionInputWithoutItem!, assessmentId: UUID!, item: CreateItemInput!): QuizOutput!
+  """Update an association question in the quiz questions."""
+  updateAssociationQuestion(questionInput: UpdateAssociationQuestionInput!, assessmentId: UUID!, item: ItemInput!): QuizOutput!
+  """
+  Add an free text question with exact answer to the quiz questions, at the end of the list.
+  """
+  addExactAnswerQuestion(questionInput: CreateExactAnswerQuestionInputWithoutItem!, assessmentId: UUID!, item: CreateItemInput!): QuizOutput!
+  """Update an free text question with exact answer in the quiz questions."""
+  updateExactAnswerQuestion(questionInput: UpdateExactAnswerQuestionInput!, assessmentId: UUID!, item: ItemInput!): QuizOutput!
+  """Add a numeric question to the quiz questions, at the end of the list."""
+  addNumericQuestion(questionInput: CreateNumericQuestionInputWithoutItem!, assessmentId: UUID!, item: CreateItemInput!): QuizOutput!
+  """Update a numeric question in the quiz questions."""
+  updateNumericQuestion(questionInput: UpdateNumericQuestionInput!, assessmentId: UUID!, item: ItemInput!): QuizOutput!
+  """
+  Add a self assessment question to the quiz questions, at the end of the list.
+  """
+  addSelfAssessmentQuestion(questionInput: CreateSelfAssessmentQuestionInputWithoutItem!, assessmentId: UUID!, item: CreateItemInput!): QuizOutput!
+  """Update a self assessment question in the quiz questions."""
+  updateSelfAssessmentQuestion(questionInput: UpdateSelfAssessmentQuestionInput!, assessmentId: UUID!, item: ItemInput!): QuizOutput!
+}

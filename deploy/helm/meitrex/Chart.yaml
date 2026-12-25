@@ -1,0 +1,13 @@
+apiVersion: v2
+name: meitrex
+description: The MEITREX e-learning platform with database, object storage and sign-in
+type: application
+# Placeholders. The release workflow sets both from the git tag, so a checkout has no images of its own:
+# name a release with --set image.tag=<version>.
+version: 0.0.0
+appVersion: "0.0.0"
+kubeVersion: ">=1.31.0-0"
+home: https://github.com/MEITREX
+sources:
+  - https://github.com/MEITREX
+keywords: [e-learning, education]

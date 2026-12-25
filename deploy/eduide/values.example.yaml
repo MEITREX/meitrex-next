@@ -1,0 +1,74 @@
+# Values for the chart oci://ghcr.io/eduide/charts/eduide (3.x) that make an EduIDE installation work with MEITREX.
+# What matters for MEITREX is marked; the rest is EduIDE's own example. Guide: README.md
+
+x-hosts: &hosts
+  service: eduide.example.org
+  instance: instance.eduide.example.org
+  webview: webview.instance.eduide.example.org
+
+x-gateway: &gateway
+  name: eduide
+  namespace: eduide
+  sectionName: ""
+  port: 443
+
+gateway:
+  create: true
+  className: envoy
+
+certManager:
+  issuerRef: {name: letsencrypt, kind: ClusterIssuer}
+
+# MEITREX: clone URLs carry a token that opens one repository of one student. Without this, EduIDE refuses them.
+templateDefaults:
+  gitUriAllowCredentials: true
+
+# MEITREX: the standalone editions. The others contain the Artemis extension, which asks for an Artemis sign-in.
+# The names are the ones in programming.eduide.templates of the MEITREX chart.
+templates:
+  java-25-standalone:
+    pool: {minIdle: 1, maxInstances: 20}
+  python-standalone:
+    pool: {minIdle: 1, maxInstances: 20}
+
+eduide-control-plane:
+  config:
+    deployment: meitrex
+    hosts: *hosts
+    gateway: *gateway
+    oidc:
+      # MEITREX: the same realm, so that students are signed in already
+      issuerURL: https://learn.example.org/keycloak/realms/meitrex
+      clientIDs: [eduide]
+      gatewayClientID: eduide-gateway
+    # MEITREX: the host in hosts.app of the MEITREX chart
+    allowedHosts: [learn.example.org]
+    workspaces: {storageClassName: standard}
+  oidc:
+    clientSecretName: eduide-oidc
+  # MEITREX: only if learn.example.org resolves to a private address inside the cluster. This list replaces EduIDE's
+  # default rules, so it repeats them and adds one address.
+  # networkPolicy:
+  #   sessionEgress:
+  #     - ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
+  #       to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}}]
+  #     - to:
+  #         - ipBlock:
+  #             cidr: 0.0.0.0/0
+  #             except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 100.64.0.0/10]
+  #     - ports: [{protocol: TCP, port: 443}]
+  #       to: [{ipBlock: {cidr: 10.20.30.40/32}}]
+
+eduide-landing-page:
+  host: eduide.example.org
+  gateway: *gateway
+  # the chart asks for both; an address or a text ("markdown")
+  legal:
+    imprint: {url: https://www.example.org/imprint}
+    privacy: {url: https://www.example.org/privacy}
+  config:
+    title: MEITREX IDE
+    keycloak:
+      url: https://learn.example.org/keycloak
+      realm: meitrex
+      clientId: eduide

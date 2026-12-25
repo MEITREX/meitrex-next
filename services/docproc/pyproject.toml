@@ -1,0 +1,69 @@
+[project]
+name = "meitrex-docproc"
+version = "0.1.0"
+description = "Document and media worker of MEITREX: presigned URLs in, NDJSON out"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi>=0.168.4",
+    "httpx>=0.29.0",
+    "numpy>=2.5.5",
+    "olefile>=0.47",
+    "opencv-python-headless>=5.1.0.95",
+    "pillow>=13.0.0",
+    "prometheus-client>=0.27.0",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.4",
+    "pypdfium2>=5.16.0",
+    "python-pptx>=1.0.2",
+    "structlog>=26.1.0",
+    "uvicorn>=0.58.0",
+]
+
+[dependency-groups]
+dev = [
+    "pyright[nodejs]>=1.1.414",
+    "pytest>=9.2.0",
+    "pytest-xdist>=3.9.0",
+    "ruff>=0.17.8",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/meitrex_docproc"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["ASYNC", "B", "C4", "E", "F", "I", "N", "PT", "PTH", "RET", "RUF", "S", "SIM", "UP", "W"]
+ignore = [
+    "RUF001", # typographic characters are intended
+    "S603",   # child processes are the point of this service; argv is never built from request text
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]
+
+[tool.pyright]
+include = ["src", "tests"]
+pythonVersion = "3.13"
+typeCheckingMode = "strict"
+# cv2, pypdfium2, python-pptx and olefile are only partly typed.
+reportMissingTypeStubs = false
+reportUnknownArgumentType = false
+reportUnknownMemberType = false
+reportUnknownVariableType = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+    "office: needs LibreOffice (runs in the image)",
+    "media: needs ffmpeg with libopus (runs in the image)",
+]

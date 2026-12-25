@@ -1,0 +1,24 @@
+type NotificationData {
+  id: UUID!
+  title: String!
+  description: String!
+  href: String!
+  createdAt: DateTime!
+  read: Boolean!
+}
+
+extend type Query {
+  notifications(userId: UUID!): [NotificationData!]!
+  countUnread(userId: UUID!): Int!
+}
+
+extend type Subscription {
+  notificationAdded(userId: UUID!): NotificationData!
+}
+
+extend type Mutation {
+  markAllRead(userId: UUID!): Int!
+  markOneRead(userId: UUID!, notificationId: UUID!): Int!
+  deleteOneNotification(userId: UUID!, notificationId: UUID!): Int!
+  deleteAllNotifications(userId: UUID!): Int!
+}

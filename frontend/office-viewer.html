@@ -1,0 +1,18 @@
+<!doctype html>
+<!--
+  The sandbox in which Office files are drawn, see docs/design/office-viewer.md. It is
+  framed with sandbox="allow-scripts" and nothing else, and has a policy of its
+  own without any network access.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Office document</title>
+  </head>
+  <body>
+    <div id="document"></div>
+    <script type="module" src="/components/office/frame/main.ts"></script>
+  </body>
+</html>

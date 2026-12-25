@@ -1,0 +1,333 @@
+extend type Mutation {
+  """
+  Modify a quiz.
+  🔒 The user must be an admin the course the quiz is in to perform this action.
+  """
+  mutateQuiz(assessmentId: UUID!): QuizMutation!
+  """Delete a quiz together with its content."""
+  deleteQuiz(assessmentId: UUID!): UUID! @deprecated(reason: "Use mutateContent.deleteContent, which has the same effect.")
+  """
+  Log that a quiz is completed, with a result judged by the client.
+  Refused for students, except where the setting `quiz.server-side-correction.enabled` is off and
+  `quiz.client-reported-results.enabled` is on. Use `submitQuizAnswers` instead.
+  Students must have the content unlocked and, in a RANDOM quiz, may only answer `Quiz.selectedQuestions`.
+  🔒 The user must be enrolled in the course the quiz is in to perform this action.
+  """
+  logQuizCompleted(input: QuizCompletedInput!): QuizCompletionFeedback!
+}
+
+type QuizMutation {
+  """Id of the quiz to modify."""
+  assessmentId: UUID!
+  """
+  Removes the question with the given number from the quiz.
+  This will also update the numbers of the following questions.
+  """
+  removeQuestion(number: Int! @Positive): Quiz!
+  """Switch the position of two questions with the given numbers."""
+  switchQuestions(firstNumber: Int! @Positive, secondNumber: Int! @Positive): Quiz!
+  """
+  Set the threshold of the quiz, i.e., how many questions the user has to answer correctly to pass the quiz.
+  """
+  setRequiredCorrectAnswers(requiredCorrectAnswers: Int! @PositiveOrZero): Quiz!
+  """Set the question pooling mode of the quiz."""
+  setQuestionPoolingMode(questionPoolingMode: QuestionPoolingMode!): Quiz!
+  """
+  Set the number of questions that are randomly selected from the list of questions.
+  Will only be considered if questionPoolingMode is RANDOM.
+  """
+  setNumberOfRandomlySelectedQuestions(numberOfRandomlySelectedQuestions: Int! @Positive): Quiz!
+}
+
+input CreateQuizInput {
+  """
+  Threshold of the quiz, i.e., how many questions the user has to answer correctly to pass the quiz.
+  
+  If this is greater than the number of questions, the behavior is the same
+  as if it was equal to the number of questions.
+  """
+  requiredCorrectAnswers: Int! @PositiveOrZero
+  """Question pooling mode of the quiz."""
+  questionPoolingMode: QuestionPoolingMode!
+  """
+  Number of questions that are randomly selected from the list of questions.
+  Should only be set if questionPoolingMode is RANDOM.
+  
+  If this is greater than the number of questions, the behavior is the same
+  as if it was equal to the number of questions.
+  
+  If this is null or not set, the behavior is the same as if it was equal to the number of questions.
+  """
+  numberOfRandomlySelectedQuestions: Int @Positive
+}
+
+input CreateMultipleChoiceQuestionInput {
+  """UUID of the question to update and the id of the corresponding item."""
+  itemId: UUID!
+  """
+  Number of the question, used for ordering.
+  This can be omitted, in which case a number, one higher than the highest number of the existing questions, will be used.
+  """
+  number: Int @Positive
+  """Text of the question, in SlateJS JSON format."""
+  text: JSON!
+  """List of answers."""
+  answers: [MultipleChoiceAnswerInput!]! @ContainerSize(min: 2)
+  """Optional hint for the question, in SlateJS JSON format."""
+  hint: JSON
+}
+
+input UpdateMultipleChoiceQuestionInput {
+  """UUID of the question to update and the id of the corresponding item."""
+  itemId: UUID!
+  """Text of the question, in SlateJS JSON format."""
+  text: JSON!
+  """List of answers."""
+  answers: [MultipleChoiceAnswerInput!]!
+  """Optional hint for the question, in SlateJS JSON format."""
+  hint: JSON
+}
+
+input MultipleChoiceAnswerInput {
+  """Text of the answer, in SlateJS JSON format."""
+  answerText: JSON!
+  """Whether the answer is correct or not."""
+  correct: Boolean!
+  """
+  Feedback for when the user selects this answer, in SlateJS JSON format.
+  """
+  feedback: JSON
+}
+
+input CreateClozeQuestionInput {
+  """id of the corresponding item"""
+  itemId: UUID!
+  """
+  Number of the question, used for ordering.
+  This can be omitted, in which case a number, one higher than the highest number of the existing questions, will be used.
+  """
+  number: Int @Positive
+  """List of cloze elements."""
+  clozeElements: [ClozeElementInput!]! @ContainerSize(min: 1)
+  """List of additional wrong answers."""
+  additionalWrongAnswers: [String!]! = [] @ContainerSize(min: 0) @Size(max: 255)
+  """If true, the list of possible answers will be shown to the user."""
+  showBlanksList: Boolean! = true
+  """Optional hint for the question, in SlateJS JSON format."""
+  hint: JSON
+}
+
+input UpdateClozeQuestionInput {
+  """UUID of the question to update and the id of the corresponding item."""
+  itemId: UUID!
+  """List of cloze elements."""
+  clozeElements: [ClozeElementInput!]! @ContainerSize(min: 1)
+  """List of additional wrong answers."""
+  additionalWrongAnswers: [String!]! @ContainerSize(min: 0) @Size(max: 255)
+  """If true, the list of possible answers will be shown to the user."""
+  showBlanksList: Boolean! = true
+  """Optional hint for the question, in SlateJS JSON format."""
+  hint: JSON
+}
+
+input CreateClozeElementInput {
+  """Type of the element."""
+  type: ClozeElementType!
+  """Text of the element. Only used for TEXT type."""
+  text: JSON
+  """The correct answer for the blank. Only used for BLANK type."""
+  correctAnswer: String @Size(max: 255)
+  """
+  Feedback for the blank when the user selects a wrong answer, in SlateJS JSON format. Only used for BLANK type.
+  """
+  feedback: JSON
+}
+
+input ClozeElementInput {
+  """Type of the element."""
+  type: ClozeElementType!
+  """Text of the element. Only used for TEXT type."""
+  text: JSON
+  """The correct answer for the blank. Only used for BLANK type."""
+  correctAnswer: String @Size(max: 255)
+  """
+  Feedback for the blank when the user selects a wrong answer, in SlateJS JSON format. Only used for BLANK type.
+  """
+  feedback: JSON
+}
+
+input CreateAssociationQuestionInput {
+  """id of the corresponding item"""
+  itemId: UUID!
+  """
+  Number of the question, used for ordering.
+  This can be omitted, in which case a number, one higher than the highest number of the existing questions, will be used.
+  """
+  number: Int @Positive
+  """Text of the question, in SlateJS JSON format."""
+  text: JSON!
+  """List of associations."""
+  correctAssociations: [AssociationInput!]! @ContainerSize(min: 2)
+  """Optional hint for the question, in SlateJS JSON format."""
+  hint: JSON
+}
+
+input UpdateAssociationQuestionInput {
+  """UUID of the question to update and the id of the corresponding item."""
+  itemId: UUID!
+  """Text of the question, in SlateJS JSON format."""
+  text: JSON!
+  """List of associations."""
+  correctAssociations: [AssociationInput!]! @ContainerSize(min: 2)
+  """Optional hint for the question, in SlateJS JSON format."""
+  hint: JSON
+}
+
+input AssociationInput {
+  """id of the corresponding item"""
+  itemId: UUID
+  """Text of the left side of the association, in SlateJS JSON format."""
+  left: String! @Size(max: 255)
+  """Text of the right side of the association, in SlateJS JSON format."""
+  right: String! @Size(max: 255)
+  """
+  Feedback for the association when the user selects a wrong answer, in SlateJS JSON format.
+  """
+  feedback: JSON
+}
+
+input CreateAssociationInput {
+  """Text of the left side of the association, in SlateJS JSON format."""
+  left: String! @Size(max: 255)
+  """Text of the right side of the association, in SlateJS JSON format."""
+  right: String! @Size(max: 255)
+  """
+  Feedback for the association when the user selects a wrong answer, in SlateJS JSON format.
+  """
+  feedback: JSON
+}
+
+input CreateExactAnswerQuestionInput {
+  """id of the corresponding item"""
+  itemId: UUID
+  """
+  Number of the question, used for ordering.
+  This can be omitted, in which case a number, one higher than the highest number of the existing questions, will be used.
+  """
+  number: Int @Positive
+  """Text of the question, in SlateJS JSON format."""
+  text: JSON!
+  """
+  If the answer is case sensitive. If true, the answer is checked case sensitive.
+  """
+  caseSensitive: Boolean! = false
+  """A list of possible correct answers."""
+  correctAnswers: [String!]! @ContainerSize(min: 1) @Size(max: 255)
+  """
+  Feedback for the question when the user enters a wrong answer, in SlateJS JSON format.
+  """
+  feedback: JSON
+  """Optional hint for the question, in SlateJS JSON format."""
+  hint: JSON
+}
+
+input UpdateExactAnswerQuestionInput {
+  """UUID of the question to update and the id of the corresponding item."""
+  itemId: UUID!
+  """Text of the question, in SlateJS JSON format."""
+  text: JSON!
+  """A list of possible correct answers."""
+  correctAnswers: [String!]! @ContainerSize(min: 1)
+  """
+  If the answer is case sensitive. If true, the answer is checked case sensitive.
+  """
+  caseSensitive: Boolean! = false
+  """
+  Feedback for the question when the user enters a wrong answer, in SlateJS JSON format.
+  """
+  feedback: JSON
+  """Optional hint for the question, in SlateJS JSON format."""
+  hint: JSON
+}
+
+input CreateNumericQuestionInput {
+  """id of the corresponding item"""
+  itemId: UUID!
+  """
+  Number of the question, used for ordering.
+  This can be omitted, in which case a number, one higher than the highest number of the existing questions, will be used.
+  """
+  number: Int @Positive
+  """Text of the question, in SlateJS JSON format."""
+  text: JSON!
+  """The correct answer for the question."""
+  correctAnswer: Float!
+  """The allowed deviation from the correct answer."""
+  tolerance: Float! @Positive
+  """
+  Feedback for the question when the user enters a wrong answer, in SlateJS JSON format.
+  """
+  feedback: JSON
+  """Optional hint for the question, in SlateJS JSON format."""
+  hint: JSON
+}
+
+input UpdateNumericQuestionInput {
+  """UUID of the question to update and the id of the corresponding item."""
+  itemId: UUID!
+  """Text of the question, in SlateJS JSON format."""
+  text: JSON!
+  """The correct answer for the question."""
+  correctAnswer: Float!
+  """The allowed deviation from the correct answer."""
+  tolerance: Float! @Positive
+  """
+  Feedback for the question when the user enters a wrong answer, in SlateJS JSON format.
+  """
+  feedback: JSON
+  """Optional hint for the question, in SlateJS JSON format."""
+  hint: JSON
+}
+
+input CreateSelfAssessmentQuestionInput {
+  """id of the corresponding item"""
+  itemId: UUID!
+  """
+  Number of the question, used for ordering.
+  This can be omitted, in which case a number, one higher than the highest number of the existing questions, will be used.
+  """
+  number: Int @Positive
+  """Text of the question, in SlateJS JSON format."""
+  text: JSON!
+  """A possible correct answer to the question."""
+  solutionSuggestion: JSON!
+  """Optional hint for the question, in SlateJS JSON format."""
+  hint: JSON
+}
+
+input UpdateSelfAssessmentQuestionInput {
+  """UUID of the question to update and the id of the corresponding item."""
+  itemId: UUID!
+  """Text of the question, in SlateJS JSON format."""
+  text: JSON!
+  """A possible correct answer to the question."""
+  solutionSuggestion: JSON!
+  """Optional hint for the question, in SlateJS JSON format."""
+  hint: JSON
+}
+
+input QuizCompletedInput {
+  """ID of the quiz."""
+  quizId: UUID!
+  """List of questions that were answered in the quiz."""
+  completedQuestions: [QuestionCompletedInput!]!
+}
+
+input QuestionCompletedInput {
+  """ID of the question."""
+  questionId: UUID!
+  """true when question was answered correctly"""
+  correct: Boolean!
+  """true when a hint was used for the question"""
+  usedHint: Boolean!
+}

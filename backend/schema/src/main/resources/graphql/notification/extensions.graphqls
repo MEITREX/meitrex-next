@@ -1,0 +1,4 @@
+extend type UserInfo {
+  notifications: [NotificationData!]! @skipcodegen
+  notificationUnreadCount: Int! @skipcodegen
+}

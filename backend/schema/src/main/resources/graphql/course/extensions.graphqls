@@ -1,0 +1,21 @@
+extend type Section {
+  """The chapter this section is part of."""
+  chapter: Chapter! @skipcodegen
+}
+
+extend type ContentMetadata {
+  """The course this content belongs to."""
+  course: Course! @skipcodegen
+  """The chapter this content belongs to."""
+  chapter: Chapter! @skipcodegen
+}
+
+extend type UserInfo {
+  """
+  The course memberships of the user.
+  🔒 Of other users, only those in courses in which the current user is at least a tutor; the same holds for the next two.
+  """
+  courseMemberships: [CourseMembership!]! @skipcodegen
+  availableCourseMemberships: [CourseMembership!]! @skipcodegen
+  unavailableCourseMemberships: [CourseMembership!]! @skipcodegen
+}

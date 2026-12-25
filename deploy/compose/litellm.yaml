@@ -1,0 +1,15 @@
+# Maps the names MEITREX uses to models of a provider. As it stands, both go to one OpenAI-compatible server
+# (UPSTREAM_* in .env). Other providers: https://docs.litellm.ai/docs/providers
+model_list:
+  - model_name: chat
+    litellm_params:
+      model: os.environ/UPSTREAM_CHAT_MODEL
+      api_base: os.environ/UPSTREAM_BASE_URL
+      api_key: os.environ/UPSTREAM_API_KEY
+  - model_name: embedding
+    litellm_params:
+      model: os.environ/UPSTREAM_EMBEDDING_MODEL
+      api_base: os.environ/UPSTREAM_BASE_URL
+      api_key: os.environ/UPSTREAM_API_KEY
+litellm_settings:
+  telemetry: false

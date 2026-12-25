@@ -1,0 +1,13 @@
+extend type Grading {
+  """The user this grading belongs to."""
+  student: PublicUserInfo @skipcodegen
+}
+
+extend type CourseMembership {
+  """The user of this course membership."""
+  user: PublicUserInfo @skipcodegen
+}
+
+extend type ScoreboardItem {
+  user: PublicUserInfo @skipcodegen
+}

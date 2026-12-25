@@ -1,0 +1,4 @@
+# The smallest installation: a host name, and who may connect.
+hosts: {app: learn.example.org}
+networkPolicy:
+  ingressFrom: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ingress-nginx}}}]

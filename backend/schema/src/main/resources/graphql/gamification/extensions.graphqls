@@ -1,0 +1,4 @@
+extend type Course {
+  widgetRecommendations: [GamificationCategoryRecommendation!]! @skipcodegen
+  dailyQuests: QuestSet! @skipcodegen
+}
