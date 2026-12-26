@@ -1,5 +1,6 @@
 package de.unistuttgart.iste.meitrex.ai.tutor
 
+import de.unistuttgart.iste.meitrex.ai.AiProperties
 import de.unistuttgart.iste.meitrex.ai.AiSettings
 import de.unistuttgart.iste.meitrex.ai.ingestion.SourceStore
 import de.unistuttgart.iste.meitrex.ai.llm.AnswerSchema
@@ -14,7 +15,6 @@ import de.unistuttgart.iste.meitrex.ai.search.AccessibleSources
 import de.unistuttgart.iste.meitrex.generated.dto.CitationVerdict
 import de.unistuttgart.iste.meitrex.platform.settings.SettingsService
 import org.springframework.stereotype.Component
-import java.time.Duration
 
 /** Compares what an answer claims with the pages it cites. */
 @Component
@@ -25,6 +25,7 @@ class CitationVerifier(
     private val gateway: ModelGateway,
     private val models: Models,
     private val settings: SettingsService,
+    private val properties: AiProperties,
 ) {
     class Collected(val text: String, val citations: List<Citation>)
 
@@ -58,7 +59,7 @@ class CitationVerifier(
         val answer = try {
             gateway.structured(
                 ModelRole.VERIFIER, ChatRequest(listOf(Message.System(INSTRUCTIONS), Message.User(input)), temperature = 0.0), VERDICTS,
-                CallContext("citation-check", scope.user.id, scope.courseId), Duration.ofSeconds(45),
+                CallContext("citation-check", scope.user.id, scope.courseId), properties.timeouts.verify,
             )
         } catch (_: LlmException) {
             return citations

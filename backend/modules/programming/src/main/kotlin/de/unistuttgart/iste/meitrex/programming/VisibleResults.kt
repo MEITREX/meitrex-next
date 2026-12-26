@@ -42,6 +42,7 @@ class VisibleResults(
                     test.name, test.outcome == TestOutcome.PASSED,
                     test.message ?: when (test.outcome) {
                         TestOutcome.NOT_RUN -> "The test was not run."
+                        TestOutcome.HELD_BACK -> "This hidden test ran only for the hand-in that counts."
                         TestOutcome.DUPLICATE -> "The test reported more than one result."
                         else -> null
                     },

@@ -4,10 +4,12 @@ import { ChevronRight } from "@mui/icons-material";
 import { Button } from "@mui/material";
 import { useState } from "react";
 import { graphql, useFragment } from "react-relay";
-import { formatDate, formatNumber, shortSha } from "../format";
+import { formatDate, shortSha } from "../format";
 import { BuildState } from "./BuildState";
+import { pointsText } from "./points";
 import { CountsChip } from "./ResultPanel";
-import { SubmissionDetails } from "./SubmissionDetails";
+import { SubmissionDetails, versionOf } from "./SubmissionDetails";
+import { SuspicionMark } from "./Suspicions";
 
 const SHOWN_AT_FIRST = 10;
 
@@ -17,11 +19,13 @@ export function SubmissionList({
   countedId,
   totalCredits,
   forStaff = false,
+  isReleased,
 }: {
   _submissions: SubmissionListFragment$key;
   countedId: string | undefined;
   totalCredits: number;
   forStaff?: boolean;
+  isReleased?: boolean;
 }) {
   const submissions = useFragment(
     graphql`
@@ -36,8 +40,11 @@ export function SubmissionList({
           ...BuildStateFragment
         }
         result {
+          buildFailed
           credits
           maxCredits
+          unreleasedTests
+          suspicions
         }
       }
     `,
@@ -70,9 +77,14 @@ export function SubmissionList({
                   <BuildState _build={submission.build} />
                   {submission.result && (
                     <span className="whitespace-nowrap">
-                      {formatNumber(submission.result.credits)} of{" "}
-                      {formatNumber(submission.result.maxCredits)} points
+                      {pointsText(submission.result, totalCredits)}
                     </span>
+                  )}
+                  {forStaff && submission.result && (
+                    <SuspicionMark
+                      reasons={submission.result.suspicions}
+                      showsReasons={false}
+                    />
                   )}
                 </span>
                 <ChevronRight className="flex-none text-fg-muted" />
@@ -95,10 +107,11 @@ export function SubmissionList({
         {open && (
           <SubmissionDetails
             submissionId={open.id}
-            buildState={open.build.state}
+            version={versionOf(open)}
             totalCredits={totalCredits}
             isCounted={open.id === countedId}
             forStaff={forStaff}
+            isReleased={isReleased}
           />
         )}
       </AppDialog>

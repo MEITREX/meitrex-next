@@ -37,6 +37,7 @@ create table assignment.grading (
     date                timestamptz,
     achieved_credits    double precision, -- null if there are exercises, see item_grading
     reported            uuid,             -- fingerprint of the result last reported as progress
+    announced           uuid,             -- fingerprint of the points the student was last told about
     primary key (assessment_id, student_id)
 );
 create index on assignment.grading (student_id);

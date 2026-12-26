@@ -133,6 +133,7 @@ input CourseFilter {
   startDate: DateTimeFilter
   endDate: DateTimeFilter
   published: Boolean
+  startYear: IntFilter
   and: [CourseFilter!]
   or: [CourseFilter!]
   not: CourseFilter

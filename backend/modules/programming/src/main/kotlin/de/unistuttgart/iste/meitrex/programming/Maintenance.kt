@@ -6,6 +6,7 @@ import de.unistuttgart.iste.meitrex.programming.exercise.ExerciseService
 import de.unistuttgart.iste.meitrex.programming.exercise.PushService
 import de.unistuttgart.iste.meitrex.programming.git.GitStorage
 import de.unistuttgart.iste.meitrex.programming.git.RepositoryRemoval
+import de.unistuttgart.iste.meitrex.programming.grading.BuildLogs
 import de.unistuttgart.iste.meitrex.programming.grading.GradingService
 import org.slf4j.LoggerFactory
 import org.springframework.jdbc.core.simple.JdbcClient
@@ -23,6 +24,7 @@ class Maintenance(
     private val storage: GitStorage,
     private val removal: RepositoryRemoval,
     private val settings: SettingsService,
+    private val logs: BuildLogs,
     private val jdbc: JdbcClient,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
@@ -40,6 +42,7 @@ class Maintenance(
         attempt("record missed pushes") { pushes.recordMissed() }
         attempt("publish problem statements") { exercises.publishReleasedStatements() }
         attempt("announce new exercises") { exercises.announceNew() }
+        attempt("complete results") { grading.completeResults() }
         attempt("release results") { grading.releaseDueResults() }
     }
 
@@ -47,6 +50,7 @@ class Maintenance(
     fun nightly() {
         if (!isOn) return
         attempt("delete old logs") { deleteOldLogs() }
+        attempt("keep only recent logs per participation") { logs.keepNewest(settings.get(ProgrammingSettings.KEPT_LOGS)) }
         attempt("delete old tokens") { jdbc.sql("delete from programming.git_token where expires_at < now()").update() }
         // two weeks and more, because garbage collection keeps younger objects
         jdbc.sql("select distinct repository_id from programming.submission where pushed_at > now() - interval '20 days'").query(UUID::class.java).list().filterNotNull()

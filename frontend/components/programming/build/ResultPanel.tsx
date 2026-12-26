@@ -6,6 +6,8 @@ import { graphql, useFragment } from "react-relay";
 import { formatDate, formatNumber, plural, shortSha } from "../format";
 import { BuildLog } from "./BuildLog";
 import { BuildState, explain, isOpen } from "./BuildState";
+import { reachable } from "./points";
+import { SuspicionAlert, TamperNote } from "./Suspicions";
 import { TestList } from "./TestList";
 
 /** From this number on, one segment per test would be too narrow to see. */
@@ -17,12 +19,18 @@ export function ResultPanel({
   totalCredits,
   isCounted = false,
   forStaff = false,
+  isStaffCode = false,
+  isReleased = false,
   onAskTutor,
 }: {
   _submission: ResultPanelFragment$key;
   totalCredits: number;
   isCounted?: boolean;
   forStaff?: boolean;
+  /** Template or solution, not the work of a student. */
+  isStaffCode?: boolean;
+  /** Staff know it from the exercise, students see it in the result. */
+  isReleased?: boolean;
   onAskTutor?: (test: string) => void;
 }) {
   const submission = useFragment(
@@ -45,6 +53,7 @@ export function ResultPanel({
           maxCredits
           penalty
           unreleasedTests
+          suspicions
           log
           tests {
             testCase {
@@ -61,7 +70,9 @@ export function ResultPanel({
     _submission,
   );
   const { build, result } = submission;
-  const explanation = explain(build.state);
+  const explanation = explain(build.state, !!result && !result.buildFailed);
+  const ran = result?.tests.filter((t) => t.outcome !== "HELD_BACK") ?? [];
+  const max = result ? reachable(result, totalCredits) : 0;
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -88,22 +99,22 @@ export function ResultPanel({
           )}
         </Alert>
       )}
+      {forStaff && result && (
+        <SuspicionAlert reasons={result.suspicions} isStaffCode={isStaffCode} />
+      )}
 
       <Card muted as="section" aria-label="Summary">
-        {result && (
+        {result && (result.buildFailed || ran.length > 0) && (
           <div className="mb-3 grid gap-x-8 gap-y-4 sm:grid-cols-2">
             {!result.buildFailed && (
               <TestSummary
-                total={result.tests.length}
-                passed={
-                  result.tests.filter((t) => t.outcome === "PASSED").length
-                }
+                total={ran.length}
+                passed={ran.filter((t) => t.outcome === "PASSED").length}
               />
             )}
-            <PointSummary
-              credits={result.credits}
-              maxCredits={result.maxCredits}
-            />
+            {formatNumber(max) !== "0" && (
+              <PointSummary credits={result.credits} maxCredits={max} />
+            )}
           </div>
         )}
         {result && result.penalty > 0 && (
@@ -114,11 +125,14 @@ export function ResultPanel({
         {result && !result.buildFailed && result.unreleasedTests > 0 && (
           <p className="flex items-start gap-1.5 text-sm">
             <VisibilityOffOutlined fontSize="small" className="text-fg-muted" />
-            <span>
-              {plural(result.unreleasedTests, "more test")} ran already. The
-              results are shown after the due date and can give up to{" "}
-              {plural(totalCredits - result.maxCredits, "more point")}.
-            </span>
+            <Unreleased
+              count={result.unreleasedTests}
+              credits={totalCredits - result.maxCredits}
+              forStaff={forStaff}
+              isReleased={
+                isReleased || (!forStaff && ran.length < result.tests.length)
+              }
+            />
           </p>
         )}
         <p className="flex flex-wrap items-center gap-x-2 text-sm text-fg-muted">
@@ -134,11 +148,13 @@ export function ResultPanel({
           {isCounted && <CountsChip />}
         </p>
       </Card>
+      {forStaff && !isStaffCode && result && <TamperNote />}
 
       {result && !result.buildFailed && (
         <TestList
           tests={result.tests}
           forStaff={forStaff}
+          isReleased={isReleased || !forStaff}
           onAskTutor={onAskTutor}
         />
       )}
@@ -150,6 +166,46 @@ export function ResultPanel({
         />
       )}
     </div>
+  );
+}
+
+/** Tests that are not part of the points above. */
+function Unreleased({
+  count,
+  credits,
+  forStaff,
+  isReleased,
+}: {
+  count: number;
+  /** What they can give. */
+  credits: number;
+  forStaff: boolean;
+  /** Students see the names of hidden tests only after the release. */
+  isReleased: boolean;
+}) {
+  const points = credits > 0 && plural(credits, "more point");
+  const isOne = count === 1;
+  if (isReleased) {
+    return (
+      <span>
+        {plural(count, "hidden test")} {isOne ? "was" : "were"} left out here.
+        Hidden tests run only for the hand-in that counts.
+      </span>
+    );
+  }
+  return forStaff ? (
+    <span>
+      {plural(count, "hidden test")} did not run.{" "}
+      {isOne ? "It runs" : "They run"} when the results are released, for the
+      hand-in that counts
+      {points && `, and can give up to ${points}`}.
+    </span>
+  ) : (
+    <span>
+      {plural(count, "hidden test")} {isOne ? "counts" : "count"}, too. The{" "}
+      {isOne ? "result is" : "results are"} shown after the due date
+      {points && ` and can give up to ${points}`}.
+    </span>
   );
 }
 

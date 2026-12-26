@@ -154,7 +154,12 @@ class AchievementService(
 
     private fun complete(player: PlayerEntity, achievement: CatalogueAchievement, progress: AchievementProgressEntity) {
         progress.completedAt = OffsetDateTime.now()
-        if (!achievement.isSameInEveryCourse || players.isFirst(player, "achievement:${achievement.id}:${progress.tier}", courseId = null)) {
+        val isPaid = if (achievement.isSameInEveryCourse) {
+            players.isFirst(player, "achievement:${achievement.id}:${progress.tier}", courseId = null)
+        } else {
+            players.earnsIn(player, progress.courseId)
+        }
+        if (isPaid) {
             players.addCoins(player, settings.get(ACHIEVEMENT_COINS))
             players.addXp(player, XpCause.ACHIEVEMENT, progress.courseId)
         }

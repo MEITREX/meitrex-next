@@ -103,6 +103,8 @@ class AssignmentGradingEntity(
     var achievedCredits: Double? = null,
     /** Fingerprint of the result last reported as progress. */
     var reported: UUID? = null,
+    /** Fingerprint of the points the student was last told about. Null while there are none to see. */
+    var announced: UUID? = null,
 ) : WithId<GradingId> {
     /** By id of the subexercise, or of the exercise if it has none. */
     @ElementCollection

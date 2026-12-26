@@ -420,13 +420,30 @@ class FlashcardTest(
     }
 
     @Test
+    fun `a card practised early counts if it is due later in the same round`() {
+        val (first, second) = createCards("a", "b").ids
+        fun reported() = published.of<ContentProgressedEvent>().last().responses.associate { it.itemId to it.wasDue }
+        listOf(first, second).forEach { learn(it, true) }
+        learn(first, true)
+        jdbc.update("update flashcard.flashcard_progress set next_learn = now() - interval '1 minute'")
+        repeat(2) { learn(first, true) }
+        learn(second, true)
+        assertThat(published.of<ContentProgressedEvent>()).hasSize(2)
+        assertThat(reported()).isEqualTo(mapOf(first to true, second to true))
+    }
+
+    @Test
     fun `a script cannot report rounds without end`() {
         val card = createCards("a").ids.single()
         learn(card, true)
-        jdbc.update("update flashcard.flashcard_set_progress set rounds_of_day = ?", MAX_REPORTED_ROUNDS_PER_DAY - 1)
+        jdbc.update("update flashcard.flashcard_set_progress set rounds_of_day = ?", ROUNDS_PER_DAY.default - 1)
         repeat(3) { learn(card, true).reports(1.0, 1.0) }
         assertThat(published.of<ContentProgressedEvent>()).hasSize(2)
         jdbc.update("update flashcard.flashcard_set_progress set day = day - 1")
+        learn(card, true)
+        assertThat(published.of<ContentProgressedEvent>()).hasSize(3)
+        jdbc.update("update flashcard.flashcard_set_progress set rounds_of_day = 5")
+        settings.set(ROUNDS_PER_DAY.key, 5, null)
         learn(card, true)
         assertThat(published.of<ContentProgressedEvent>()).hasSize(3)
     }

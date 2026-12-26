@@ -4,8 +4,7 @@ import de.unistuttgart.iste.meitrex.assignment.UML_AUTO_POINTS_PROVISIONAL
 import de.unistuttgart.iste.meitrex.assignment.core.share
 import de.unistuttgart.iste.meitrex.contracts.content.ContentApi
 import de.unistuttgart.iste.meitrex.contracts.event.ContentProgressedEvent
-import de.unistuttgart.iste.meitrex.contracts.event.NotificationEvent
-import de.unistuttgart.iste.meitrex.contracts.event.ServerSource
+import de.unistuttgart.iste.meitrex.contracts.event.GradeNotifications
 import de.unistuttgart.iste.meitrex.platform.event.DomainEvents
 import de.unistuttgart.iste.meitrex.platform.persistence.getOrThrow
 import de.unistuttgart.iste.meitrex.platform.settings.SettingsService
@@ -37,9 +36,16 @@ class UmlGradingService(
             withheldComment = evaluation.withheld?.commentHtml,
             withheldReason = evaluation.withheld?.reason,
         )
+        val old = solution.feedback
         store(solution, exercise, feedback)
-        if (feedback.provisional) notify(solution.submission, exercise, "Provisional points for your UML exercise", "The points count once a tutor has confirmed them.")
-        else notifyGraded(solution.submission, exercise)
+        // a tutor may have asked for the evaluation once more
+        if (feedback.provisional) {
+            if (old?.points != feedback.points) notify(solution, exercise, "Provisional points", "The points count once a tutor has confirmed them.")
+        } else if (old == null || old.provisional) {
+            notify(solution, exercise, "Graded")
+        } else if (old.points != feedback.points) {
+            notify(solution, exercise, "Points changed")
+        }
     }
 
     /** The caller has locked the submission. */
@@ -55,8 +61,12 @@ class UmlGradingService(
                 withheldComment = old?.withheldComment, withheldReason = old?.withheldReason,
             ),
         )
-        val changed = old == null || old.provisional || old.points != points || old.comment != comment
-        if (changed) notifyGraded(solution.submission, exercise)
+        when {
+            old == null -> notify(solution, exercise, "Graded")
+            old.points != points -> notify(solution, exercise, "Points changed")
+            old.tutorId == null -> notify(solution, exercise, "Points confirmed")
+            old.comment != comment -> notify(solution, exercise, "New feedback")
+        }
     }
 
     /** Runs [change] on the points or the required percentage and reports progress of those whose result it changes. */
@@ -78,9 +88,9 @@ class UmlGradingService(
     )
 
     fun notifyFailure(solutionId: UUID) {
-        val submission = solutions.getOrThrow(solutionId).submission
+        val solution = solutions.getOrThrow(solutionId)
         notify(
-            submission, exercises.getOrThrow(submission.exerciseId), "UML evaluation failed",
+            solution, exercises.getOrThrow(solution.submission.exerciseId), "Evaluation failed",
             "Your diagram could not be evaluated. Try again, or ask a tutor.",
         )
     }
@@ -95,17 +105,13 @@ class UmlGradingService(
         }
     }
 
-    private fun notifyGraded(submission: UmlSubmissionEntity, exercise: UmlExerciseEntity) =
-        notify(submission, exercise, "UML exercise graded", "Your points and the feedback are available now.")
-
-    private fun notify(submission: UmlSubmissionEntity, exercise: UmlExerciseEntity, title: String, message: String) = events.publish(
-        NotificationEvent(
-            courseId = exercise.courseId,
-            userIds = listOf(submission.studentId),
-            serverSource = ServerSource.COURSE,
-            title = title + contents.contentsByIds(listOf(exercise.assessmentId)).firstOrNull()?.let { ": ${it.metadata.name}" }.orEmpty(),
-            link = "/courses/${exercise.courseId}/uml/${exercise.assessmentId}",
-            message = message,
-        ),
-    )
+    /** The newest one about an attempt counts. The link opens it, because the student may have started another one. */
+    private fun notify(solution: UmlSolutionEntity, exercise: UmlExerciseEntity, news: String, message: String = "") {
+        val name = contents.contentsByIds(listOf(exercise.assessmentId)).firstOrNull()?.metadata?.name ?: return
+        val link = "/courses/${exercise.courseId}/uml/${exercise.assessmentId}?attempt=${solution.id}"
+        events.publish(
+            GradeNotifications(exercise.courseId, exercise.assessmentId, name, link)
+                .notification(news, listOf(solution.submission.studentId), message, mergeKey = solution.id!!),
+        )
+    }
 }

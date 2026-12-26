@@ -118,7 +118,6 @@ abstract class GamificationTest {
         every { courseApi.chaptersByCourseId(courseId) } returns listOf(chapter(UUID.randomUUID(), 2), chapter(chapterId, 1))
         every { contentApi.contentsByIds(any()) } answers { contents.filter { it.id in firstArg<List<UUID>>() } }
         every { mediaApi.contentIdsByMediaRecordIds(any()) } answers { mediaLinks.filterKeys { it in firstArg<List<UUID>>() } }
-        every { mediaApi.mediaRecordsByIds(any()) } returns emptyList()
         every { userContentApi.contentsOfCourse(courseId, any()) } answers { contents }
         every { userContentApi.sectionsOfCourse(courseId, any()) } returns emptyList()
         every { skillLevelApi.skillLevels(any(), any()) } returns emptyMap()
@@ -208,6 +207,13 @@ abstract class GamificationTest {
         val id = UUID.randomUUID()
         val data = UserProgressData(student.id, id, emptyList(), isLearned = learned, isDueForReview = false)
         return MediaContent(id, metadata(name, ContentType.MEDIA), data, data, true, required)
+    }
+
+    /** The id of a file that belongs to a content of the course. */
+    fun file(): UUID {
+        val content = video()
+        contents += content
+        return UUID.randomUUID().also { mediaLinks[it] = listOf(content.id) }
     }
 
     fun attempt(success: Boolean, correctness: Double = if (success) 1.0 else 0.0, at: OffsetDateTime = OffsetDateTime.now()) =

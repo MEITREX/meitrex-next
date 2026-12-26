@@ -7,7 +7,9 @@ import { graphql, useFragment } from "react-relay";
 import { isOpen } from "../build/BuildState";
 import { BuildUpdates } from "../build/BuildUpdates";
 import { Markdown } from "../Markdown";
+import { useWhenPassed } from "../useDates";
 import { ExerciseBuildUpdates } from "./ExerciseBuildUpdates";
+import { isBuilding, releaseOf } from "./ReleaseNotice";
 import { Setup } from "./Setup";
 import { StudentTable } from "./StudentTable";
 import { TestCaseEditor } from "./TestCaseEditor";
@@ -39,13 +41,18 @@ export function StaffExercise({
         assignment {
           programmingExercise {
             problemStatement
+            releaseDate
+            dueDate
             ...SetupFragment
             ...TestCaseEditorFragment
             ...StudentTableFragment
             setup {
+              hiddenTests
               testCases {
                 id
                 active
+                heldBack
+                visibility
               }
               templateBuild {
                 id
@@ -63,8 +70,20 @@ export function StaffExercise({
               }
               participations {
                 id
+                dueDate
                 repository {
                   id
+                }
+                counted {
+                  id
+                  build {
+                    submissionId
+                    state
+                  }
+                  result {
+                    buildFailed
+                    unreleasedTests
+                  }
                 }
                 submissions(first: 1) {
                   id
@@ -85,14 +104,22 @@ export function StaffExercise({
   const setup = exercise.setup!;
   const [tab, setTab] = useState<TabName>("setup");
 
-  const studentsAreWaiting = setup.participations.some(({ submissions }) =>
-    submissions.some(({ build }) => isOpen(build.state)),
+  useWhenPassed(
+    [
+      exercise.releaseDate,
+      exercise.dueDate,
+      ...setup.participations.map(({ dueDate }) => dueDate),
+    ],
+    onChange,
   );
+  const isChanging =
+    setup.participations.some(isBuilding) ||
+    !!releaseOf(setup.participations, setup, exercise.dueDate)?.isRunning;
   useEffect(() => {
-    if (!studentsAreWaiting) return;
+    if (!isChanging) return;
     const timer = setInterval(onChange, POLL_MS);
     return () => clearInterval(timer);
-  }, [studentsAreWaiting, onChange]);
+  }, [isChanging, onChange]);
 
   const tabs: { name: TabName; label: string }[] = [
     { name: "setup", label: "Setup" },

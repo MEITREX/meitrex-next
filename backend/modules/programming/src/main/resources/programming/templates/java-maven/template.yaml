@@ -2,6 +2,7 @@ name: Java 25 (Maven)
 image: ghcr.io/meitrex/build-java:25
 eduideTemplate: java-25-standalone
 assignmentPaths: [src]
+hiddenTests: test/hidden
 timeoutSeconds: 180
 cpuMillis: 2000
 memoryMb: 1536

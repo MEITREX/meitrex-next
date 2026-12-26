@@ -141,6 +141,14 @@ create table media.forum_vote (
     primary key (post_id, user_id)
 );
 
+-- who was told of a post, so that nobody hears of it twice
+create table media.forum_notice (
+    post_id uuid not null references media.forum_post on delete cascade,
+    user_id uuid not null,
+    primary key (post_id, user_id)
+);
+create index on media.forum_notice (user_id);
+
 -- submission exercises
 
 create table media.submission_exercise (

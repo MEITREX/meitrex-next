@@ -19,6 +19,7 @@ import de.unistuttgart.iste.meitrex.platform.event.DomainEvents
 import de.unistuttgart.iste.meitrex.platform.persistence.getOrThrow
 import de.unistuttgart.iste.meitrex.platform.security.requireAccessToCourse
 import de.unistuttgart.iste.meitrex.platform.settings.SettingsService
+import de.unistuttgart.iste.meitrex.platform.settings.isReached
 import java.time.OffsetDateTime
 import java.util.UUID
 import org.springframework.jdbc.core.JdbcTemplate
@@ -142,13 +143,12 @@ class QuizCompletionService(
                returning rounds""",
             Int::class.java, quiz.id, userId,
         )!!
-        if (rounds > MAX_ROUNDS_PER_DAY) {
-            throw LimitReachedException("You have submitted this quiz $MAX_ROUNDS_PER_DAY times today. You can go on tomorrow.")
+        if (settings.isReached(SUBMISSIONS_PER_DAY, rounds.toLong() - 1)) {
+            throw LimitReachedException("You have submitted this quiz ${settings.get(SUBMISSIONS_PER_DAY)} times today. You can go on tomorrow.")
         }
     }
 
     private companion object {
-        const val MAX_ROUNDS_PER_DAY = 100
         const val KEPT_RESULTS = 20
     }
 }

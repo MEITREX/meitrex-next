@@ -1,4 +1,5 @@
 import type { GradingFormMutation } from "@/__generated__/GradingFormMutation.graphql";
+import type { GradingFormReloadQuery } from "@/__generated__/GradingFormReloadQuery.graphql";
 import { toRequestError, useRequest } from "@/src/request";
 import { StatusChip } from "@/components/assignment/shared/StatusChip";
 import { useUnsavedGuard } from "@/components/assignment/shared/useUnsavedGuard";
@@ -11,7 +12,7 @@ import {
 } from "@mui/material";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { graphql } from "react-relay";
+import { fetchQuery, graphql, useRelayEnvironment } from "react-relay";
 import {
   hasScores,
   maxPoints,
@@ -64,6 +65,25 @@ export function GradingForm({
     }
   `);
 
+  const environment = useRelayEnvironment();
+
+  /** Shows the new files beside the form, which keeps what was entered. */
+  const reloadFiles = () =>
+    fetchQuery<GradingFormReloadQuery>(
+      environment,
+      graphql`
+        query GradingFormReloadQuery($id: UUID!) {
+          submissionExerciseForLecturer(assessmentId: $id) {
+            ...HandInListFragment
+          }
+        }
+      `,
+      { id: assessmentId },
+    )
+      .toPromise()
+      // the message already asks to look at the files again
+      .catch(() => undefined);
+
   useEffect(() => onHasChanges(hasChanges), [hasChanges, onHasChanges]);
   useUnsavedGuard(hasChanges, "The points are not saved.");
 
@@ -89,6 +109,10 @@ export function GradingForm({
             assessmentId,
             courseId,
             status: newStatus,
+            // refused if the student has exchanged files in the meantime
+            fileIds: handIn.files
+              .filter(({ downloadUrl }) => downloadUrl)
+              .map(({ id }) => id),
             // null takes back what was entered before
             results: tasks.map(({ itemId }, index) => ({
               itemId,
@@ -116,7 +140,9 @@ export function GradingForm({
             : "Draft saved",
       );
     } catch (cause) {
-      setError(toRequestError(cause).message);
+      const { message, code } = toRequestError(cause);
+      if (code === "FILES_CHANGED") await reloadFiles();
+      setError(message);
     }
   }
 

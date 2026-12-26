@@ -42,8 +42,10 @@ class SettingsReferenceTest {
             (setting as? IntSetting)?.range?.last?.takeIf { it != Int.MAX_VALUE }
                 ?: (setting as? DecimalSetting)?.range?.endInclusive?.takeIf { it != Double.MAX_VALUE }
             ),
+        "zeroMeansNoLimit" to (setting as? IntSetting)?.zeroMeansNoLimit?.takeIf { it },
         "maxLength" to (setting as? TextSetting)?.maxLength,
         "perCourse" to setting.overridableInCourse,
+        "courseValueBySuperUserOnly" to setting.courseValueBySuperUserOnly.takeIf { it },
         "globalOffWins" to ((setting as? BooleanSetting)?.globalOffWins ?: false),
     ).filterValues { it != null }
 }

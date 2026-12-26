@@ -6,6 +6,7 @@ As a tutor you help students and grade. You see the whole course, but you don't 
 
 You start in the lecturer view, with the pages for tutors, such as **Submissions**. Select **Switch to student view** in the
 menu to see the courses as a student does; on a phone it is under **Profile**. Your browser remembers the choice.
+You can try out quests and achievements there, but in a course you teach they give you [no points or coins](../concepts/gamification.md#those-who-teach).
 
 **You don't find Submissions?** Then you are in the student view. Select **Switch to lecturer view**.
 
@@ -34,6 +35,9 @@ How it works is described where the exercises are:
 
 Several tutors can grade at the same time. Agree on who does what, for example by exercise or by the first letter of the
 name, so that nobody grades the same hand-in twice.
+
+Students get a notification when they can see a grade, and when their points change later. This is also so when you confirm the points
+of the AI. They hear nothing of drafts, or of a sheet that is only partly graded.
 
 ## Keep it to yourself
 

@@ -9,16 +9,15 @@ import java.io.OutputStream
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Duration
+import java.util.UUID
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 import kotlin.io.path.deleteIfExists
 import kotlin.io.path.outputStream
 
-internal const val MAX_LOG = 1024 * 1024
-private const val MAX_RESULTS = 25 * 1024 * 1024
-
 /** From here on an exit code means that a signal ended the program, or that a script calls its own results unusable. */
 private const val KILLED = 128
-private const val MAX_INPUT = 1024L * 1024 * 1024
 private val COLLECT_TIMEOUT = Duration.ofSeconds(30)
 private val RESULT_PATH = Regex("[A-Za-z0-9_*./-]+")
 
@@ -27,11 +26,31 @@ private val RESULT_PATH = Regex("[A-Za-z0-9_*./-]+")
 class BuildRunner(private val executor: BuildExecutor, private val properties: AgentProperties) {
     /** [onPhase] is told what is running; [onSandbox] receives the sandbox so that a cancelled build can be stopped. */
     fun run(job: BuildProtocol.Job, sources: Path, onPhase: (String) -> Unit, onSandbox: (Sandbox) -> Unit): BuildProtocol.Result {
+        val complete = build(job, sources, without = null, onPhase, onSandbox)
+        val directory = job.hiddenTests
+        if (directory == null || complete.outcome != BuildProtocol.Outcome.SUCCEEDED || !hasFilesBelow(directory, sources)) return complete
+
+        // an environment with a name of its own, because the first one may take a moment to go
+        val visible = build(job.copy(jobId = UUID.randomUUID()), sources, without = directory, onPhase, onSandbox)
+        val failedAnyway = complete.tests.filter { it.outcome != BuildProtocol.TestOutcome.PASSED }.map { it.name }.toSet()
+        if (visible.outcome != BuildProtocol.Outcome.SUCCEEDED || visible.tests.any { it.outcome != BuildProtocol.TestOutcome.PASSED && it.name !in failedAnyway }) {
+            val outcome = if (visible.outcome == BuildProtocol.Outcome.SUCCEEDED) BuildProtocol.Outcome.BUILD_FAILED else visible.outcome
+            return visible.copy(outcome = outcome, tests = emptyList()).withNote(
+                "The solution passes all tests together, but not without the directory $directory. That is how the code of students is built before the results " +
+                    "of hidden tests are shown. The other tests must not need anything in it, and at least one test must be outside of it.",
+            )
+        }
+        val names = visible.tests.map { it.name }.toSet()
+        val hidden = complete.tests.filter { it.name !in names }
+        return complete.copy(tests = visible.tests + hidden, hiddenTests = hidden.map { it.name }.distinct())
+    }
+
+    private fun build(job: BuildProtocol.Job, sources: Path, without: String?, onPhase: (String) -> Unit, onSandbox: (Sandbox) -> Unit): BuildProtocol.Result {
         if (job.network != BuildProtocol.Network.NONE && !properties.allowEgress) throw UnusableImageException("This agent does not allow builds to use the internet.")
         require(job.phases.flatMap { it.resultPaths }.all { RESULT_PATH.matches(it) && ".." !in it }) { "Unsafe result path" }
         val input = properties.temporaryFile("build-input", ".tar")
         try {
-            input.outputStream().use { writeInput(job, sources, it) }
+            input.outputStream().use { writeInput(job, sources, without, it) }
             onPhase("prepare")
             return executor.open(job, input).use { sandbox ->
                 onSandbox(sandbox)
@@ -60,7 +79,7 @@ class BuildRunner(private val executor: BuildExecutor, private val properties: A
     ): BuildProtocol.Result {
         for ((index, phase) in job.phases.withIndex()) {
             onPhase(phase.name)
-            val log = LimitedOutput(MAX_LOG)
+            val log = LimitedOutput(properties.maxLogKb * 1024)
             val start = System.nanoTime()
             val exitCode = sandbox.exec(listOf("sh", "/input/run/$index.sh"), log, log, remaining())
             done += BuildProtocol.PhaseResult(phase.name, exitCode, Duration.ofNanos(System.nanoTime() - start).toMillis(), log.text())
@@ -73,14 +92,16 @@ class BuildRunner(private val executor: BuildExecutor, private val properties: A
         }
 
         val results = collect(sandbox, job.phases.flatMap { it.resultPaths })
-        if (results.problem != null || results.tests.isEmpty()) return failed(done, results.problem ?: "No test results were found.")
+        if (results.problem != null || results.tests.isEmpty()) {
+            return failed(done, results.problem ?: "No test results were found.").copy(tooManyResults = results.tooMany)
+        }
         return BuildProtocol.Result(BuildProtocol.Outcome.SUCCEEDED, done, results.tests, results.truncated)
     }
 
-    private fun failed(done: List<BuildProtocol.PhaseResult>, reason: String?): BuildProtocol.Result {
-        val phases = if (reason == null) done else done.dropLast(1) + done.last().let { it.copy(log = it.log + "\n[$reason]\n") }
-        return BuildProtocol.Result(BuildProtocol.Outcome.BUILD_FAILED, phases, emptyList(), truncated = false)
-    }
+    private fun failed(done: List<BuildProtocol.PhaseResult>, reason: String?): BuildProtocol.Result =
+        BuildProtocol.Result(BuildProtocol.Outcome.BUILD_FAILED, done, emptyList(), truncated = false).let { if (reason == null) it else it.withNote(reason) }
+
+    private fun BuildProtocol.Result.withNote(note: String) = copy(phases = phases.dropLast(1) + phases.last().let { it.copy(log = it.log + "\n[$note]\n") })
 
     /** Nothing that a phase left running may touch the next phase or the results. */
     private fun stopLeftovers(sandbox: Sandbox) {
@@ -93,16 +114,20 @@ class BuildRunner(private val executor: BuildExecutor, private val properties: A
         if (paths.isEmpty()) return TestResults(emptyList(), truncated = false)
         val conditions = paths.joinToString(" -o ") { "-path './$it'" }
         // one file more than allowed, so that too many are noticed; a line break in a name would be read as two names
-        val archive = LimitedOutput(MAX_RESULTS)
+        val archive = LimitedOutput(properties.maxResultsMb * 1024 * 1024)
         sandbox.exec(
-            listOf("sh", "-c", "cd /workspace && find . -type f \\( $conditions \\) ! -path '*\n*' | sort | head -n ${MAX_FILES + 1} | tar -cf - -T -"),
+            listOf("sh", "-c", "cd /workspace && find . -type f \\( $conditions \\) ! -path '*\n*' | sort | head -n ${properties.maxResultFiles + 1} | tar -cf - -T -"),
             archive, LimitedOutput(0), COLLECT_TIMEOUT,
         )
-        return readResults(archive.bytes(), paths, archive.isTruncated)
+        return readResults(archive.bytes(), paths, archive.isTruncated, properties)
     }
 
+    private fun ZipEntry.isBelow(directory: String) = name.startsWith("$directory/")
+
+    private fun hasFilesBelow(directory: String, sources: Path) = ZipFile(sources.toFile()).use { zip -> zip.stream().anyMatch { it.isBelow(directory) } }
+
     /** `/input/work` is copied to the workspace by the first phase; `/input/run` has the scripts. Builds cannot change either. */
-    private fun writeInput(job: BuildProtocol.Job, sources: Path, target: OutputStream) = TarArchiveOutputStream(target).use { tar ->
+    private fun writeInput(job: BuildProtocol.Job, sources: Path, without: String?, target: OutputStream) = TarArchiveOutputStream(target).use { tar ->
         tar.setLongFileMode(TarArchiveOutputStream.LONGFILE_POSIX)
         tar.setBigNumberMode(TarArchiveOutputStream.BIGNUMBER_POSIX)
         val directories = mutableSetOf<String>()
@@ -130,10 +155,10 @@ class BuildRunner(private val executor: BuildExecutor, private val properties: A
         val buffer = properties.temporaryFile("build-file")
         try {
             ZipInputStream(Files.newInputStream(sources)).use { zip ->
-                generateSequence { zip.nextEntry }.filter { !it.isDirectory }.forEach { entry ->
+                generateSequence { zip.nextEntry }.filter { !it.isDirectory && (without == null || !it.isBelow(without)) }.forEach { entry ->
                     val size = buffer.outputStream().use { zip.copyTo(it) }
                     total += size
-                    check(total <= MAX_INPUT) { "The files of the build are too large" }
+                    check(total <= properties.workspaceMb * 1024L * 1024) { "The files of the build are too large" }
                     Files.newInputStream(buffer).use { add("work/${entry.name}", size, it) }
                 }
             }

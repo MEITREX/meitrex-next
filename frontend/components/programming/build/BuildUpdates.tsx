@@ -1,3 +1,4 @@
+import type { BuildState } from "@/__generated__/BuildStateFragment.graphql";
 import type { BuildUpdatesSubscription } from "@/__generated__/BuildUpdatesSubscription.graphql";
 import type { SubmissionDetailsQuery } from "@/__generated__/SubmissionDetailsQuery.graphql";
 import { onReconnect } from "@/src/RelayEnvironment";
@@ -12,6 +13,8 @@ import type {
   GraphQLSubscriptionConfig,
   RecordSourceSelectorProxy,
 } from "relay-runtime";
+import { SPREAD_MS } from "../useDates";
+import { isOpen } from "./BuildState";
 import { submissionDetailsQuery } from "./SubmissionDetails";
 
 const MIN_REFRESH_MS = 5_000;
@@ -94,21 +97,24 @@ export function BuildUpdates({
   ) : null;
 }
 
-/**
- * Puts the status from a subscription into its submission. Returns whether the
- * page has loaded this submission.
- */
+/** What the page knew of a build before a message about it. */
+export type Known = "nothing" | "open" | "finished";
+
+/** Puts the status from a subscription into its submission. */
 export function copyStatus(
   store: RecordSourceSelectorProxy,
   field: string,
   submissionId: string | undefined,
-) {
+): Known {
   const status = store.getRootField(field);
   const build =
     submissionId && store.get(submissionId)?.getLinkedRecord("build");
-  if (!status || !build) return false;
+  if (!status || !build) return "nothing";
+  const before = isOpen(build.getValue("state") as BuildState)
+    ? "open"
+    : "finished";
   build.copyFieldsFrom(status);
-  return true;
+  return before;
 }
 
 function Subscription({
@@ -123,7 +129,9 @@ function Subscription({
     onNewRef.current = onNewSubmission;
   }, [onNewSubmission]);
 
-  const isKnown = useRef(true);
+  const known = useRef<Known>("open");
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
   useSubscription(
     useMemo<GraphQLSubscriptionConfig<BuildUpdatesSubscription>>(
       () => ({
@@ -142,14 +150,23 @@ function Subscription({
         `,
         variables: { participationId },
         updater: (store, data) => {
-          isKnown.current = copyStatus(
+          known.current = copyStatus(
             store,
             "programmingBuildStatus",
             data?.programmingBuildStatus.submissionId,
           );
         },
-        onNext: () => {
-          if (!isKnown.current) onNewRef.current();
+        onNext: (data) => {
+          if (known.current === "nothing") onNewRef.current();
+          // A finished build that is reported again: the results were released.
+          const state = data?.programmingBuildStatus.state;
+          if (known.current === "finished" && state && !isOpen(state)) {
+            clearTimeout(timer.current);
+            timer.current = setTimeout(
+              () => onNewRef.current(),
+              Math.random() * SPREAD_MS,
+            );
+          }
         },
         onError: () => {}, // asking from time to time goes on
       }),

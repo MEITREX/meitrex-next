@@ -21,6 +21,8 @@ class FakeOpenAiServer(port: Int = 0) : AutoCloseable {
         class Text(val text: String, val pieces: Int = 4, val delayMillis: Long = 0, val finish: String = "stop") : Reply
         class ToolCalls(vararg val calls: Pair<String, String>, val narration: String = "") : Reply
         class Error(val status: Int, val message: String = "error", val headers: Map<String, String> = emptyMap()) : Reply
+        /** Begins with status 200, but then sends an error instead of an answer, as gateways do whose model server fails. */
+        class ErrorInStream(val message: String = "no server") : Reply
         /** Closes the connection in the middle of the answer. */
         class Broken(val text: String) : Reply
         /** Sends the beginning and then nothing more. */
@@ -49,6 +51,7 @@ class FakeOpenAiServer(port: Int = 0) : AutoCloseable {
     @Volatile var onEmbedding: (() -> Unit)? = null
     /** Some reasoning models refuse the parameter. */
     @Volatile var acceptsTemperature = true
+    @Volatile var acceptsReasoning = true
     /** Some gateways leave the token counts out of streams. */
     @Volatile var reportsUsage = true
     /** Sends only the head of an answer to rerank requests. */
@@ -83,6 +86,7 @@ class FakeOpenAiServer(port: Int = 0) : AutoCloseable {
         transcriptionError = 503
         onEmbedding = null
         acceptsTemperature = true
+        acceptsReasoning = true
         reportsUsage = true
         rerankHangs = false
     }
@@ -101,6 +105,7 @@ class FakeOpenAiServer(port: Int = 0) : AutoCloseable {
     private fun chat(exchange: HttpExchange, request: Request) {
         if (!supportsSchemas && request.schemaName != null) return exchange.sendError(400, "response_format is not supported")
         if (!acceptsTemperature && request.body.has("temperature")) return exchange.sendError(400, "Unsupported parameter: temperature")
+        if (!acceptsReasoning && request.body.has("reasoning_effort")) return exchange.sendError(400, "Unsupported parameter: reasoning_effort")
         val reply = script.poll() ?: respond(request)
         if (reply is Reply.Error) return exchange.sendError(reply.status, reply.message, reply.headers)
         if (!request.body.path("stream").asBoolean(false)) return exchange.sendJson(200, completion(request, reply))
@@ -111,6 +116,7 @@ class FakeOpenAiServer(port: Int = 0) : AutoCloseable {
             out.write("data: ${json.writeValueAsString(chunk(request, listOf(mapOf("index" to 0, "delta" to delta, "finish_reason" to finish))))}\n\n".toByteArray())
             out.flush()
         }
+        if (reply is Reply.ErrorInStream) return out.write("data: ${json.writeValueAsString(mapOf("error" to mapOf("message" to reply.message, "type" to "server_error")))}\n\n".toByteArray())
         event(mapOf("role" to "assistant", "content" to ""))
         when (reply) {
             is Reply.Text -> {
@@ -133,7 +139,7 @@ class FakeOpenAiServer(port: Int = 0) : AutoCloseable {
                 event(mapOf("content" to reply.text))
                 Thread.sleep(60_000)
             }
-            is Reply.Error -> error("handled above")
+            is Reply.Error, is Reply.ErrorInStream -> error("handled above")
         }
         out.write("data: ${json.writeValueAsString(chunk(request, emptyList()) + if (reportsUsage) mapOf("usage" to usage(request)) else emptyMap())}\n\ndata: [DONE]\n\n".toByteArray())
     }

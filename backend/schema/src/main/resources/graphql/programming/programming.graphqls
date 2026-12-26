@@ -9,7 +9,11 @@ enum SubmissionPolicyKind { NONE LOCK PENALTY }
 enum BuildNetwork { NONE EGRESS }
 enum ProgrammingRepositoryKind { TEMPLATE SOLUTION TESTS STUDENT }
 enum BuildState { QUEUED RUNNING SUCCEEDED BUILD_FAILED TIMED_OUT ERROR SUPERSEDED CANCELLED }
-enum TestOutcome { PASSED FAILED NOT_RUN DUPLICATE }
+enum TestOutcome {
+  PASSED FAILED NOT_RUN DUPLICATE
+  """A hidden test that was left out of this build. It runs at the release, for the submission that counts."""
+  HELD_BACK
+}
 
 type ProgrammingExercise {
   assessmentId: UUID!
@@ -27,7 +31,7 @@ type ProgrammingExercise {
   localClone: Boolean!
   """False when the deployment, the admin setting or the exercise turns EduIDE off."""
   ideAvailable: Boolean!
-  """Number of tests that run now but are shown after the due date."""
+  """Number of tests whose results are shown after the due date."""
   hiddenTestCount: Int!
   myParticipation: ProgrammingParticipation
   """Staff only."""
@@ -40,6 +44,8 @@ type ProgrammingExerciseSetup {
   buildImage: String!
   buildPhases: [BuildPhase!]!
   assignmentPaths: [String!]!
+  """Directory of the tests repository that builds of students get only at the release of the results, if there is a due date."""
+  hiddenTests: String
   network: BuildNetwork!
   timeoutSeconds: Int!
   cpuMillis: Int!
@@ -62,6 +68,8 @@ type ProgrammingRepository { id: UUID! kind: ProgrammingRepositoryKind! cloneUrl
 type ProgrammingTestCase {
   id: UUID! name: String! displayName: String weight: Float!
   visibility: TestVisibility! itemId: UUID active: Boolean!
+  """Lies in the directory for hidden tests. Other hidden tests can be read by the code of students while they run."""
+  heldBack: Boolean!
 }
 
 type ProgrammingParticipation {
@@ -105,8 +113,13 @@ type ProgrammingResult {
   maxCredits: Float!
   penalty: Float!
   tests: [ProgrammingTestResult!]!
-  """Tests left out of `tests` because they are not released yet. Never counts NEVER tests for students."""
+  """
+  Tests that count and are not part of `credits` and `maxCredits` yet. For students those that are not released, which `tests`
+  leaves out; for staff those that were held back. Never counts NEVER tests.
+  """
   unreleasedTests: Int!
+  """Why the result may be manipulated, in words. Staff only, empty for others. An empty list proves nothing."""
+  suspicions: [String!]!
   """Students get the student log, staff the full one."""
   log: String
 }
@@ -138,7 +151,10 @@ extend type Mutation {
   setProgrammingExtension(participationId: UUID!, dueDate: DateTime): ProgrammingParticipation!
   """Member of the course. Idempotent; creates the repository from the template."""
   startProgrammingExercise(assessmentId: UUID!): ProgrammingParticipation!
-  """Builds HEAD if it has no build, or repeats a build that ended in ERROR. Owner or staff."""
+  """
+  Builds HEAD if it was pushed and has no build, and repeats builds that ended in ERROR, also that of an older hand-in with a result.
+  Returns the hand-in that is built. Owner or staff.
+  """
   requestProgrammingBuild(repositoryId: UUID!): ProgrammingSubmission!
   """Owner for a student repository, staff for the staff repositories."""
   gitCredential(repositoryId: UUID!): GitCredential!
@@ -171,6 +187,8 @@ input UpdateProgrammingExerciseInput {
   scoring: ProgrammingScoring
   policy: SubmissionPolicyKind  policyLimit: Int  policyPenalty: Float
   buildImage: String  buildPhases: [BuildPhaseInput!]  assignmentPaths: [String!]
+  """Null: builds of students have all tests."""
+  hiddenTests: String
   network: BuildNetwork  timeoutSeconds: Int  cpuMillis: Int  memoryMb: Int
   localClone: Boolean  eduide: Boolean  eduideTemplate: String
 }

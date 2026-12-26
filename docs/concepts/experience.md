@@ -9,7 +9,7 @@ Experience points (XP) are collected over all courses. They never decrease and c
 | Course completed | 500 |
 | Chapter completed | 200 |
 | Exercise sheet, test, programming or UML exercise passed | 80 |
-| Own reply accepted as the answer to a question of somebody else | 80 |
+| Own reply to a question of somebody else that another person accepted as the answer | 80 |
 | Achievement | 30 |
 | First graded submission of an exercise | 30 |
 | Each task of a submission with at least half of the points | 30 |
@@ -24,12 +24,13 @@ Experience points (XP) are collected over all courses. They never decrease and c
   [Progress](progress.md#completed).
 - A passed quiz gives points for all its questions, also for those answered wrong. A failed quiz gives none.
 - A reply to a question gives no points by itself, only when it is accepted.
-- A media record counts when it is marked as understood, even if it is used in several contents or courses. If its length is not known, it
-  counts as one minute or page. At most [500 minutes and pages](../reference/settings.md#gamification-xp-selfReportedPerDay) of a
+- A media record of a content counts when it is marked as understood, once, even if it is used in several contents or courses. If its length
+  is not known, it counts as one minute or page. At most [500 minutes and pages](../reference/settings.md#gamification-xp-selfReportedPerDay) of a
   day count, and as many flashcards.
 - Of the posts and of the accepted answers of a day, the first
   [10 of each](../reference/settings.md#gamification-contributionsPerDay) count.
 - Daily quests give coins, not XP.
+- Tutors and administrators of a course [get points only for the forum](gamification.md#those-who-teach) there.
 
 Administrators can change every number for the platform, see
 [Gamification settings](../reference/settings.md#gamification).

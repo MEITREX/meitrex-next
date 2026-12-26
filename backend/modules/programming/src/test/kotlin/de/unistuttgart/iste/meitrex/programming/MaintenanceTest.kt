@@ -22,7 +22,7 @@ class MaintenanceTest {
             every { announceNew() } throws IllegalStateException("broken")
         }
         val grading = mockk<GradingService>(relaxed = true)
-        Maintenance(ProgrammingProperties(), mockk(), pushes, exercises, grading, mockk<GitStorage>(), removal, mockk(), mockk()).everyMinute()
+        Maintenance(ProgrammingProperties(), mockk(), pushes, exercises, grading, mockk<GitStorage>(), removal, mockk(), mockk(), mockk()).everyMinute()
         verify { grading.releaseDueResults() }
     }
 

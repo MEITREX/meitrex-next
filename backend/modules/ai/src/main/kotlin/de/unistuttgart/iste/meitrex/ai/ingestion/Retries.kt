@@ -1,12 +1,15 @@
 package de.unistuttgart.iste.meitrex.ai.ingestion
 
 import de.unistuttgart.iste.meitrex.ai.AiFeatures
+import de.unistuttgart.iste.meitrex.ai.AiSettings
 import de.unistuttgart.iste.meitrex.ai.llm.ModelRole
 import de.unistuttgart.iste.meitrex.ai.llm.Models
 import de.unistuttgart.iste.meitrex.ai.toSqlArray
 import de.unistuttgart.iste.meitrex.ai.uuid
 import de.unistuttgart.iste.meitrex.platform.error.InvalidInputException
 import de.unistuttgart.iste.meitrex.platform.error.LimitReachedException
+import de.unistuttgart.iste.meitrex.platform.settings.SettingsService
+import de.unistuttgart.iste.meitrex.platform.settings.isReached
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Component
 import org.springframework.transaction.support.TransactionTemplate
@@ -19,6 +22,7 @@ class Retries(
     private val sources: SourceStore,
     private val models: Models,
     private val features: AiFeatures,
+    private val settings: SettingsService,
     private val jdbc: JdbcClient,
     private val transaction: TransactionTemplate,
 ) {
@@ -32,9 +36,9 @@ class Retries(
             throw InvalidInputException("Nothing has changed since this file was processed, so the result would be the same.", "NOTHING_TO_RETRY")
         }
         val earlier = jdbc.sql("select count(*) from ai.activity where subject_id = :record and kind = 'RETRY' and at > now() - interval '1 day'")
-            .param("record", recordId).query(Int::class.java).single()
-        if (earlier >= PER_DAY) {
-            throw LimitReachedException("A file can be processed again $PER_DAY times a day. Try again tomorrow, or upload a corrected file.", "RETRY_LIMIT_REACHED")
+            .param("record", recordId).query(Long::class.java).single()
+        if (settings.isReached(AiSettings.RETRIES_PER_DAY, earlier)) {
+            throw LimitReachedException("A file can be processed again ${settings.get(AiSettings.RETRIES_PER_DAY)} times a day. Try again tomorrow, or upload a corrected file.", "RETRY_LIMIT_REACHED")
         }
         jdbc.sql("insert into ai.activity (id, user_id, kind, reserved_tokens, subject_id) values (gen_random_uuid(), :user, 'RETRY', 0, :record)")
             .param("user", userId).param("record", recordId).update()
@@ -71,7 +75,6 @@ class Retries(
             .query { rs, _ -> rs.uuid("subject_id") to rs.getString("state") }.list().toMap()
 
     private companion object {
-        const val PER_DAY = 5
         val LASTING = listOf("_IGNORED", "_TRUNCATED", "_OFF", "_SKIPPED")
     }
 }

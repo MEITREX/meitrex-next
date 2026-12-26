@@ -3,9 +3,9 @@ import { AccountTreeOutlined } from "@mui/icons-material";
 import { Alert, Button } from "@mui/material";
 import { useEffect, useRef, useState } from "react";
 import { graphql, useFragment } from "react-relay";
-import { BuildState } from "../build/BuildState";
+import { BuildState, explain } from "../build/BuildState";
+import { pointsText } from "../build/points";
 import { useRequestBuild } from "../build/useRequestBuild";
-import { formatNumber } from "../format";
 import { GitAccessPanel } from "../GitAccessPanel";
 import { OpenIdeButton } from "../OpenIdeButton";
 
@@ -24,6 +24,7 @@ export function Work({
     graphql`
       fragment WorkFragment on ProgrammingExercise {
         assessmentId
+        totalCredits
         localClone
         ideAvailable
         myParticipation {
@@ -37,6 +38,7 @@ export function Work({
           counted {
             id
             result {
+              buildFailed
               credits
               maxCredits
             }
@@ -117,12 +119,8 @@ export function Work({
             <BuildState _build={newest.build} />
           </span>
           {counted?.result && (
-            <span>
-              <span className="font-medium">
-                {formatNumber(counted.result.credits)} of{" "}
-                {formatNumber(counted.result.maxCredits)}
-              </span>{" "}
-              points
+            <span className="font-medium">
+              {pointsText(counted.result, exercise.totalCredits)}
             </span>
           )}
           <a
@@ -139,6 +137,11 @@ export function Work({
             >
               Build again
             </Button>
+          )}
+          {newest.build.state === "ERROR" && (
+            <p className="basis-full pb-1 text-sm">
+              {explain(newest.build.state, false)}
+            </p>
           )}
         </div>
       )}

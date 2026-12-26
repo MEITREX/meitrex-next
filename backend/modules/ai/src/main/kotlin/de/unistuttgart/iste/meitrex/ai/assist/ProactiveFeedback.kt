@@ -118,7 +118,7 @@ class ProactiveFeedbackJob(
         } finally {
             limits.settle(activity)
         }
-        queue.write(job, "STORE") { store.add(job.subjectId, userId, assessmentId, links.clean(text).take(2000), correctness, data.path("success").asBoolean()) }
+        queue.write(job, "STORE") { store.add(job.subjectId, userId, assessmentId, links.clean(text.take(2000)), correctness, data.path("success").asBoolean()) }
         store.publish(userId, job.subjectId)
     }
 

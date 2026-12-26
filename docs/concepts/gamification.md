@@ -48,6 +48,13 @@ day, for example posts in the forum. So a script is not worth more than learning
 
 Anonymous posts in the forum earn nothing. The points would show who wrote them.
 
+## Those who teach
+
+Tutors and administrators of a course can try out everything in it, and see quests and achievements as students do. But in this
+course they get experience points only for the forum, and no coins or items for its quests, achievements and submissions. They know the
+solutions and can add contents and grade themselves, and what they would collect counts in all courses. In courses they attend as
+students they collect like everybody else.
+
 ## The tutor widget
 
 One of the widgets on the overview of a course shows the tutor with a short message about the student's recent work. A

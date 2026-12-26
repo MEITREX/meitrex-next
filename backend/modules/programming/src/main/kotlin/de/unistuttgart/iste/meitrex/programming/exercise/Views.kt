@@ -54,6 +54,7 @@ class SetupView(val exercise: ExerciseView) {
     val buildImage get() = entity.buildImage
     val buildPhases get() = entity.buildPhases.map { BuildPhase(it.name, it.script, it.resultPaths, it.studentLog, it.studentMessage) }
     val assignmentPaths get() = entity.assignmentPaths
+    val hiddenTests get() = entity.hiddenTests
     val network get() = entity.network
     val timeoutSeconds get() = entity.timeoutSeconds
     val cpuMillis get() = entity.cpuMillis
@@ -89,6 +90,9 @@ class ResultView(val row: ResultRow, val isStaff: Boolean, val showsAll: Boolean
     val credits get() = row.credits(full = showsAll)
     val penalty get() = row.penalty
 
+    /** Never for students: it would teach them what to avoid. */
+    val suspicions get() = if (isStaff) row.suspicions.map { it.text } else emptyList()
+
     fun shows(visibility: TestVisibility) = when (visibility) {
         TestVisibility.ALWAYS -> true
         TestVisibility.AFTER_DUE_DATE -> showsAll
@@ -99,7 +103,7 @@ class ResultView(val row: ResultRow, val isStaff: Boolean, val showsAll: Boolean
         fun of(row: ResultRow, exercise: ExerciseEntity, tests: List<TestCaseEntity>, isStaff: Boolean): ResultView {
             val showsAll = isStaff || GradingService.showsAllResults(exercise, tests)
             val counting = tests.filter { it.active && it.visibility != TestVisibility.NEVER }
-            val hidden = if (showsAll) emptyList() else counting.filter { it.visibility == TestVisibility.AFTER_DUE_DATE }
+            val hidden = counting.filter { it.id in row.missingTests || !showsAll && it.visibility == TestVisibility.AFTER_DUE_DATE }
             val total = counting.sumOf { it.weight }
             val share = if (total == 0.0) 1.0 else 1 - hidden.sumOf { it.weight } / total
             return ResultView(row, isStaff, showsAll, exercise.totalCredits * share, hidden.size)
@@ -205,4 +209,4 @@ class Views(
     private fun positions(rows: List<SubmissionRow>) = submissions.queuePositions(rows.filter { it.isOpen }.map { it.id })
 }
 
-fun TestCaseEntity.toDto() = ProgrammingTestCase(id, name, displayName, weight, visibility, itemId, active)
+fun TestCaseEntity.toDto() = ProgrammingTestCase(id, name, displayName, weight, visibility, itemId, active, heldBack)

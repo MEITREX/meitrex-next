@@ -100,6 +100,7 @@ const formFragment = graphql`
             studentMessage
           }
           assignmentPaths
+          hiddenTests
           network
           timeoutSeconds
           cpuMillis
@@ -427,6 +428,7 @@ function buildOf(exercise: Exercise): BuildSettings {
       studentMessage: phase.studentMessage ?? "",
     })),
     assignmentPaths: setup.assignmentPaths.join("\n"),
+    hiddenTests: setup.hiddenTests ?? "",
     network: setup.network,
     timeoutSeconds: String(setup.timeoutSeconds),
     cpuCores: String(setup.cpuMillis / 1000),

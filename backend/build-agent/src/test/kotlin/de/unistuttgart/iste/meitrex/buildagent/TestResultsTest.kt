@@ -81,15 +81,17 @@ class TestResultsTest {
 
     @Test
     fun `more results than allowed are not cut but refused`() {
-        fun refused(archive: ByteArray, truncated: Boolean = false) = readResults(archive, listOf("results/*.xml"), truncated).let {
+        fun refused(archive: ByteArray, truncated: Boolean = false, tooMany: Boolean = true) = readResults(archive, listOf("results/*.xml"), truncated).let {
             assertThat(it.problem).isNotNull()
             assertThat(it.tests).isEmpty()
+            assertThat(it.tooMany).describedAs("staff are told").isEqualTo(tooMany)
         }
         val archive = tar(file("results/a.xml", "a"), file("results/b.xml", *Array(6000) { "t$it" }))
         refused(archive)
-        refused(archive.copyOf(1600), truncated = true)
+        refused(archive.copyOf(1600), truncated = true, tooMany = false)
         refused(tar(*Array(201) { file("results/$it.xml", "t$it") }))
         assertThat(readResults(tar(*Array(200) { file("results/$it.xml", "t$it") }), listOf("results/*.xml"), false).tests).hasSize(200)
+        assertThat(readResults(tar(*Array(201) { file("results/$it.xml", "t$it") }), listOf("results/*.xml"), false, AgentProperties(maxResultFiles = 300)).tests).hasSize(201)
     }
 
     @Test

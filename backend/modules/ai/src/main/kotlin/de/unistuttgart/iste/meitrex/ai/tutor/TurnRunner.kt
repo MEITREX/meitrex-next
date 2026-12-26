@@ -106,9 +106,11 @@ class TurnRunner(
                 Outcome(TutorTurnStatus.FAILED, null, TutorTurnError.MODEL_UNAVAILABLE)
             }
             val checked = outcome.answer?.let { verifier.collect(scope, it) }
+            // again, because what stood on both sides of a removed citation is together now
+            val answer = checked?.text?.let(links::clean)
             citations = checked?.citations.orEmpty()
             val category = category(outcome.status, citations, steps)
-            val isStored = chats.finish(turn.id, outcome.status, checked?.text, outcome.error, category.name, citations, outcome.isTruncated)
+            val isStored = chats.finish(turn.id, outcome.status, answer, outcome.error, category.name, citations, outcome.isTruncated)
             if (isStored) events.publish(AskedTutorAQuestionEvent(user.id, chat.courseId, category)) else citations = emptyList()
             running.finish(chats.turn(turn.id)?.let { views.turn(user, chat, it) } ?: running.failed(views, user, chat, turn))
         } finally {
@@ -141,18 +143,23 @@ class TurnRunner(
             shown.reset()
             running.resetText()
         }
-        for (round in 1..MAX_ROUNDS) {
-            val request = ChatRequest(messages, offered.map { it.definition }, mayCallTools = round < MAX_ROUNDS)
+        val rounds = properties.tutor.maxRounds.coerceAtLeast(1)
+        for (round in 1..rounds) {
+            val request = ChatRequest(messages, offered.map { it.definition }, mayCallTools = round < rounds)
             val result = gateway.chat(ModelRole.CHAT, request, context, remaining(), running.cancel, ::takeBack, shown::push)
-            if (result.toolCalls.isEmpty() || round == MAX_ROUNDS) {
+            if (result.toolCalls.isEmpty() || round == rounds) {
                 if (result.text.isBlank()) throw LlmException(LlmException.Kind.INVALID_ANSWER, "The model gave an empty answer")
-                return ChatResult(links.clean(result.text).ifBlank { LinkFilter.REMOVED }, emptyList(), result.isTruncated)
+                return ChatResult(links.clean(result.text.take(MAX_ANSWER)).ifBlank { LinkFilter.REMOVED }, emptyList(), result.isTruncated || result.text.length > MAX_ANSWER)
             }
             takeBack()
-            messages += Message.Assistant(result.text, result.toolCalls)
-            result.toolCalls.forEachIndexed { index, call ->
+            // the user pays for these again in every round that follows
+            val calls = result.toolCalls.take(properties.tutor.maxCallsPerRound).map {
+                ToolCall(it.id.take(100), it.name.take(50), if (it.arguments.length > MAX_ARGUMENTS) "{}" else it.arguments)
+            }
+            messages += Message.Assistant(result.text.take(MAX_RESULT), calls)
+            calls.forEach { call ->
                 running.cancel.throwIfCancelled()
-                val text = if (index < MAX_CALLS_PER_ROUND) execute("${turn.id}-${steps.size + 1}", scope, offered, call, running, steps, minOf(TOOL_TIMEOUT, remaining())) else "Error: too many calls at once."
+                val text = execute("${turn.id}-${steps.size + 1}", scope, offered, call, running, steps, minOf(TOOL_TIMEOUT, remaining()))
                 messages += Message.Tool(call.id, Prompts.asData(text))
             }
             chats.saveSteps(turn.id, steps)
@@ -168,11 +175,11 @@ class TurnRunner(
         } catch (_: JacksonException) {
             null
         }
-        val detail = if (tool != null && arguments != null) tool.detail(arguments) else null
+        val detail = if (tool != null && arguments != null) tool.detail(arguments)?.replace("\u0000", "") else null
         val name = tool?.definition?.name ?: "unknown"
         running.step(TutorStep(id, name, detail, TutorStepState.RUNNING))
         val (state, text) = when {
-            tool == null -> TutorStepState.FAILED to "Error: there is no tool ${call.name.take(50)}."
+            tool == null -> TutorStepState.FAILED to "Error: there is no tool ${call.name}."
             arguments == null -> TutorStepState.FAILED to "Error: the arguments are not a JSON object."
             else -> runTool(tool, scope, arguments, timeout)
         }
@@ -203,7 +210,7 @@ class TurnRunner(
         val earlier = chats.turns(listOf(chat.id))[chat.id].orEmpty()
             .filter { it.position < turn.position && it.position > chat.summaryUntil && !it.answer.isNullOrBlank() && it.createdAt.isAfter(since) }
         val length = earlier.sumOf { it.question.length + it.answer!!.length } + chat.summary.orEmpty().length
-        if (length <= MAX_HISTORY || earlier.size <= VERBATIM_TURNS) return messages(chat.summary, earlier)
+        if (length <= properties.tutor.maxHistory || earlier.size <= VERBATIM_TURNS) return messages(chat.summary, earlier)
         val old = earlier.dropLast(VERBATIM_TURNS)
         val recent = earlier.takeLast(VERBATIM_TURNS)
         val input = listOfNotNull(chat.summary?.let { "Summary so far:\n$it" }) + old.map { "Student: ${it.question}\nTutor: ${it.answer}" }
@@ -230,11 +237,11 @@ class TurnRunner(
     }
 
     private companion object {
-        const val MAX_ROUNDS = 6
-        const val MAX_CALLS_PER_ROUND = 6
+        /** In characters. The tools and the prompt are made for these sizes; what a question may cost is in `AiProperties.Tutor`. */
         const val MAX_RESULT = 8000
+        const val MAX_ARGUMENTS = 4000
+        const val MAX_ANSWER = 40_000
         val TOOL_TIMEOUT: Duration = Duration.ofSeconds(10)
-        const val MAX_HISTORY = 25_000
         const val VERBATIM_TURNS = 5
         val HEARTBEAT: Duration = Duration.ofSeconds(8)
         const val SUMMARISE = "Summarise this tutoring conversation in at most 300 words for the tutor who continues it: topics, what the student has " +

@@ -50,6 +50,8 @@ Use it to leave out parts of an answer.
 `AccessScenario` calls each operation of the schema with people who must not use it, such as a student and a tutor of another
 course. Then it compares the data to make sure that nothing has changed. **A new operation makes this test fail until you
 add it** to the list that says who may use it.
+A second test asks every query, and every field below it, as somebody who is in no course. **A new field that such a person can
+reach makes it fail until you add it** to `STRANGERS_SEE` or `STRANGERS_MISS`.
 The fields of grouped mutations such as `mutateQuiz` are tried by themselves, those of `mutateUmlExercise` have to be listed.
 
 Add a test in the module as well, for the cases only the module knows, such as locked contents.

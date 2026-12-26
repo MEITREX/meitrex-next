@@ -14,6 +14,16 @@ object Citations {
     private val WORD = Regex("""[\p{L}\d]{3,}""")
     private const val MAX_QUOTE = 400
 
+    /** Stands for a removed marker until the space in front of it is gone as well, if punctuation follows. */
+    private const val REMOVED = "\u0001"
+    private val SPACE_BEFORE_REMOVED = Regex(" *$REMOVED(?=[$REMOVED .,;:!?]*[.,;:!?])")
+
+    /** How far back a claim may begin. */
+    private const val MAX_CONTEXT = 2000
+
+    /** More than that no answer needs, and each is compared with its source by a model. */
+    private const val MAX_CITATIONS = 40
+
     class Checked(val text: String, val markers: List<Marker>)
 
     /** Removes markers whose number is not in [known] and collects the others. Code is left alone. */
@@ -22,12 +32,12 @@ object Citations {
         val text = outsideCode(answer) { part, before ->
             MARKER.replace(part) { match ->
                 val numbers = NUMBER.findAll(match.value).map { it.value.toInt() }.distinct().filter { it in known }.toList()
-                val claim = claimBefore(before + part.substring(0, match.range.first))
+                val claim = claimBefore(before.takeLast(MAX_CONTEXT) + part.substring((match.range.first - MAX_CONTEXT).coerceAtLeast(0), match.range.first))
                 numbers.forEach { markers += Marker(it, claim) }
-                numbers.joinToString("") { "[S$it]" }
+                if (numbers.isEmpty()) REMOVED else numbers.joinToString("") { "[S$it]" }
             }
         }
-        return Checked(text.replace(Regex(""" +([.,;:!?])"""), "$1").trim(), markers.distinct())
+        return Checked(text.replace(SPACE_BEFORE_REMOVED, "").replace(REMOVED, "").trim(), markers.distinct().take(MAX_CITATIONS))
     }
 
     /** For clients that do not know markers. */

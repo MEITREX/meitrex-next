@@ -32,8 +32,14 @@ data class WebProperties(
     val maxRequestSize: DataSize = DataSize.ofMegabytes(1),
     /** Requests of one user that are worked on at the same time. Further ones wait. */
     val maxParallelRequests: Int = 6,
+    /** Requests of one user that are worked on or wait. More are refused. Waiting costs little; many tabs that open at once stay far below this. */
+    val maxWaitingRequests: Int = 300,
+    /** After this time a request that waits is refused. */
+    val maxWait: Duration = Duration.ofSeconds(30),
     /** WebSocket connections of one user to one replica; the application opens one per tab. */
     val maxConnectionsPerUser: Int = 50,
+    /** Subscriptions over one connection, that is, of one tab. Our pages have fewer than ten. */
+    val maxSubscriptionsPerConnection: Int = 50,
     /** An SQL statement that a request of a user waits for is stopped after this time. Background jobs have no limit. */
     val statementTimeout: Duration = Duration.ofSeconds(30),
 ) {
@@ -52,7 +58,7 @@ data class WebProperties(
  * `SecurityFilterChain` with a `securityMatcher` and a lower `@Order` than this one.
  */
 @Configuration
-class SecurityConfiguration(private val web: WebProperties) {
+class SecurityConfiguration(private val web: WebProperties, private val turns: Turns) {
     @Bean
     @Order(100)
     fun apiSecurity(http: HttpSecurity): SecurityFilterChain {
@@ -68,7 +74,7 @@ class SecurityConfiguration(private val web: WebProperties) {
                 authorize(anyRequest, authenticated)
             }
             oauth2ResourceServer { jwt { } }
-            addFilterAfter<AuthorizationFilter>(RequestLimits(web))
+            addFilterAfter<AuthorizationFilter>(RequestLimits(web, turns))
         }
         return http.build()
     }

@@ -55,6 +55,9 @@ class UserDataTest(@Autowired val publisher: DomainEvents, @Autowired val upload
         ada = member("ada")
         bob = member("bob")
         change(MediaSettings.ANONYMOUS_POSTS, true)
+        every { courses.membershipsInCourse(any()) } answers {
+            listOf(ada, bob).map { user -> mockk<CourseMembership> { every { userId } returns user.id; every { role } returns UserRoleInCourse.ADMINISTRATOR } }
+        }
         every { courses.membershipsOfUser(any(), any()) } answers {
             memberships[firstArg()].orEmpty().map { course -> mockk<CourseMembership> { every { courseId } returns course } }
         }
@@ -123,6 +126,12 @@ class UserDataTest(@Autowired val publisher: DomainEvents, @Autowired val upload
             run("""mutation { confirmSubmissionFileUpload(fileId: "$id") { id } }""").id("confirmSubmissionFileUpload.id")
         }
 
+    /** Each hears of an answer of the other. */
+    private fun answerEachOther(course: Course) {
+        bob.answer(ada.ask(course))
+        ada.answer(bob.ask(course))
+    }
+
     /** Something in every table, in one course. Returns the media record. */
     private fun LoggedInUser.work(course: Course): UUID {
         val record = record("Slides", course.content)
@@ -140,7 +149,7 @@ class UserDataTest(@Autowired val publisher: DomainEvents, @Autowired val upload
     private val tables = listOf(
         "media_record", "media_record_course", "media_record_content", "media_record_progress", "finished_content", "pending_upload", "disposal",
         "embedded_files", "material_notice",
-        "forum", "forum_thread", "forum_post", "forum_vote", "submission_exercise", "submission_task", "submission_solution",
+        "forum", "forum_thread", "forum_post", "forum_vote", "forum_notice", "submission_exercise", "submission_task", "submission_solution",
         "submission_score", "submission_file",
     )
 
@@ -168,10 +177,11 @@ class UserDataTest(@Autowired val publisher: DomainEvents, @Autowired val upload
         }
         records.forEach { ada.read(it) }
         records.forEach { bob.read(it) }
+        answerEachOther(first)
         val ofBob = rowsWith(bob.id.toString())
         assertThat(ofBob.keys).containsExactlyInAnyOrder(
-            "media_record", "media_record_progress", "finished_content", "forum_post", "forum_vote", "submission_solution", "submission_file",
-            "pending_upload",
+            "media_record", "media_record_progress", "finished_content", "forum_post", "forum_vote", "forum_notice", "submission_solution",
+            "submission_file", "pending_upload",
         )
         assertThat(rowsWith(ada.id.toString()).keys).isEqualTo(ofBob.keys)
         val storedBefore = stored().size
@@ -186,7 +196,7 @@ class UserDataTest(@Autowired val publisher: DomainEvents, @Autowired val upload
         assertThat(count("media_record")).isEqualTo(5)
         assertThat(count("submission_solution") to count("submission_score")).isEqualTo(2 to 2)
         assertThat(count("submission_file")).isEqualTo(4 + 4) // of Bob's solutions, and those of the exercises
-        assertThat(count("forum_post")).isEqualTo(16)
+        assertThat(count("forum_post")).isEqualTo(20)
     }
 
     @Test
@@ -197,6 +207,7 @@ class UserDataTest(@Autowired val publisher: DomainEvents, @Autowired val upload
         val ofFirst = ada.record("Only in the first", first.content)
         listOf(shared, ofFirst).forEach { ada.read(it) }
         bob.work(first)
+        listOf(first, second).forEach(::answerEachOther)
         val ofBob = rowsWith(bob.id.toString())
         val before = rowsWith(ada.id.toString())
         ada.work(second)
@@ -209,7 +220,8 @@ class UserDataTest(@Autowired val publisher: DomainEvents, @Autowired val upload
         assertThat(jdbc.queryForList("select media_record_id from media.media_record_progress where user_id = ?", UUID::class.java, ada.id))
             .hasSize(2).contains(shared).doesNotContain(ofFirst) // the other one is of the second course
         assertThat(jdbc.queryForList("select content_id from media.finished_content where user_id = ?", UUID::class.java, ada.id)).doesNotContain(first.content)
-        assertThat(left["forum_post"]).hasSize(4)
+        assertThat(left["forum_post"]).hasSize(6)
+        assertThat(left["forum_notice"]).hasSize(1)
         assertThat(left["forum_vote"]).hasSize(1)
         assertThat(left["submission_solution"]).hasSize(1).allMatch { second.exercise.toString() in it }
         assertThat(left["submission_file"]).hasSize(3)

@@ -20,6 +20,9 @@ export function useUserSettings() {
             notification {
               gamification
               lecture
+              mention
+              reply
+              grade
             }
           }
         }
@@ -35,6 +38,9 @@ export function useUserSettings() {
         notification {
           gamification
           lecture
+          mention
+          reply
+          grade
         }
       }
     }

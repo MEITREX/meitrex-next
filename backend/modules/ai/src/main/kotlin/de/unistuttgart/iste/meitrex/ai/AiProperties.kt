@@ -24,9 +24,13 @@ class AiProperties(
     val transcriptionTimestamps: Boolean = true,
     /** Which model role a task of [de.unistuttgart.iste.meitrex.contracts.ai.AiApi] uses; UTILITY if it is not listed. */
     val tasks: Map<String, ModelRole> = mapOf("uml-feedback" to ModelRole.CHAT),
+    /**
+     * How much the model of a role may think before it answers, sent as `reasoning_effort`, for example none, low or high; if a role is
+     * not listed, the model decides. Models that think are much faster without it, and the tasks of UTILITY and VERIFIER hardly need it.
+     */
+    val reasoning: Map<ModelRole, String> = emptyMap(),
     val timeouts: Timeouts = Timeouts(),
-    /** Turns that run at the same time in this process. */
-    val maxConcurrentTurns: Int = 20,
+    val tutor: Tutor = Tutor(),
     val ingestion: Ingestion = Ingestion(),
     /** Whether this process works on queued jobs and cleans up. */
     val background: Boolean = true,
@@ -49,16 +53,29 @@ class AiProperties(
         val rerank: String = "",
     )
 
+    class Tutor(
+        /** How often the tutor may ask the model for one question. It looks up material in all but the last round. Each one sends everything before it again. */
+        val maxRounds: Int = 6,
+        /** Look-ups in one round. */
+        val maxCallsPerRound: Int = 6,
+        /** Characters of a conversation that are sent with a new question. Older parts are replaced by a summary. Lower it for a model with a small context window. */
+        val maxHistory: Int = 25_000,
+    )
+
     class Timeouts(
         /** Until the connection to the API stands. */
         val connect: Duration = Duration.ofSeconds(5),
-        /** The longest wait for the first or next piece of an answer. */
-        val read: Duration = Duration.ofSeconds(60),
+        /** The longest wait for the first or next piece of an answer. A server that loads its models on demand needs a minute or more for the first. */
+        val read: Duration = Duration.ofSeconds(120),
+        /** A question that finds all places taken waits this long for one, then the user is asked to try again. */
+        val place: Duration = Duration.ofSeconds(10),
         /** For everything the tutor does to answer one question. */
         val turn: Duration = Duration.ofSeconds(120),
         /** For one call outside a chat, such as a summary or a transcript. */
         val call: Duration = Duration.ofMinutes(5),
-        /** For each part of a search that calls a model; afterwards the search does without it. */
+        /** For comparing an answer with the pages it cites. The answer is there already; its sources stay unchecked if this is too short. */
+        val verify: Duration = Duration.ofSeconds(60),
+        /** For each part of a search that calls a model; afterwards the search does without it and finds only words. */
         val search: Duration = Duration.ofSeconds(3),
     )
 
@@ -88,6 +105,14 @@ class DocprocProperties(
      * right ones at least 90; recordings of real lectures have not been measured.
      */
     val matchMinInliers: Int = 40,
+    /** Larger documents are not processed; they can still be downloaded. */
+    val maxDocumentMb: Int = 200,
+    /** Further pages of a document are left out. */
+    val maxPages: Int = 1000,
+    /** Larger recordings are not processed. The service keeps the file on its disk meanwhile. */
+    val maxRecordingMb: Int = 4096,
+    /** Longer recordings are not processed. */
+    val maxRecordingHours: Int = 6,
 )
 
 @Configuration(proxyBeanMethods = false)

@@ -3,11 +3,14 @@ import type { StudentTableMembersQuery } from "@/__generated__/StudentTableMembe
 import { EmptyState } from "@/components/ui/EmptyState";
 import { useIsWide } from "@/src/useIsWide";
 import { ChevronRight } from "@mui/icons-material";
-import { Button, TextField } from "@mui/material";
+import { Alert, Button, TextField } from "@mui/material";
 import { useState } from "react";
 import { graphql, useFragment, useLazyLoadQuery } from "react-relay";
 import { BuildState } from "../build/BuildState";
+import { reachable } from "../build/points";
+import { SuspicionMark, TamperNote } from "../build/Suspicions";
 import { formatDate, formatNumber, plural } from "../format";
+import { ReleaseNotice } from "./ReleaseNotice";
 import { StudentDialog } from "./StudentDialog";
 import { useUserNames } from "./useUserNames";
 
@@ -28,7 +31,15 @@ export function StudentTable({
       fragment StudentTableFragment on ProgrammingExercise {
         totalCredits
         dueDate
+        hiddenTestCount
         setup {
+          hiddenTests
+          testCases {
+            id
+            active
+            heldBack
+            visibility
+          }
           participations {
             id
             userId
@@ -37,8 +48,16 @@ export function StudentTable({
             counted {
               id
               pushedAt
+              build {
+                submissionId
+                state
+              }
               result {
+                buildFailed
                 credits
+                maxCredits
+                unreleasedTests
+                suspicions
               }
             }
             submissions(first: 1) {
@@ -72,6 +91,7 @@ export function StudentTable({
   );
   const isWide = useIsWide();
   const [search, setSearch] = useState("");
+  const [showsSuspicious, setShowsSuspicious] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
 
   const participations = exercise.setup!.participations;
@@ -86,17 +106,26 @@ export function StudentTable({
     .sort((a, b) => a.localeCompare(b));
   const unnamed = notStarted.length - notStartedNames.length;
 
+  // The number is 0 from the release on, while the tests stay as they are.
+  const isReleased =
+    exercise.hiddenTestCount === 0 &&
+    exercise.setup!.testCases.some(
+      (test) => test.active && test.visibility === "AFTER_DUE_DATE",
+    );
+  const suspicious = participations.filter(isSuspicious).length;
+  const showsOnlySuspicious = showsSuspicious && suspicious > 0;
   const rows = participations
     .map((participation) => ({
       ...participation,
       name: nameOf(participation.userId),
     }))
-    .filter(({ name }) =>
-      name.toLowerCase().includes(search.trim().toLowerCase()),
+    .filter(
+      (row) =>
+        row.name.toLowerCase().includes(search.trim().toLowerCase()) &&
+        (!showsOnlySuspicious || isSuspicious(row)),
     )
     .sort((a, b) => a.name.localeCompare(b.name));
   const open = participations.find(({ id }) => id === openId);
-  const total = formatNumber(exercise.totalCredits);
 
   if (participations.length === 0) {
     return (
@@ -108,6 +137,35 @@ export function StudentTable({
   }
   return (
     <div className="flex flex-col gap-4">
+      <ReleaseNotice
+        participations={participations}
+        setup={exercise.setup!}
+        dueDate={exercise.dueDate}
+      />
+      {suspicious > 0 && (
+        <Alert
+          severity="warning"
+          role="note"
+          // below the text on phones
+          sx={{ "& .MuiAlert-message": { flexGrow: 1 } }}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-x-4">
+            <span>
+              {plural(suspicious, "result")} may be manipulated. Look at the
+              code of {suspicious === 1 ? "this student" : "these students"}.
+            </span>
+            <Button
+              color="inherit"
+              size="small"
+              sx={{ mx: -1, my: { md: -0.75 } }}
+              onClick={() => setShowsSuspicious(!showsOnlySuspicious)}
+            >
+              {showsOnlySuspicious ? "Show all" : "Show only these"}
+            </Button>
+          </div>
+        </Alert>
+      )}
+      <TamperNote />
       <TextField
         type="search"
         size="small"
@@ -119,7 +177,7 @@ export function StudentTable({
       />
 
       {rows.length === 0 ? (
-        <p className="text-fg-muted">Nobody has this name.</p>
+        <p className="text-fg-muted">Nobody matches.</p>
       ) : isWide ? (
         <table className="w-full text-left">
           <thead className="border-b border-line-strong text-sm text-fg-muted">
@@ -144,9 +202,12 @@ export function StudentTable({
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-line">
-            {rows.map((row) => (
-              <tr key={row.id} className="hover:bg-surface-hover">
+          {rows.map((row) => (
+            <tbody
+              key={row.id}
+              className="border-b border-line last:border-b-0 hover:bg-surface-hover"
+            >
+              <tr>
                 <th
                   scope="row"
                   className="py-2 pr-3 pl-0 font-medium wrap-anywhere"
@@ -160,10 +221,10 @@ export function StudentTable({
                 <td className="px-3 py-2">
                   {row.counted?.result ? (
                     <>
-                      <span className="font-medium">
-                        {formatNumber(row.counted.result.credits)}
-                      </span>{" "}
-                      of {total}
+                      <Points
+                        result={row.counted.result}
+                        totalCredits={exercise.totalCredits}
+                      />
                       <span className="block text-sm text-fg-muted">
                         from {formatDate(row.counted.pushedAt)}
                       </span>
@@ -185,8 +246,16 @@ export function StudentTable({
                   </Button>
                 </td>
               </tr>
-            ))}
-          </tbody>
+              {isSuspicious(row) && (
+                <tr>
+                  <td colSpan={6} className="pb-2.5">
+                    <span className="sr-only">{row.name}: </span>
+                    <SuspicionMark reasons={row.counted!.result!.suspicions} />
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          ))}
         </table>
       ) : (
         <ul className="divide-y divide-line overflow-hidden rounded-box border border-line-strong">
@@ -203,11 +272,17 @@ export function StudentTable({
                     <NewestBuild row={row} />
                     {row.counted?.result && (
                       <span>
-                        {formatNumber(row.counted.result.credits)} of {total}{" "}
-                        points
+                        <Points
+                          result={row.counted.result}
+                          totalCredits={exercise.totalCredits}
+                          unit=" points"
+                        />
                       </span>
                     )}
                   </span>
+                  <SuspicionMark
+                    reasons={row.counted?.result?.suspicions ?? []}
+                  />
                   {isExtended(row, exercise.dueDate) && (
                     <span className="text-sm text-fg-muted">
                       Extended to {formatDate(row.dueDate!)}
@@ -241,10 +316,53 @@ export function StudentTable({
         _exercise={exercise}
         name={open ? nameOf(open.userId) : ""}
         isAdmin={isAdmin}
+        isReleased={isReleased}
         onChange={onChange}
         onClose={() => setOpenId(null)}
       />
     </div>
+  );
+}
+
+type Result = {
+  readonly buildFailed: boolean;
+  readonly credits: number;
+  readonly maxCredits: number;
+  readonly unreleasedTests: number;
+};
+
+const isSuspicious = (participation: {
+  readonly counted?: {
+    readonly result?: { readonly suspicions: readonly string[] } | null;
+  } | null;
+}) => !!participation.counted?.result?.suspicions.length;
+
+/** The maximum is lower while hidden tests have not run. */
+function Points({
+  result,
+  totalCredits,
+  unit = "",
+}: {
+  result: Result;
+  totalCredits: number;
+  unit?: string;
+}) {
+  const max = formatNumber(reachable(result, totalCredits));
+  return (
+    <>
+      {max !== "0" && (
+        <>
+          <span className="font-medium">{formatNumber(result.credits)}</span> of{" "}
+          {max}
+          {unit}
+        </>
+      )}
+      {!result.buildFailed && result.unreleasedTests > 0 && (
+        <span className="block text-sm text-fg-muted">
+          {plural(result.unreleasedTests, "hidden test")} not run yet
+        </span>
+      )}
+    </>
   );
 }
 

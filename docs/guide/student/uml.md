@@ -51,7 +51,7 @@ What happens next depends on the exercise:
 
 - It is graded **automatically**. You can leave the page and get a notification. An AI does this, so there can be mistakes.
   Your tutor can correct the result. If the points are marked as **provisional**, they count once a tutor has confirmed them.
-- It is graded **by a tutor**.
+- It is graded **by a tutor**. You get a notification then.
 
 ## Another attempt
 

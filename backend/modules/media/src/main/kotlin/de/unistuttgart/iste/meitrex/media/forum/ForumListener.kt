@@ -34,6 +34,7 @@ class ForumListener(
     fun on(event: UserDataDeletionEvent) {
         if (courses.hasJoinedAgain(event)) return
         posts.forgetVotes(event.userId, event.courseId)
+        posts.forgetNotices(event.userId, event.courseId)
         posts.handOver(event.userId, DELETED_USER, event.courseId)
         posts.lockAllContaining(event.userId.toString(), event.courseId).forEach { posts.setContent(it.id, withoutMentions(it.content, event.userId)) }
     }

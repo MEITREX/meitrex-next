@@ -150,6 +150,8 @@ class CourseTest : CourseTestBase() {
             .containsExactlyInAnyOrder("alpha", "Gamma")
         assertThat(titles(user, """(filter: { or: [{ title: { equals: "Beta" } }, { title: { equals: "Gamma" } }] })"""))
             .containsExactlyInAnyOrder("Beta", "Gamma")
+        jdbc.update("update course.course set start_year = 2031 where title = 'Beta'")
+        assertThat(titles(user, """(filter: { startYear: { equals: 2031 } })""")).containsExactly("Beta")
         assertThat(titles(user, """(filter: { and: [{ title: { equals: "Beta" } }, { title: { equals: "Gamma" } }] })""")).isEmpty()
 
         val page = api.asUser(user).document(
@@ -159,6 +161,21 @@ class CourseTest : CourseTestBase() {
         page.path("courses.elements[*].title").entityList(String::class.java).containsExactly("Gamma")
         page.path("courses.pagination").entity(Map::class.java)
             .isEqualTo(mapOf("page" to 1, "size" to 2, "totalElements" to 3, "totalPages" to 2, "hasNext" to false))
+    }
+
+    @Test
+    fun `a filter has a limited size`() {
+        val course = course("Beta")
+        val user = signedIn(lecturer)
+        val simple = """{ title: { equals: "Beta" } }"""
+        fun either(number: Int) = "{ or: [${List(number) { simple }.joinToString()}] }"
+        fun nested(levels: Int): String = if (levels == 1) simple else "{ and: [${nested(levels - 1)}] }"
+        for (filter in listOf(either(49), nested(5))) assertThat(titles(user, "(filter: $filter)")).containsExactly("Beta")
+        for (filter in listOf(either(50), nested(6), "{ and: [${either(24)}, ${either(24)}] }")) {
+            api.asUser(user).document("{ courses(filter: $filter) { elements { id } } }").execute().assertError("InvalidInputException")
+            api.asUser(user).document("""{ coursesByIds(ids: ["${course.id}"]) { chapters(filter: $filter) { elements { id } } } }""").execute()
+                .assertError("InvalidInputException")
+        }
     }
 
     @Test

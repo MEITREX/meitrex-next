@@ -15,7 +15,7 @@ Select **Create content**, then **Programming exercise**.
 | Short name | Part of the address of the repositories. Can't be changed later. |
 | Points, needed to pass | The tests share the points. |
 | Release date | Students can't start before. Empty: at once. |
-| Due date | After this moment pushes are refused. Without one, no test can be hidden. |
+| Due date | After this moment pushes are refused. Without one, no result can be shown later. |
 | What counts | The latest hand-in or the best one. |
 | Number of hand-ins | No limit, a fixed number, or a deduction for each further one. |
 | Ways to work on it | Clone to one's own computer, or the browser IDE if the installation has one. |
@@ -54,7 +54,8 @@ If the template already passes all tests, MEITREX warns you: students would get 
 **Edit** also lets you change the build:
 
 - the **image** with the tools. It must contain all libraries, because builds normally have no internet access.
-- the **paths** that are taken from the student, for example `src`. Everything else comes from your tests repository, so nobody can change the tests.
+- the **paths** that are taken from the student, for example `src`. Everything else comes from your tests repository, so a hand-in can't replace the tests.
+- the **directory with hidden tests** in the tests repository, for example `tests/hidden`. See [Hidden tests](programming-results.md#hidden-tests).
 - the **phases** with their scripts, and where the results of the tests are (JUnit XML)
 - the **limits** for time, memory and processors
 

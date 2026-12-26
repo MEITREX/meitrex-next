@@ -24,7 +24,7 @@ class GraphQlConfiguration {
             .scalar(ExtendedScalars.Json)
     }
 
-    /** The schema has cycles (course, chapter, content, course), so depth must be limited. */
+    /** The schema has cycles (course, chapter, content, course), so depth must be limited. The deepest query of the frontend needs far less. */
     @Bean
     fun maxQueryDepth() = MaxQueryDepthInstrumentation(25)
 }

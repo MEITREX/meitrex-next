@@ -8,6 +8,7 @@ import de.unistuttgart.iste.meitrex.contracts.user.UserApi
 import de.unistuttgart.iste.meitrex.generated.dto.UserRoleInCourse
 import de.unistuttgart.iste.meitrex.platform.error.AccountDeletedException
 import de.unistuttgart.iste.meitrex.platform.event.DomainEvents
+import de.unistuttgart.iste.meitrex.platform.security.Turns
 import de.unistuttgart.iste.meitrex.platform.security.WebProperties
 import de.unistuttgart.iste.meitrex.platform.security.WebSocketSessions
 import de.unistuttgart.iste.meitrex.testing.ModuleTestConfiguration
@@ -62,6 +63,7 @@ class WebTest(
     @Autowired val events: DomainEvents,
     @Autowired val resolvers: SmokeResolvers,
     @Autowired val jdbc: JdbcTemplate,
+    @Autowired val turns: Turns,
     @Autowired val filters: ObjectProvider<FormContentFilter>,
 ) {
     @MockkBean
@@ -85,7 +87,7 @@ class WebTest(
     /** In these tests the token is the id of the user. */
     @BeforeEach
     fun signedIn() {
-        every { users.nickname(any()) } returns "nick"
+        every { users.nickname(any(), any()) } returns "nick"
         every { courses.membershipsOfUser(any()) } returns emptyList()
         every { courses.coursesByIds(any()) } returns emptyList()
         every { decoder.decode(any()) } answers { token(subject = UUID.fromString(firstArg())) }
@@ -221,6 +223,28 @@ class WebTest(
     }
 
     @Test
+    fun `starting a subscription takes a turn among the requests, a running one does not`() {
+        val socket = Socket().connected()
+        val others = List(2) { turns.take(user.toString())!! }
+        socket.subscribe(1)
+        assertThat(socket.messages.poll(500, TimeUnit.MILLISECONDS)).isNull()
+        others[0]()
+        assertThat(socket.next()).contains("hello")
+        val another = CompletableFuture.supplyAsync { turns.take(user.toString()) }.get(5, TimeUnit.SECONDS)!!
+        another()
+        others[1]()
+        socket.close()
+    }
+
+    @Test
+    fun `a statement at the start of a subscription is stopped, too`() {
+        val socket = Socket().connected()
+        socket.send("""{"type":"subscribe","id":"1","payload":{"query":"subscription { tutorTurn(turnId: \"$user\") { __typename } }"}}""")
+        assertThat(socket.next()).contains("TOOK_TOO_LONG")
+        socket.close()
+    }
+
+    @Test
     fun `who loses rights has to connect again`() {
         val socket = Socket().connected()
         val other = Socket(UUID.randomUUID()).connected()
@@ -246,7 +270,7 @@ class WebTest(
 
     @Test
     fun `a token that is still valid does not help after the account has been deleted`() {
-        every { users.nickname(any()) } throws AccountDeletedException()
+        every { users.nickname(any(), any()) } throws AccountDeletedException()
         assertThat(query("{ __typename }")).contains("\"code\":\"ACCOUNT_DELETED\"").doesNotContain("Query")
         assertThat(Socket().closedWith()).isEqualTo(4401 to "ACCOUNT_DELETED")
     }

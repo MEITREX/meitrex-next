@@ -3,9 +3,11 @@ import type { StudentExerciseStartMutation } from "@/__generated__/StudentExerci
 import { Alert, Button } from "@mui/material";
 import { useState } from "react";
 import { graphql, useFragment, useMutation } from "react-relay";
+import { useReopened } from "@/src/navigation";
 import { errorText } from "@/src/request";
 import { formatDate, isPast } from "../format";
 import { Markdown } from "../Markdown";
+import { useWhenPassed } from "../useDates";
 import { Results } from "./Results";
 import { Rules } from "./Rules";
 import { TutorFeedback } from "./TutorFeedback";
@@ -61,6 +63,9 @@ export function StudentExercise({
   const [hasJustStarted, setHasJustStarted] = useState(false);
   const exercise = content.assignment!.programmingExercise!;
   const participation = exercise.myParticipation;
+  const dueDate = participation ? participation.dueDate : exercise.dueDate;
+  useWhenPassed([exercise.releaseDate, dueDate], onChange);
+  useReopened(() => void onChange());
 
   // The server checks the same in this order.
   const obstacle =
@@ -113,10 +118,7 @@ export function StudentExercise({
         </section>
       )}
 
-      <Rules
-        _assignment={content.assignment!}
-        dueDate={participation ? participation.dueDate : exercise.dueDate}
-      />
+      <Rules _assignment={content.assignment!} dueDate={dueDate} />
 
       {participation && (
         <Results

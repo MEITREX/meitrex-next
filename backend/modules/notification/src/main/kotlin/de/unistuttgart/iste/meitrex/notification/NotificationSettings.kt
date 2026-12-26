@@ -9,8 +9,8 @@ import org.springframework.context.annotation.Configuration
 
 val SOURCES = MultiChoiceSetting(
     "notification.sources",
-    "Sources of notifications",
-    "Parts of the application that may notify users. Users can opt out of what is allowed here.",
+    "Notifications users may get",
+    "What the bell may tell users. They can switch off for themselves what is allowed here.",
     default = ServerSource.entries.toSet(),
     entries = ServerSource.entries,
     overridableInCourse = true,

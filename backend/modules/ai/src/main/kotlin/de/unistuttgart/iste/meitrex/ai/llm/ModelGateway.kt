@@ -8,6 +8,7 @@ import com.openai.core.Timeout
 import com.openai.errors.OpenAIServiceException
 import com.openai.models.FunctionDefinition
 import com.openai.models.FunctionParameters
+import com.openai.models.ReasoningEffort
 import com.openai.models.ResponseFormatJsonSchema
 import com.openai.models.audio.AudioResponseFormat
 import com.openai.models.audio.transcriptions.TranscriptionCreateParams
@@ -72,6 +73,9 @@ class ModelGateway(
     /** Models that refuse the temperature but answer without it. */
     private val withoutTemperature = ConcurrentHashMap.newKeySet<String>()
 
+    /** The same for `reasoning_effort`. */
+    private val withoutReasoning = ConcurrentHashMap.newKeySet<String>()
+
     /**
      * How many more complete answers without reasoning a model has to give before its text is shown while it is being written.
      * One for a model not seen before, more for one that has shown its reasoning.
@@ -98,19 +102,56 @@ class ModelGateway(
         role: ModelRole, model: String, request: ChatRequest, schema: AnswerSchema?, context: CallContext, timeout: Duration,
         cancel: CancelSignal = CancelSignal(), onReset: () -> Unit = {}, onText: (String) -> Unit = {},
     ): ChatResult {
-        fun call(temperature: Double?): ChatResult = metered(role, model, context, request.characters) { consumption ->
-            val params = params(model, request, temperature).apply { schema?.let { responseFormat(it.toResponseFormat(json)) } }.build()
-            interruptible(timeout, cancel) { isActive ->
-                stream(params, model, consumption, { if (isActive()) onReset() }) { if (isActive()) onText(it) }
+        val end = System.nanoTime() + timeout.toNanos()
+        fun remaining() = Duration.ofNanos((end - System.nanoTime()).coerceAtLeast(1))
+        fun call(temperature: Double?, reasoning: String?): ChatResult {
+            val params = params(model, request, temperature).apply {
+                reasoning?.let { reasoningEffort(ReasoningEffort.of(it)) }
+                schema?.let { responseFormat(it.toResponseFormat(json)) }
+            }.build()
+            val pauses = PAUSES_BEFORE_RETRY.iterator()
+            while (true) {
+                var received = false
+                try {
+                    return metered(role, model, context, request.characters) { consumption ->
+                        try {
+                            interruptible(remaining(), cancel) { isActive ->
+                                stream(params, model, consumption, { if (isActive()) onReset() }) { if (isActive()) onText(it) }
+                            }
+                        } finally {
+                            received = consumption.receivedCharacters > 0
+                        }
+                    }
+                } catch (e: LlmException) {
+                    // the SDK repeats a request that is answered with an error, but not one whose stream begins with it
+                    val isInStream = (e.cause as? OpenAIServiceException)?.statusCode() == 200
+                    if (e.kind != Kind.UNAVAILABLE || !isInStream || received || !pauses.hasNext()) throw e
+                    val pause = pauses.next()
+                    if (pause >= remaining()) throw e
+                    cancel.during({}) { Thread.sleep(pause) }
+                }
             }
         }
         val temperature = request.temperature?.takeUnless { model in withoutTemperature }
-        return try {
-            call(temperature)
-        } catch (e: LlmException) {
-            if (temperature == null || e.kind != Kind.REJECTED) throw e
-            call(null).also { withoutTemperature += model }
+        val reasoning = properties.reasoning[role]?.takeUnless { it.isBlank() || model in withoutReasoning }
+        // a model that refuses the request may only dislike one of these two
+        val attempts = listOf(temperature to reasoning, temperature to null, null to reasoning, null to null).distinct()
+        lateinit var refused: LlmException
+        for ((usedTemperature, usedReasoning) in attempts) {
+            try {
+                return call(usedTemperature, usedReasoning).also {
+                    if (usedTemperature != temperature) withoutTemperature += model
+                    if (usedReasoning != reasoning) {
+                        withoutReasoning += model
+                        log.warn("Model {} refuses reasoning_effort; it is left out from now on", model)
+                    }
+                }
+            } catch (e: LlmException) {
+                if (e.kind != Kind.REJECTED) throw e
+                refused = e
+            }
         }
+        throw refused
     }
 
     /** An answer that matches [schema]. Invalid answers are returned to the model once. */
@@ -289,7 +330,7 @@ class ModelGateway(
                 choice.finishReason().orElse(null)?.let { finish = it.asString() }
                 val delta = choice.delta().orElse(null) ?: continue
                 if (!delta.refusal().orElse(null).isNullOrEmpty()) refused = true
-                delta.content().orElse(null)?.let { piece ->
+                delta.content().orElse(null)?.replace("\u0000", "")?.let { piece ->
                     consumption.receivedCharacters += piece.length
                     thoughts.push(piece)
                     if (thoughts.hadUnopenedThought) answersUntilTrusted[model] = TRUST_AFTER_REASONING
@@ -302,6 +343,7 @@ class ModelGateway(
                         ?: if (id.isEmpty() && calls.isNotEmpty()) calls.lastKey() else calls.size.toLong()
                     val call = calls.getOrPut(index) { PartialCall() }
                     if (id.isNotEmpty()) call.id = id
+                    consumption.receivedCharacters += id.length
                     part.function().orElse(null)?.let { function ->
                         function.name().orElse(null)?.takeIf { it.isNotEmpty() }?.let { call.name = it }
                         function.arguments().orElse(null)?.let {
@@ -309,6 +351,10 @@ class ModelGateway(
                             call.arguments.append(it)
                         }
                     }
+                }
+                if (consumption.receivedCharacters > MAX_ANSWER) {
+                    finish = "length"
+                    break
                 }
             }
         }
@@ -410,6 +456,10 @@ class ModelGateway(
 
     private companion object {
         const val TRUST_AFTER_REASONING = 20
+        val PAUSES_BEFORE_RETRY = listOf(Duration.ofSeconds(1), Duration.ofSeconds(4))
+
+        /** In characters, reasoning included. A model that repeats itself or was talked into it may never end. */
+        const val MAX_ANSWER = 200_000
         val ERROR_CODE = Regex("[a-z0-9_]{1,40}")
         val BUDGET_ERROR = Regex("budget.{0,20}exceeded|exceeded.{0,40}(budget|quota)|insufficient.{0,10}(quota|credit|balance|funds)", RegexOption.IGNORE_CASE)
         val CONTEXT_ERROR = Regex("context.{0,20}(length|window|size)|maximum context|too many tokens|prompt is too long", RegexOption.IGNORE_CASE)

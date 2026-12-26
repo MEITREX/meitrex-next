@@ -33,11 +33,13 @@ enum class KeycloakAccount { KEPT, TO_DELETE, DELETED }
 
 class Deletion(val since: OffsetDateTime, val account: KeycloakAccount)
 
+class Visit(val nickname: String, val isFirstToday: Boolean)
+
 /** Everybody the platform may have data of: who has signed in, and who was added to a course. */
 @Repository
 class AccountRepository(private val jdbc: JdbcClient) {
-    /** Runs on every request, so it is one look-up, and one write for each user and day. Returns the nickname. */
-    fun visit(id: UUID): String {
+    /** Runs on every request, so it is one look-up, and one write for each user and day. */
+    fun visit(id: UUID): Visit {
         val today = LocalDate.now()
         val (lastSeen, deleted, nickname) = jdbc.sql(
             """select a.last_seen, a.deleted_at is not null, n.nickname from (select cast(? as uuid) as id) u
@@ -50,7 +52,7 @@ class AccountRepository(private val jdbc: JdbcClient) {
                    on conflict (id) do update set last_seen = :today, missing_since = null where a.deleted_at is null""",
             ).param("id", id).param("today", today).update()
         }
-        return nickname.orEmpty()
+        return Visit(nickname.orEmpty(), isFirstToday = lastSeen != today)
     }
 
     fun addIfAbsent(id: UUID) {

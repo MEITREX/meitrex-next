@@ -20,14 +20,12 @@ import java.io.BufferedReader
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.sql.DataSource
 
-/**
- * What one user may ask of the API at once: the size of a request, because JSON takes many times its length in memory
- * before anybody looks at it; the requests at the same time; and the time of their SQL statements. Part of the API's own
- * filter chain, so it does not concern git and the build agents.
- */
-class RequestLimits(private val web: WebProperties) : OncePerRequestFilter() {
+/** Lets a limited number of requests of each user be worked on at the same time, over HTTP and the WebSocket together. Further ones wait. */
+@Component
+class Turns(private val web: WebProperties) {
     private class Share(parallel: Int) {
         val free = Semaphore(parallel, true)
 
@@ -37,6 +35,40 @@ class RequestLimits(private val web: WebProperties) : OncePerRequestFilter() {
 
     private val shares = ConcurrentHashMap<String, Share>()
 
+    /** Returns what ends the turn, or null if the user has asked for too much at once. */
+    fun take(user: String): (() -> Unit)? {
+        val share = shares.compute(user) { _, present -> (present ?: Share(web.maxParallelRequests)).also { it.requests++ } }!!
+        var isWorking = false
+        try {
+            isWorking = share.requests <= web.maxWaitingRequests && share.free.tryAcquire(web.maxWait.toMillis(), TimeUnit.MILLISECONDS)
+        } finally {
+            if (!isWorking) leave(user, share)
+        }
+        if (!isWorking) return null
+        val isOver = AtomicBoolean()
+        return {
+            if (isOver.compareAndSet(false, true)) {
+                share.free.release()
+                leave(user, share)
+            }
+        }
+    }
+
+    private fun leave(user: String, share: Share) {
+        shares.compute(user) { _, _ -> share.takeIf { --it.requests > 0 } }
+    }
+
+    companion object {
+        const val REFUSAL = "Too many requests at once. Wait a moment and try again."
+    }
+}
+
+/**
+ * What one user may ask of the API at once: the size of a request, because JSON takes many times its length in memory
+ * before anybody looks at it; the requests at the same time; and the time of their SQL statements. Part of the API's own
+ * filter chain, so it does not concern git and the build agents.
+ */
+class RequestLimits(private val web: WebProperties, private val turns: Turns) : OncePerRequestFilter() {
     override fun doFilterInternal(request: HttpServletRequest, response: HttpServletResponse, chain: FilterChain) {
         val user = (SecurityContextHolder.getContext().authentication as? JwtAuthenticationToken)?.name
         when {
@@ -47,20 +79,12 @@ class RequestLimits(private val web: WebProperties) : OncePerRequestFilter() {
     }
 
     private fun inTurn(user: String, request: HttpServletRequest, response: HttpServletResponse, action: () -> Unit) {
-        val share = shares.compute(user) { _, present -> (present ?: Share(web.maxParallelRequests)).also { it.requests++ } }!!
-        var isWorking = false
+        val end = turns.take(user) ?: return response.refuse(HttpStatus.TOO_MANY_REQUESTS, "TOO_MANY_REQUESTS", Turns.REFUSAL)
         try {
-            isWorking = share.requests <= MAX_WAITING && share.free.tryAcquire(MAX_WAIT_SECONDS, TimeUnit.SECONDS)
-            if (isWorking) action() else response.refuse(HttpStatus.TOO_MANY_REQUESTS, "TOO_MANY_REQUESTS", "Too many requests at once. Wait a moment and try again.")
+            action()
         } finally {
-            val done = { leave(user, share, isWorking) }
-            if (request.isAsyncStarted) request.asyncContext.addListener(WhenComplete(done)) else done()
+            if (request.isAsyncStarted) request.asyncContext.addListener(WhenComplete(end)) else end()
         }
-    }
-
-    private fun leave(user: String, share: Share, wasWorking: Boolean) {
-        if (wasWorking) share.free.release()
-        shares.compute(user) { _, _ -> share.takeIf { --it.requests > 0 } }
     }
 
     private fun answer(request: HttpServletRequest, response: HttpServletResponse, chain: FilterChain) {
@@ -85,9 +109,6 @@ class RequestLimits(private val web: WebProperties) : OncePerRequestFilter() {
     }
 
     private companion object {
-        /** Waiting costs little, but not nothing. Many tabs that open at once stay far below this. */
-        const val MAX_WAITING = 300
-        const val MAX_WAIT_SECONDS = 30L
         val WITHOUT_BODY = setOf("GET", "HEAD", "OPTIONS")
     }
 }

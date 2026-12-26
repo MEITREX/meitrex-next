@@ -9,7 +9,7 @@ Every course has the same eight achievements:
 | A First Start | Open the course once and complete its first chapter |
 | Quizzer | 2 quizzes with 100 %, or 4 with at least 50 % |
 | Quiz Master | 5 quizzes with 100 % |
-| Forum Answer | 3 answers to questions in the forum |
+| Forum Answer | 3 answers to questions of others in the forum |
 | Login Achievement | Open the course on 3 days in a row |
 | Curious | 5 questions to the tutor about the lecture |
 | Fast Fashion | Receive 5 items |
@@ -61,7 +61,7 @@ required, due and optional. The first choice is taken in four of five cases, so 
 
 | Category | Quest |
 |---|---|
-| Altruism | Answer a question in the forum |
+| Altruism | Answer a question of somebody else in the forum |
 | Assistance | Ask the tutor a question about the course |
 | Customization | Equip an item |
 | Incentive | Receive an item |

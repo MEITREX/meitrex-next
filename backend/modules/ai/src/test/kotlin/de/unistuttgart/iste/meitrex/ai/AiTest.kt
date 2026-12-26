@@ -159,8 +159,8 @@ abstract class AiTest {
     @AfterEach
     fun forgetSettings() {
         // the table is emptied by ModuleTest, but the service keeps values for some seconds
-        AiSettings.run { listOf(ENABLED, TUTOR, HINTS, VERIFY, TURNS_PER_DAY, HINTS_PER_DAY, TOKENS_PER_DAY, COURSE_TOKENS_PER_DAY, TOTAL_TOKENS_PER_DAY, INSTRUCTIONS) + MODELS.values }.forEach { settings.reset(it.key, null) }
-        listOf(AiSettings.ENABLED, AiSettings.TUTOR, AiSettings.HINTS, AiSettings.CODE_FEEDBACK, AiSettings.COURSE_INSTRUCTIONS).forEach { setting ->
+        AiSettings.run { listOf(ENABLED, TUTOR, HINTS, VERIFY, TURNS_PER_DAY, HINTS_PER_DAY, TOKENS_PER_DAY, COURSE_TOKENS_PER_DAY, TOTAL_TOKENS_PER_DAY, CONCURRENT_ANSWERS, RETRIES_PER_DAY, INSTRUCTIONS) + MODELS.values }.forEach { settings.reset(it.key, null) }
+        listOf(AiSettings.ENABLED, AiSettings.TUTOR, AiSettings.HINTS, AiSettings.CODE_FEEDBACK, AiSettings.COURSE_INSTRUCTIONS, AiSettings.COURSE_TOKENS_PER_DAY).forEach { setting ->
             listOf(course, otherCourse).forEach { settings.reset(setting.key, it) }
         }
     }
@@ -171,6 +171,12 @@ abstract class AiTest {
             jdbc.sql("update ai.job set run_after = now() where state = 'QUEUED'").update()
         } while (worker.runDue() > 0 && jdbc.sql("select count(*) from ai.job where state = 'QUEUED' and attempt = 0").query(Int::class.java).single() > 0)
         maintenance.deleteFiles()
+    }
+
+    /** As if a model had been called. */
+    fun use(tokens: Int, courseId: UUID? = null, userId: UUID? = null) {
+        jdbc.sql("insert into ai.usage (user_id, course_id, task, role, model, prompt_tokens, duration_ms, outcome) values (:user, :course, 'x', 'CHAT', 'm', :tokens, 1, 'OK')")
+            .param("user", userId).param("course", courseId).param("tokens", tokens).update()
     }
 
     fun ingest(record: MediaRecord, vararg pages: String) {
@@ -191,7 +197,7 @@ abstract class AiTest {
         @DynamicPropertySource
         fun properties(registry: DynamicPropertyRegistry) {
             mapOf(
-                "meitrex.ai.base-url" to openAi.baseUrl, "meitrex.ai.api-key" to "secret-key", "meitrex.ai.background" to "false",
+                "meitrex.ai.base-url" to openAi.baseUrl, "meitrex.ai.api-key" to "secret-key", "meitrex.ai.background" to "false", "meitrex.ai.reasoning.utility" to "none",
                 "meitrex.ai.models.chat" to "chat", "meitrex.ai.models.embedding" to "embed-small", "meitrex.ai.models.vision" to "vision",
                 "meitrex.ai.models.transcription" to "whisper", "meitrex.ai.models.utility" to "utility", "meitrex.ai.models.verifier" to "",
                 "meitrex.ai.timeouts.turn" to "8s", "meitrex.docproc.url" to docproc.url, "meitrex.docproc.token" to "docproc-token",

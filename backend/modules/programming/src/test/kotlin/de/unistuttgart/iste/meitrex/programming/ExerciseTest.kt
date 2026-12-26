@@ -10,10 +10,10 @@ import de.unistuttgart.iste.meitrex.generated.dto.BuildState
 import de.unistuttgart.iste.meitrex.generated.dto.BuildStatus
 import de.unistuttgart.iste.meitrex.generated.dto.Content
 import de.unistuttgart.iste.meitrex.generated.dto.ProgrammingRepositoryKind
-import de.unistuttgart.iste.meitrex.platform.settings.SettingsService
 import de.unistuttgart.iste.meitrex.programming.exercise.ExerciseService
 import de.unistuttgart.iste.meitrex.programming.exercise.LanguageTemplates
 import de.unistuttgart.iste.meitrex.programming.exercise.TemplateTree
+import de.unistuttgart.iste.meitrex.programming.grading.GradingService
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -29,9 +29,9 @@ import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 
 class ExerciseTest(
-    @Autowired private val settings: SettingsService,
     @Autowired private val service: ExerciseService,
     @Autowired private val templates: LanguageTemplates,
+    @Autowired private val grading: GradingService,
 ) : ProgrammingTest() {
     private fun GraphQlTester.Response.fails(message: String) {
         errors().satisfy { errors -> assertThat(errors.map { it.message }.toString()).contains(message) }
@@ -195,7 +195,8 @@ class ExerciseTest(
         call("""gitCredential(repositoryId: "$tests") { token }""", student).fails("not found")
         val foreignSubscription = api.asUser(otherStudent).document("""subscription { programmingBuildStatus(participationId: "$participation") { state } }""")
         assertThatThrownBy { foreignSubscription.executeSubscription().toFlux().blockFirst(Duration.ofSeconds(5)) }.hasStackTraceContaining("not found")
-        // an unbuilt repository gets its build, and asking again changes nothing
+        // a push without a build gets one, and asking again changes nothing
+        pushUnrecorded(repository)
         val request = """requestProgrammingBuild(repositoryId: "$repository") { id }"""
         val submission = call(request, student).path("requestProgrammingBuild.id").entity(UUID::class.java).get()
         call(request, student).path("requestProgrammingBuild.id").entity(UUID::class.java).isEqualTo(submission)
@@ -318,6 +319,31 @@ class ExerciseTest(
             await().atMost(Duration.ofSeconds(5)).until { synchronized(states) { BuildState.QUEUED in states } }
             finishBuild(passed = listOf("a"))
             await().atMost(Duration.ofSeconds(5)).until { synchronized(states) { BuildState.SUCCEEDED in states } }
+        } finally {
+            subscription.dispose()
+        }
+    }
+
+    @Test
+    fun `subscribers hear of the release of the results`() {
+        val exercise = readyExercise("a", "h", extra = """dueDate: "${OffsetDateTime.now().plusHours(1)}"""", hidden = listOf("h"))
+        val (participation, repository) = start(exercise)
+        val git = Git.clone(url(repository, token(repository)))
+        git.commit("src/a" to "1")
+        assertThat(git.push().output).contains("/courses/$course/assignment/$exercise")
+        finishBuild(passed = listOf("a"))
+        jdbc.sql("update programming.exercise set due_date = now() - interval '1 minute'").update()
+        grading.releaseDueResults()
+        finishBuild(passed = listOf("a", "h"))
+        val states = CopyOnWriteArrayList<BuildState>()
+        val subscription = api.asUser(student).document("""subscription { programmingBuildStatus(participationId: "$participation") { submissionId repositoryId state queuedAt } }""")
+            .executeSubscription().toFlux("programmingBuildStatus", BuildStatus::class.java).subscribe { states += it.state }
+        try {
+            // what the end of the build sends may still be on its way
+            await().during(Duration.ofMillis(300)).atMost(Duration.ofSeconds(5)).until { true }
+            states.clear()
+            grading.releaseDueResults()
+            await().atMost(Duration.ofSeconds(5)).until { BuildState.SUCCEEDED in states }
         } finally {
             subscription.dispose()
         }

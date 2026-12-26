@@ -27,14 +27,18 @@ Keycloak doesn't know: the nickname and the preferences.
   joined or opened the course, those who teach it get what was typed to add the person, see `CourseApi.notYetOpenedBy`.
 - **An entry with "@" is an e-mail address**, never a user name, and only finds the account if Keycloak says that the address is
   verified. Users can choose the one and change the other. The search of super users also finds unverified addresses.
-- Nobody can have a nickname that is the nickname or user name of somebody else. Whoever stores names in a text listens to
-  `UserRenamedEvent`.
+- **Nobody can have the name of somebody else, or one that looks like it.** `lookOf` in `Nicknames.kt` makes "Аnna" with a
+  Cyrillic letter, "ANNA" and "anna" the same. The look of a nickname is unique in the database. For user names Keycloak is
+  asked, for the name as typed and in Latin letters. Nicknames can only have letters of scripts that are in use today.
+- A user name comes before a nickname. If an account gets a name that somebody has as nickname, that nickname gets a number,
+  and its owner a notification. This is checked at the first request of the account each day.
+- Whoever stores names in a text listens to `UserRenamedEvent`.
 - Names that Keycloak has given are remembered for ten minutes, and for another hour if Keycloak doesn't answer. Roles are not
   used any longer than that: without an answer somebody has none. If somebody can't be looked up at all,
   `UserDirectoryUnavailableException` says so. That isn't the same as "there is no such user".
 - Roles need one request per user. Use the variant without roles for lists.
 - `UserApi.nickname` runs with every request of every user, so that query must stay cheap. It also refuses users who are being
-  deleted, and notes once a day that somebody was here.
+  deleted, and once a day notes that somebody was here and checks the nicknames of others, as described above.
 - `user` is a reserved word in SQL. The schema is therefore quoted in `@Table`.
 - Keycloak doesn't tell anybody about deleted accounts, so a job asks every night. Only a clear "User not found" counts:
   Keycloak also answers 404 if the realm or the path is wrong.

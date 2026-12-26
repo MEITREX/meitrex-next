@@ -101,8 +101,8 @@ export function StudentFlashcardSet({
         }
       >
         You knew {knownCount} of {flashcards.length}{" "}
-        {flashcards.length === 1 ? "card" : "cards"}. The others come back
-        sooner.
+        {flashcards.length === 1 ? "card" : "cards"}.
+        {knownCount < flashcards.length && " The others come back sooner."}
       </EmptyState>
     );
   }

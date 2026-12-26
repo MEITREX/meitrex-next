@@ -79,7 +79,8 @@ One class with `chat`, `structured`, `embed`, `transcribe` and `rerank`. Calls b
 
 - `chat` always streams, also when nobody watches: a long answer then never looks like a dead connection. It has a time limit for the whole call and a `CancelSignal` that closes the connection.
 - `structured` asks with a strict `json_schema`, checks the answer again itself and lets the model repair it once. If the request is refused, the schema goes into the prompt instead. Only if that is accepted is the model asked that way from then on: a 400 may have other reasons.
-- A refused request is repeated once without `temperature`, and if that helps, the model never gets it again. A used up budget (402, or LiteLLM's 400) counts as wrong configuration, so jobs wait instead of failing.
+- `meitrex.ai.reasoning.<role>` is sent as `reasoning_effort`, so that small tasks need not wait for a model that thinks. Without it the model decides.
+- A refused request is repeated without `reasoning_effort` and then without `temperature`; what the model turns out to refuse, it never gets again. A used up budget (402, or LiteLLM's 400) counts as wrong configuration, so jobs wait instead of failing.
 - `embed` takes the model name from the caller, because an index must be asked with the model that built it.
 - `rerank` is a plain HTTP call to `{base}/rerank`, which is not part of the OpenAI API.
 
@@ -89,7 +90,7 @@ Reasoning text is **not** read: `reasoning_content` is outside the OpenAI schema
 
 Reasoning inside the answer is removed. Many chat templates put the opening `<think>` into the prompt, so often only the `</think>` tells that everything before it was reasoning. `ThoughtFilter` therefore holds back the first answer of a model after a start until it is complete; once an answer came without reasoning, later ones are streamed. A model that has shown an unopened thought is held back until its `</think>` each time, until it gave 20 answers without one. An answer that breaks off before that is not shown at all. **Remaining gap:** if a model answers normally at first and then sends reasoning without an opening tag, that text is visible until the `</think>` and is then taken back (`TutorTextReset`); it is never stored. A reasoning parser in the gateway avoids both.
 
-Models that demand their reasoning text back between tool rounds are therefore unsupported **[verify]** for each model we recommend.
+Models that demand their reasoning text back between tool rounds are therefore unsupported **[verify]** for each model we recommend. Tried and fine on 2026-12-26: `qwen4-35b-a3b` behind llama.cpp, with tool calls, structured answers and `qwen-embed-4b` for vectors.
 
 ### 3.3 Model roles
 
@@ -118,7 +119,7 @@ These hold for search, tools, citations and every GraphQL field of this module.
 4. There is no tool that writes, sends or fetches a URL.
 5. Correct answers of quizzes (except for the check of hints, section 8), flashcard backs, hidden test names, test code, sample and tutor solutions have no path into this module or no path to a model. `AssessmentContentMutatedEvent` must carry answer-free text only (section 13).
 6. Document text, code and tool results go into the prompt as tool results between fixed delimiters, with the rule that they are data. This lowers the risk but is not the protection: rules 1 to 5 are.
-7. Answers, hints and feedback have **no pictures and no links to other places**. Otherwise a prepared PDF could make the model send chat content out through an address. The server removes them before anything is stored or sent (`LinkFilter`): of a link its text stays, a bare address becomes "(link removed)", and in code only the address of a Markdown link goes. In a stream, what may still become a link is held back until that is decided. Links to our own pages and citations stay. The browser in addition renders neither raw HTML nor remote images.
+7. Answers, hints and feedback have **no pictures and no links to other places**. Otherwise a prepared PDF could make the model send chat content out through an address. The server takes care of that before anything is stored or sent (`LinkFilter`). It does not parse Markdown, because programs disagree about unusual text, but breaks up what every link, picture and tag needs: a space goes between `]` and `(`, between `!` and `[`, and after `<` in tags, and an address becomes "(link removed)". Only plain links into our own pages stay. Code is left alone if it has the form that all programs read alike: a block that begins with three backticks at the start of a line, or text between single backticks in one line. After the first unusual one the rest of the answer counts as text. In a stream, what may still become a link is held back until that is decided. Links to our own pages and citations stay. The browser in addition renders neither raw HTML nor remote images.
 8. Opening an old chat checks each cited source again. Without access the quote is removed and the source shown as "no longer available".
 
 Remaining gap: a student can paste a quiz question into the chat. The prompt asks the model to guide instead of solve; that is a request, not a guarantee.
@@ -160,11 +161,11 @@ Changing only the provider behind the same model name is invisible to us. For th
 
 `student_code` is only filled for courses in which the tutor may read code; when that ends, it is deleted in the next night.
 
-`activity` counts what a user has started, and how often a file was processed again. Its rows survive the deletion of chats and are removed after two days.
+`activity` counts what a user has started, and how often a file was processed again. Its rows survive the deletion of chats and are removed after a day.
 
-`usage` never holds text. Chats are visible to their owner only, not to lecturers or administrators. They are deleted after `ai.tutor.retention-days`. User ids are not sent to the gateway.
+`usage` never holds text, and after a day no longer who it was: that is what the limits per person look at. Chats are visible to their owner only, not to lecturers or administrators. They are deleted after `ai.tutor.retention-days`. User ids are not sent to the gateway.
 
-On `UserDataDeletionEvent`, everything of the user goes: chats, feedback, the latest code, `activity`, and jobs for feedback. `usage` keeps its numbers without the user id. An answer or a feedback that is being written finds its row gone and is not stored. For a single course, chats without a course and `activity` stay, because neither belongs to one course.
+On `UserDataDeletionEvent`, everything of the user goes: chats, feedback, the latest code, `activity`, and jobs for feedback. `usage` keeps its numbers without the user id. An answer or a feedback that is being written finds its row gone and is not stored. For a single course, chats without a course and `activity` stay, because neither belongs to one course. What the user used there in the last day becomes one row in `activity` without the course: otherwise leaving and joining again would reset the limit.
 
 ### 5.4 Measurement behind "no vector index"
 
@@ -241,11 +242,11 @@ About 1,500 characters, cut at paragraph, then sentence borders, one sentence ov
 
 ### 7.1 Loop
 
-1. `startTutorTurn` checks the settings and limits, waits up to 10 s for one of `max-concurrent-turns` slots, inserts the turn as `RUNNING`, returns its id, and starts a virtual thread.
+1. `startTutorTurn` checks the settings and limits, waits up to 10 s (`timeouts.place`) for one of the slots (`ai.limits.concurrent-answers`), inserts the turn as `RUNNING`, returns its id, and starts a virtual thread.
 2. Prompt: fixed rules → additions by the administrator and, in the chat of a course, by that course → course name, date, role, player type and rough skill level (words, not numbers) → chat summary → last 5 turns → question.
 3. Model call with tools. Text streams to the browser; if the round ends in tool calls, that text was narration and is taken back (`TutorTextReset`).
 4. Tool calls run one after the other, 10 s each. Results are cut to 8,000 characters. Errors go to the model as text. `steps` is saved once per round.
-5. At most 6 rounds; the last one has no tools. Total time limit 120 s.
+5. At most 6 rounds with 6 calls each (`meitrex.ai.tutor`); the last one has no tools. Total time limit 120 s. The gateway ends an answer after 200,000 characters with reasoning; 40,000 of the answer are kept, and 40 citations.
 6. Final text → citation check (7.4) → saved → `TutorTurnFinished` → verdicts later.
 
 A user has one running answer at a time, and one request that waits for a slot. A free slot goes to the course with the fewest running answers, then to who came first (`TurnSlots`); as long as nobody waits, one course may use all of them. A chat without a course needs a course of the user that has the tutor switched on.
@@ -545,9 +546,8 @@ type AiStatus {
   """Null: no limit."""
   tokenLimit: Int
   topCourses: [AiCourseUse!]!
-  courseTokenLimit: Int
 }
-type AiCourseUse { courseId: UUID!  title: String  tokensLastDay: Int! }
+type AiCourseUse { courseId: UUID!  title: String  tokensLastDay: Int!  tokenLimit: Int }
 type AiRoleStatus { role: String!  model: String  available: Boolean!  lastError: String  tokensToday: Int! }
 type AiProcessingProblem { mediaRecordId: UUID!  name: String!  failure: String  warnings: [String!]!  canRetry: Boolean! }
 ```
@@ -569,9 +569,10 @@ meitrex:
     embedding-query-prefix: ""           # for models that need prefixes, also embedding-document-prefix
     transcription-timestamps: true
     tasks: {uml-feedback: chat}
-    timeouts: {connect: 5s, read: 60s, turn: 120s, call: 5m, search: 3s}
-                                         # read: longest wait for the next piece; call: one call outside a chat
-    max-concurrent-turns: 20             # per instance; more wait up to 10 s, then AI_BUSY; see 7.1
+    timeouts: {connect: 5s, read: 60s, turn: 120s, call: 5m, search: 3s, place: 10s}
+                                         # read: longest wait for the next piece; call: one call outside a chat;
+                                         # place: how long a question waits if too many are answered, then AI_BUSY
+    tutor: {max-rounds: 6, max-calls-per-round: 6, max-history: 25000}
     ingestion: {file-workers: 2, light-workers: 4, max-attempts: 5, poll-interval: 1s}
     background: true                     # false: this process does not work on queued jobs
   docproc:
@@ -579,6 +580,8 @@ meitrex:
     url: http://docproc:8080
     token: ${MEITREX_DOCPROC_TOKEN}
     match-min-inliers: 40                # when a video frame counts as a page, see 9.4
+    max-document-mb: 200                 # what is larger is not processed; also max-recording-mb, max-recording-hours
+    max-pages: 1000                      # further pages are left out
 ```
 
 In environment variables dots and dashes become underscores: `meitrex.ai.models.chat` is `MEITREX_AI_MODELS_CHAT`, `meitrex.ai.embedding-dimensions` is `MEITREX_AI_EMBEDDING_DIMENSIONS`. `AiPropertiesTest` checks them.
@@ -603,12 +606,15 @@ Registered through `SettingsContribution`. The deployment can pin each with `mei
 | `ai.tutor.instructions` | text, max. 4,000 | no | no |
 | `ai.tutor.course-instructions` | text, max. 4,000 | yes | no |
 | `ai.model.<role>` for all 7 roles | text, empty = deployment value | no | no |
-| `ai.limits.turns-per-day` | integer, 100 | no | no |
-| `ai.limits.hints-per-day` | integer, 50 | no | no |
-| `ai.limits.tokens-per-day` | integer, 500,000 | no | no |
-| `ai.limits.course-tokens-per-day` | integer, 50,000,000, 0 = no limit | no | no |
-| `ai.limits.total-tokens-per-day` | integer, 200,000,000, 0 = no limit | no | no |
+| `ai.limits.concurrent-answers` (per instance) | integer, 50 | no | no |
+| `ai.limits.turns-per-day` | integer, 100, 0 = no limit | no | no |
+| `ai.limits.hints-per-day` | integer, 50, 0 = no limit | no | no |
+| `ai.limits.tokens-per-day` | integer, 500,000, 0 = no limit | no | no |
+| `ai.limits.course-tokens-per-day` | integer, 100,000,000, 0 = no limit | by a `super-user` only | no |
+| `ai.limits.total-tokens-per-day` | integer, 400,000,000, 0 = no limit | no | no |
+| `ai.limits.retries-per-day` (of the processing of a file) | integer, 5, 0 = no limit | no | no |
 | `ai.tutor.retention-days` | integer, 180, 0 = no deletion | no | no |
+| `ai.usage-retention-days` | integer, 90 | no | no |
 
 - A feature is on only if the deployment switch, the setting and the model role all allow it. The result is public as `ai.tutor.available`, `ai.hints.available` and `ai.proactive-feedback.available`.
 - The `ai.*.enabled` settings use `globalOffWins`: a course can switch a feature off, but not on.

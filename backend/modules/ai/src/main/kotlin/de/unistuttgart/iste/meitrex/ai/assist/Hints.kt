@@ -73,11 +73,11 @@ class Hints(
         )
         repeat(2) {
             val hint = try {
-                gateway.chat(ModelRole.UTILITY, ChatRequest(messages), context, Duration.ofSeconds(45)).text.let(links::clean).trim()
+                gateway.chat(ModelRole.UTILITY, ChatRequest(messages), context, Duration.ofSeconds(45)).text.take(MAX_LENGTH).let(links::clean).trim()
             } catch (_: LlmException) {
                 return NONE
             }
-            if (hint.isNotEmpty() && !task.reveals(hint)) return hint.take(1500)
+            if (hint.isNotEmpty() && !task.reveals(hint)) return hint
         }
         return NONE
     }
@@ -128,6 +128,7 @@ class Hints(
 
     private companion object {
         const val TASK = "hint"
+        const val MAX_LENGTH = 1500
         const val NONE = "No hint available."
         val INSTRUCTIONS = """
             You are a tutor who gives a hint for a quiz question. The hint makes the student think and recall; it never contains the answer.

@@ -15,7 +15,9 @@ import org.springframework.transaction.support.TransactionSynchronization
 import org.springframework.transaction.support.TransactionSynchronizationManager
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.module.kotlin.jacksonMapperBuilder
+import java.net.URI
 import java.nio.file.Path
+import java.time.Duration
 import java.time.OffsetDateTime
 import java.time.temporal.ChronoUnit
 import java.util.UUID
@@ -36,15 +38,44 @@ data class ProgrammingProperties(
     val templatesDir: Path? = null,
     /** Whether this process does the regular work: takes over lost builds, releases results, removes old logs and tokens. */
     val maintenance: Boolean = true,
-    /** Space on the volume for all repositories of one student together. */
-    val studentQuotaMb: Long = 1024,
+    val git: Git = Git(),
     val builds: Builds = Builds(),
     val eduide: EduIde = EduIde(),
 ) {
     init {
         if (enabled && eduide.enabled) {
-            require(eduide.url.startsWith("https://") || eduide.url.startsWith("http://")) { "meitrex.programming.eduide.url must be the address of EduIDE" }
+            // the launch token rides in the fragment; a page fetched over plain http could be swapped on the way and read it
+            val address = URI(eduide.url)
+            require(address.scheme == "https" || address.scheme == "http" && address.host == "localhost") {
+                "meitrex.programming.eduide.url must be an https address of EduIDE (http://localhost is allowed only for development)"
+            }
             require(publicUrl.startsWith("https://")) { "EduIDE clones only over https, so meitrex.programming.public-url must start with https://" }
+        }
+    }
+
+    data class Git(
+        /** Largest push. The proxy in front of `/git` must let as much through. */
+        val maxPushMb: Int = 100,
+        /** Memory that one push may need while it is unpacked. All pushes together get a quarter of the memory of the process. */
+        val pushMemoryMb: Int = 200,
+        /** Files and directories of a repository. */
+        val maxFiles: Int = 20_000,
+        /** All files of a student's repository together. Every build copies them, so they must fit into the workspace of the build agent. */
+        val maxContentMb: Int = 200,
+        /** The same for the repositories of the lecturers: template, solution and tests. */
+        val maxStaffContentMb: Int = 500,
+        /** A git client that has been silent for this long is disconnected. */
+        val timeout: Duration = Duration.ofSeconds(120),
+        /** Days until a clone address that a student copied expires. The page then shows a new one. Holds for new addresses. */
+        val studentTokenDays: Long = 180,
+        /** The same for lecturers. Shorter, because theirs open more. */
+        val staffTokenDays: Long = 90,
+        /** The same for the address that EduIDE gets. It stays in the workspace, so it is the shortest. */
+        val ideTokenDays: Long = 30,
+    ) {
+        init {
+            // one that lasts for less than two days is replaced, so a shorter time would make a new one with each view of the page
+            require(minOf(studentTokenDays, staffTokenDays, ideTokenDays) >= 3) { "The token days below meitrex.programming.git must be at least 3" }
         }
     }
 
@@ -57,6 +88,10 @@ data class ProgrammingProperties(
         val leaseSeconds: Long = 60,
         /** How long the answer to an agent waits for a new build. */
         val claimWaitSeconds: Long = 20,
+        /** Most of a log that is stored for students, in KB. The rest is cut off. */
+        val studentLogKb: Int = 256,
+        /** The same for the log that lecturers see. */
+        val staffLogKb: Int = 2048,
     )
 
     data class EduIde(
@@ -90,6 +125,32 @@ object ProgrammingSettings {
     val MAX_MEMORY = IntSetting("programming.builds.max_memory", "Most memory of a build (MiB)", "Limit that an exercise can request.", 4096, 64..65536)
     val MAX_CPU = IntSetting("programming.builds.max_cpu", "Most CPU of a build (thousandths of a core)", "Limit that an exercise can request.", 4000, 100..64000)
     val LOG_DAYS = IntSetting("programming.builds.log_days", "Keep build logs (days)", "Older logs are deleted. Results stay.", 180, 1..3650)
+    val KEPT_LOGS = IntSetting(
+        "programming.builds.kept_logs", "Keep build logs (hand-ins)",
+        "For each student and exercise, the logs of this many newest hand-ins are kept, and that of the best one. Others are deleted at night. Results stay.",
+        20, 1..10_000, zeroMeansNoLimit = true,
+    )
+    val PUSHES_PER_MINUTE = IntSetting(
+        "programming.repositories.pushes_per_minute", "Pushes per minute",
+        "Of one student to one exercise. Further ones are refused with the advice to wait a minute. This stops scripts that push in a loop.",
+        10, 1..1000, zeroMeansNoLimit = true,
+    )
+    val PUSHES_PER_DAY = IntSetting(
+        "programming.repositories.pushes_per_day", "Pushes per day",
+        "Of one student to one exercise in 24 hours, since each push is built. Further ones are refused until the next day.",
+        300, 5..100_000, zeroMeansNoLimit = true,
+    )
+    val STUDENT_SPACE = IntSetting(
+        "programming.repositories.student_mb", "Space for the repositories of a student (MiB)",
+        "For all exercises together. When it is used up, pushes are refused. Compare it with the size of the volume.", 1024, 10..1_048_576,
+    )
+    val STAFF_SPACE = IntSetting(
+        "programming.repositories.staff_mb", "Space for a repository of lecturers (MiB)",
+        "For each template, solution and test repository. When it is used up, pushes are refused.", 1024, 10..1_048_576,
+    )
+    val MAX_FILE = IntSetting(
+        "programming.repositories.max_file_mb", "Largest file in a repository (MiB)", "A push with a larger file is refused.", 10, 1..50,
+    )
 }
 
 @Configuration
@@ -97,7 +158,10 @@ object ProgrammingSettings {
 class ProgrammingConfiguration {
     @Bean
     fun programmingSettings() = with(ProgrammingSettings) {
-        SettingsContribution(ENABLED, IDE, LANGUAGES, EGRESS, MAX_TIMEOUT, MAX_MEMORY, MAX_CPU, LOG_DAYS)
+        SettingsContribution(
+            ENABLED, IDE, LANGUAGES, EGRESS, MAX_TIMEOUT, MAX_MEMORY, MAX_CPU, LOG_DAYS, KEPT_LOGS,
+            PUSHES_PER_MINUTE, PUSHES_PER_DAY, STUDENT_SPACE, STAFF_SPACE, MAX_FILE,
+        )
     }
 }
 

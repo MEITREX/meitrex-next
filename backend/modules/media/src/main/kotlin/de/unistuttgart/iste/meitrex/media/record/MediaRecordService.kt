@@ -16,6 +16,7 @@ import de.unistuttgart.iste.meitrex.generated.dto.MediaRecordProgressData
 import de.unistuttgart.iste.meitrex.generated.dto.UpdateMediaRecordInput
 import de.unistuttgart.iste.meitrex.generated.dto.UserRoleInCourse
 import de.unistuttgart.iste.meitrex.media.isPerson
+import de.unistuttgart.iste.meitrex.media.upload.cleanFileName
 import de.unistuttgart.iste.meitrex.platform.error.InvalidInputException
 import de.unistuttgart.iste.meitrex.platform.error.MeitrexNotFoundException
 import de.unistuttgart.iste.meitrex.platform.error.MissingGlobalPermissionsException
@@ -75,7 +76,7 @@ class MediaRecordService(
             user.courseMemberships.any { it.role == UserRoleInCourse.ADMINISTRATOR }
         if (!mayUpload) throw MissingGlobalPermissionsException()
         // written at once, because the notices refer to it without Hibernate
-        val record = records.saveAndFlush(MediaRecordEntity(input.name, user.id, input.type))
+        val record = records.saveAndFlush(MediaRecordEntity(cleanFileName(input.name), user.id, input.type))
         files.expectUpload(record.id!!)
         changeLinks(record, input.contentIds.toSet(), user)
         return record.toDto()
@@ -84,7 +85,7 @@ class MediaRecordService(
     fun update(input: UpdateMediaRecordInput, user: LoggedInUser): MediaRecord {
         val record = records.lockOrThrow(input.id)
         user.requireManage(record.toDto())
-        record.name = input.name
+        record.name = cleanFileName(input.name)
         record.type = input.type
         changeLinks(record, input.contentIds.toSet(), user)
         return record.toDto()
@@ -216,7 +217,8 @@ class MediaRecordService(
     fun logWorkedOn(id: UUID, user: LoggedInUser): MediaRecord {
         val record = records.getOrThrow(id).toDto()
         user.requireView(record)
-        if (openable(listOf(record), user).isEmpty()) throw InvalidInputException("This file is not open yet.", "NOT_AVAILABLE")
+        // a picture in a question is not material: working on the quiz is what counts
+        if (openable(listOf(record), user, orEmbedded = false).isEmpty()) throw InvalidInputException("This file is not open yet.", "NOT_AVAILABLE")
         val first = progress.insertIfAbsent(id, user.id) == 1
         if (!first) progress.refresh(id, user.id)
         events.publish(MediaRecordWorkedOnEvent(user.id, id, wasAlreadyWorkedOn = !first))

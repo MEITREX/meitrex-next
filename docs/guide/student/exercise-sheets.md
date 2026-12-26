@@ -5,7 +5,7 @@ the description and, later, your result.
 
 ![Result of an exercise sheet with the points of each exercise](/guide/exercise-sheet.webp)
 
-Until your work is graded, the page says **Not graded yet**. You see the result when all exercises are graded:
+Until your work is graded, the page says **Not graded yet**. The bell tells you when all exercises are graded. You then see:
 
 - your points, and whether you passed
 - how many points you needed

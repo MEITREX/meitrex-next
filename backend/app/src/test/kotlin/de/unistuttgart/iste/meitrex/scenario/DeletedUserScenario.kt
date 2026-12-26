@@ -11,7 +11,6 @@ import org.assertj.core.api.Assertions.assertThat
 import org.awaitility.Awaitility.await
 import org.junit.jupiter.api.Test
 import java.net.InetSocketAddress
-import java.net.URI
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Duration
@@ -224,36 +223,12 @@ class DeletedUserScenario {
         return listOf(question, solution, missing, started.uuid("/id"), started.uuid("/repository/id"), turn.uuid("/startTutorTurn/id"), turn.uuid("/startTutorTurn/chatId")) + diagrams + posts
     }
 
-    private fun Client.push(app: Meitrex, repository: UUID) {
-        val credential = run("""mutation { gitCredential(repositoryId: "$repository") { username token cloneUrl } }""")["gitCredential"]
-        val authorization = Base64.getEncoder().encodeToString("${credential.text("/username")}:${credential.text("/token")}".toByteArray())
-        val directory = Files.createTempDirectory("meitrex-clone")
-        fun git(vararg arguments: String) {
-            val process = ProcessBuilder("git", *arguments).directory(directory.toFile()).redirectErrorStream(true).apply {
-                environment() += mapOf(
-                    "GIT_CONFIG_GLOBAL" to "/dev/null", "GIT_CONFIG_NOSYSTEM" to "1", "GIT_TERMINAL_PROMPT" to "0",
-                    "GIT_CONFIG_COUNT" to "1", "GIT_CONFIG_KEY_0" to "http.extraHeader", "GIT_CONFIG_VALUE_0" to "Authorization: Basic $authorization",
-                    "GIT_AUTHOR_NAME" to "${person.firstName} ${person.lastName}", "GIT_AUTHOR_EMAIL" to person.email,
-                    "GIT_COMMITTER_NAME" to "${person.firstName} ${person.lastName}", "GIT_COMMITTER_EMAIL" to person.email,
-                )
-            }.start()
-            val output = process.inputReader().readText()
-            assertThat(process.waitFor()).describedAs("git ${arguments.first()}: $output").isZero()
-        }
-        git("clone", "--quiet", "http://localhost:${app.port}${URI(credential.text("/cloneUrl")).path}", ".") // the port was not known at the start
-        Files.writeString(directory.resolve("AUTHOR.txt"), "${person.firstName} ${person.lastName}")
-        git("add", ".")
-        git("commit", "--quiet", "--message", "Solution of ${person.firstName}")
-        git("push", "--quiet", "origin", "HEAD")
-        directory.toFile().deleteRecursively()
-    }
-
     private val Client.nickname get() = "Nick" + person.lastName.removePrefix("Last")
 
     /** What does not belong to a course. */
     private fun Client.play() {
         run("mutation(\$name: String!) { setNickname(nickname: \$name) { id } }", "name" to nickname)
-        run("""mutation { updateSettings(userId: "$id", input: {gamification: ADAPTIVE_GAMIFICATION_ENABLED, notification: {gamification: true, lecture: true}}) { gamification } }""")
+        run("""mutation { updateSettings(userId: "$id", input: {gamification: ADAPTIVE_GAMIFICATION_ENABLED, notification: {gamification: true, lecture: true, mention: true, reply: true, grade: true}}) { gamification } }""")
         run("mutation { setCurrentUserWidgetSettings(settings: {numberOfRecommendations: 2, recommendationRefreshInterval: 3}) { numberOfRecommendations } }")
         run("mutation { sendRecommendationFeedback(category: CUSTOMIZATION, feedback: MORE_OFTEN) }")
         val statements = run("""{ __type(name: "HexadStatement") { enumValues { name } } }""").list("/__type/enumValues").map { it.text("/name") }
@@ -277,7 +252,8 @@ class DeletedUserScenario {
     private fun Meitrex.rowsWith(texts: Collection<String>): Map<String, List<String>> {
         val patterns = (texts + texts.map { it.toByteArray().toHexString() } + texts.map { it.replace("-", "") }).distinct().map { "%${it.replace("_", "\\_")}%" }.toTypedArray()
         return tables().associateWith { table ->
-            jdbc.query({ it.prepareStatement("select t::text from $table t where t::text ilike any(?)").apply { setArray(1, it.createArrayOf("text", patterns)) } }) { row, _ -> row.getString(1) }.sorted()
+            val row = COMPARED[table] ?: "t"
+            jdbc.query({ it.prepareStatement("select ($row)::text from $table t where t::text ilike any(?)").apply { setArray(1, it.createArrayOf("text", patterns)) } }) { row, _ -> row.getString(1) }.sorted()
         }.filterValues { it.isNotEmpty() }
     }
 
@@ -347,6 +323,9 @@ class DeletedUserScenario {
         const val OCEAN_BREEZE = "5db81920-0ab8-4ffd-aa79-2e5d2f3be9e3"
 
         const val ACCOUNTS = "\"user\".account"
+
+        /** Without the columns in which the job that looks for uploads notes its next look, which may come at any time. */
+        val COMPARED = mapOf("media.pending_upload" to "object_key, file_id, kind, owner_id, started_at, etag")
 
         /** Tables of users that are still empty when the scenario looks. */
         val NOT_TRIED = setOf("course.former_member") // until somebody leaves

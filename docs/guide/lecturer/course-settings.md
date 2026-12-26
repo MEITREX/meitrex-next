@@ -14,6 +14,8 @@ Some settings can't be changed:
 
 - "Off for the whole installation": the administrators have switched it off for everybody.
 - "Fixed by the deployment": the value is part of the technical installation.
+- **Tokens per course** under **AI and tutor** says how much AI your course can use in a day. The administrators of the installation
+  pay for it, so only they can change it. Ask them if your course needs more.
 
 Changes apply at once, also for students who are working at this moment.
 
@@ -29,7 +31,7 @@ Changes apply at once, also for students who are working at this moment.
 | AI and tutor | the tutor, hints, feedback, summaries, transcripts |
 | Programming exercises | whether the course has them, and the browser IDE |
 | Forum | whether there is one, anonymous posts, the filter |
-| Files | what students may hand in, and how large it can be |
+| Files | what students may hand in, how many files, and how large they can be |
 
 ## Instructions for the tutor
 

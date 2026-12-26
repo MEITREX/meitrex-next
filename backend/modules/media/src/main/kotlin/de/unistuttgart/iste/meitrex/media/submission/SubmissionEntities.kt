@@ -169,6 +169,9 @@ interface SolutionRepository : MeitrexRepository<SolutionEntity, UUID> {
     @Query("select id from media.submission_solution where user_id = :userId and exercise_id in (:exerciseIds) order by id for update", nativeQuery = true)
     fun lockIds(userId: UUID, exerciseIds: Collection<UUID>): List<UUID>
 
+    @Query("select id from media.submission_solution where exercise_id in (:exerciseIds) order by id for update", nativeQuery = true)
+    fun lockIdsOfExercises(exerciseIds: Collection<UUID>): List<UUID>
+
     /** With results and files. */
     @Modifying
     @Query("delete from media.submission_solution where id in (:ids)", nativeQuery = true)
@@ -179,6 +182,10 @@ interface SubmissionFileRepository : MeitrexRepository<SubmissionFileEntity, UUI
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select f from SubmissionFileEntity f where f.id = :id")
     fun lockById(id: UUID): SubmissionFileEntity?
+
+    /** Null for files of an exercise. Loads no entity, which would be outdated once the lock is there. */
+    @Query("select solution_id from media.submission_file where id = :id", nativeQuery = true)
+    fun findSolutionId(id: UUID): UUID?
 
     @Query(
         """select f.id from media.submission_file f left join media.submission_solution s on s.id = f.solution_id

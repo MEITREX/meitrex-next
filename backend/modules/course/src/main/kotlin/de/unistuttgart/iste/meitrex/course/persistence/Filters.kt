@@ -34,19 +34,48 @@ fun publishedOrIn(memberOf: Collection<UUID>) = Specification<CourseEntity> { ro
     if (memberOf.isEmpty()) published else cb.or(published, root.get<UUID>("id").`in`(memberOf))
 }
 
-fun CourseFilter.toSpecification(): Specification<CourseEntity> = combine(
+/** A filter contains filters, and each is a condition for the database. People and our pages need a handful. */
+private const val MAX_FILTERS = 50
+private const val MAX_FILTER_DEPTH = 5
+
+/** Counts level by level, and stops early, so that the filter itself can't cost much here. */
+private fun <T> requireSimple(filter: T, parts: (T) -> List<T>) {
+    var level = listOf(filter)
+    var count = 0
+    var depth = 0
+    while (level.isNotEmpty()) {
+        count += level.size
+        if (count > MAX_FILTERS || ++depth > MAX_FILTER_DEPTH) {
+            throw InvalidInputException("This filter is too complex: at most $MAX_FILTERS conditions in $MAX_FILTER_DEPTH levels are possible.")
+        }
+        level = level.flatMap(parts)
+    }
+}
+
+fun CourseFilter.toSpecification(): Specification<CourseEntity> {
+    requireSimple(this) { listOfNotNull(it.not) + it.and.orEmpty() + it.or.orEmpty() }
+    return conditions()
+}
+
+fun ChapterFilter.toSpecification(): Specification<ChapterEntity> {
+    requireSimple(this) { listOfNotNull(it.not) + it.and.orEmpty() + it.or.orEmpty() }
+    return conditions()
+}
+
+private fun CourseFilter.conditions(): Specification<CourseEntity> = combine(
     listOfNotNull(
         title?.toSpecification("title"),
         description?.toSpecification("description"),
         startDate?.toSpecification("startDate"),
         endDate?.toSpecification("endDate"),
         published?.let { value -> Specification { root, _, cb -> cb.equal(root.get<Boolean>("published"), value) } },
-        not?.let { Specification.not(it.toSpecification()) },
-    ) + and.orEmpty().map { it.toSpecification() },
-    or.orEmpty().map { it.toSpecification() },
+        startYear?.toSpecification("startYear"),
+        not?.let { Specification.not(it.conditions()) },
+    ) + and.orEmpty().map { it.conditions() },
+    or.orEmpty().map { it.conditions() },
 )
 
-fun ChapterFilter.toSpecification(): Specification<ChapterEntity> = combine(
+private fun ChapterFilter.conditions(): Specification<ChapterEntity> = combine(
     listOfNotNull(
         title?.toSpecification("title"),
         description?.toSpecification("description"),
@@ -55,9 +84,9 @@ fun ChapterFilter.toSpecification(): Specification<ChapterEntity> = combine(
         endDate?.toSpecification("endDate"),
         suggestedStartDate?.toSpecification("suggestedStartDate"),
         suggestedEndDate?.toSpecification("suggestedEndDate"),
-        not?.let { Specification.not(it.toSpecification()) },
-    ) + and.orEmpty().map { it.toSpecification() },
-    or.orEmpty().map { it.toSpecification() },
+        not?.let { Specification.not(it.conditions()) },
+    ) + and.orEmpty().map { it.conditions() },
+    or.orEmpty().map { it.conditions() },
 )
 
 /** All of [required], or any of [alternatives]. */

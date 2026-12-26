@@ -214,9 +214,12 @@ class TeachingScenario {
     ) { row, _ -> Triple(row.getString(1), row.getString(2), row.getString(3)) }
         .filter { (schema, table, column) ->
             app.jdbc.queryForObject("select exists(select from \"$schema\".\"$table\" where \"$column\" in (${ids.joinToString { "'$it'" }}))", Boolean::class.java)!!
-        }.map { (schema, table, column) -> "$schema.$table.$column" }
+        }.map { (schema, table, column) -> "$schema.$table.$column" } - KEPT_ON_PURPOSE
 
     private companion object {
+        /** For three days, so that no notification about something that is gone arrives late. */
+        const val KEPT_ON_PURPOSE = "notification.withdrawal.key"
+
         const val SAVE_GRADINGS = "mutation(\$id: UUID!, \$gradings: [GradingInput!]!) { saveGradings(assessmentId: \$id, gradings: \$gradings) { achievedCredits } }"
         const val ACCEPT = "mutation(\$id: UUID!) { selectAnswer(postId: \$id) { id } }"
         const val ANSWER_ACCEPTED = 80

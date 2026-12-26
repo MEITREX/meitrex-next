@@ -117,6 +117,41 @@ settings:
 
 A property without a value of its own goes into `core.config`, with its name from `application.yaml`.
 
+### Limits
+
+What concerns costs, storage and fairness between people is on the administration page, see
+[Limits](../guide/administrator/settings.md#limits), and can be pinned as above. What protects the process, or depends on the size of the
+machine, is configured here. The [reference](../reference/environment.md) lists all of these with their defaults.
+
+| Limit | Where |
+|---|---|
+| Requests of a user at the same time and waiting, size of a request, connections, time of an SQL statement | `core.config`, `meitrex.web` |
+| Size and memory of a push, number and size of the files in a repository | `core.config`, `meitrex.programming.git` |
+| Logs that people get to see | `core.config`, `meitrex.programming.builds` |
+| Size, pages and hours of files that are processed | `core.config`, `meitrex.docproc` |
+| Time of an answer, rounds of the tutor, jobs at the same time | `ai.config` |
+| Files processed at the same time, their time and memory | `docproc` |
+| Builds at the same time | `programming.buildAgent.slots` and `replicas` |
+| Disk of a build, processes, size of logs and results | `programming.buildAgent.extraEnv`, `MEITREX_AGENT_…` |
+
+```yaml
+core:
+  config:
+    meitrex:
+      web: {max-parallel-requests: 12}
+      docproc: {max-document-mb: 500, max-pages: 2000}
+      programming: {git: {max-files: 50000}}
+programming:
+  buildAgent:
+    extraEnv: [{name: MEITREX_AGENT_WORKSPACE_MB, value: "2048"}]
+```
+
+- **More memory first.** A larger push, or more pushes at once, need more of `core.resources`; larger documents need more of `docproc.resources`.
+- **Proxies have limits, too.** The preset for nginx lets 110 MiB through to `/git`. For more, raise `max-push-mb` and set
+  `nginx.ingress.kubernetes.io/proxy-body-size` in `ingress.annotations`. This applies to all addresses; the core still checks
+  the size of its requests itself.
+- **A build copies the whole repository,** so `max-content-mb` must fit into the disk of a build.
+
 **Time zone:** `timeZone` (default `Europe/Berlin`) decides when a day begins and ends for daily quests, streaks and
 leaderboards. It takes a name from the IANA time zone database.
 
@@ -134,6 +169,9 @@ A role without a model switches off what needs it. The roles are described in
 [the design](../design/ai-and-documents.md#_3-3-model-roles). A gateway such as LiteLLM in front of the provider gives you
 budgets and several providers; the chart does not install one. Course material and questions of students go to this
 address, so clear with your data protection office who runs it.
+
+For a model server of your own, see [slow models](../guide/administrator/ai.md#slow-models-or-a-server-of-your-own). Its options go into
+`ai.config`, for example `{reasoning: {utility: none, verifier: none}, timeouts: {search: 10s}}`.
 
 ### Programming exercises
 

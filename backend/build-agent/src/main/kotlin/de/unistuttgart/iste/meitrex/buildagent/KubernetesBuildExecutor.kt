@@ -23,6 +23,8 @@ import java.net.URI
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Duration
+import java.time.Instant
+import java.time.InstantSource
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
@@ -38,6 +40,14 @@ private const val HELPER = "helper"
 /** How the kubelet explains that a pod wrote too much, as opposed to a node that has no space left. */
 private val STORAGE_EXCEEDED = Regex("emptydir|ephemeral local storage|local ephemeral storage", RegexOption.IGNORE_CASE)
 
+/** The network is probed again this long after the last check, so a later change to the cluster does not go unnoticed. */
+private val PROBE_INTERVAL = Duration.ofHours(1)
+
+/** Ends with 42 if one of [targets] answers, with 0 if none does, and with 7 if it cannot tell because nc is missing. */
+internal fun probeScript(targets: List<Pair<String, Int>>) =
+    "command -v nc >/dev/null 2>&1 || exit 7; sleep 5; " + // policies can take a moment to reach a new pod
+        targets.joinToString("") { (host, port) -> "nc -w 3 $host $port </dev/null && exit 42; " } + "exit 0"
+
 @Configuration
 @ConditionalOnProperty("meitrex.agent.executor", havingValue = "kubernetes")
 class KubernetesConfiguration {
@@ -49,19 +59,24 @@ class KubernetesConfiguration {
  * Runs every build as a Kubernetes Job of its own. A second container in the pod receives the files, because the build itself
  * must not be able to write them. Splitting a build pod like this follows Artemis, https://github.com/ls1intum/Artemis.
  */
-class KubernetesBuildExecutor(private val properties: AgentProperties, private val client: KubernetesClient) : BuildExecutor, AutoCloseable {
+class KubernetesBuildExecutor(
+    private val properties: AgentProperties,
+    private val client: KubernetesClient,
+    private val clock: InstantSource = InstantSource.system(),
+) : BuildExecutor, AutoCloseable {
     private val settings = properties.kubernetes
     private val active: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
+    /** When the network was last found closed. A policy or a network plugin can be changed after the agent started. */
     @Volatile
-    private var networkIsBlocked = !settings.networkProbe
+    private var probedAt: Instant? = null
 
     override fun problem(): String? {
         runCatching { client.batch().v1().jobs().inNamespace(settings.namespace).withLabel(AGENT_LABEL, label(properties.name)).list() }
             .exceptionOrNull()?.let { return "The namespace ${settings.namespace} cannot be used: ${it.message}" }
-        if (!networkIsBlocked) {
+        if (settings.networkProbe && probedAt.let { it == null || clock.instant() >= it + PROBE_INTERVAL }) {
             probeNetwork()?.let { return it }
-            networkIsBlocked = true
+            probedAt = clock.instant()
         }
         return null
     }
@@ -73,10 +88,8 @@ class KubernetesBuildExecutor(private val properties: AgentProperties, private v
             add(InetAddress.getByName(core.host).hostAddress to (if (core.port > 0) core.port else if (core.scheme == "https") 443 else 80))
             System.getenv("KUBERNETES_SERVICE_HOST")?.let { add(it to 443) }
         }
-        // policies can take a moment to reach a new pod
-        val script = "sleep 5; " + targets.joinToString("; ") { (host, port) -> "nc -w 3 $host $port </dev/null && exit 42" } + "; exit 0"
         val name = "meitrex-probe-${UUID.randomUUID().toString().take(8)}"
-        val probe = isolated(HELPER, settings.helperImage, listOf("sh", "-c", script), "50m", 32, emptyMap())
+        val probe = isolated(HELPER, settings.helperImage, listOf("sh", "-c", probeScript(targets)), "50m", 32, emptyMap())
         val pod = client.pods().inNamespace(settings.namespace)
         try {
             val labels = mapOf(AGENT_LABEL to label(properties.name), JOB_LABEL to name, NETWORK_LABEL to "none")
@@ -90,6 +103,7 @@ class KubernetesBuildExecutor(private val properties: AgentProperties, private v
             return when (exitCode) {
                 0 -> null
                 42 -> "Builds can reach the network. The cluster needs a network plugin that enforces NetworkPolicies, and a policy that denies all traffic in ${settings.namespace}."
+                7 -> "The network probe did not work: the image ${settings.helperImage} has no nc."
                 else -> "The network probe did not work (exit code $exitCode)."
             }
         } catch (_: KubernetesClientTimeoutException) {

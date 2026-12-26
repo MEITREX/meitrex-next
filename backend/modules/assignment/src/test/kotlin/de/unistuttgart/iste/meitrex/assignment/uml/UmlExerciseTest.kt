@@ -179,7 +179,7 @@ class UmlExerciseTest(
         val progress = published.of<ContentProgressedEvent>().single()
         assertThat(progress.userId to progress.correctness).isEqualTo(student.id to 0.7)
         assertThat(published.of<NotificationEvent>().single().userIds).containsExactly(student.id)
-        assertThat(published.of<NotificationEvent>().single().title).isEqualTo("UML exercise graded: Library")
+        assertThat(published.of<NotificationEvent>().single().title).isEqualTo("Graded: Library")
         evaluateAgain(student).failsWith("InvalidInputException", "already graded")
         evaluateAgain(other).failsWith("NoAccessToCourseException")
     }
@@ -324,11 +324,31 @@ class UmlExerciseTest(
         assertThat(listOf(confirmed["points"], confirmed["provisional"], confirmed["gradedByTutor"])).containsExactly(8, false, true)
         assertThat(confirmed["comment"]).isEqualTo(seen["comment"])
         assertThat(published.of<ContentProgressedEvent>().map { it.userId to it.correctness }).containsExactly(student.id to 0.8)
+        assertThat(published.of<NotificationEvent>().map { it.title }).containsExactly("Provisional points: Library", "Points confirmed: Library")
         confirm(tutor, id, confirmed["id"]).failsWith("InvalidInputException", "already graded")
     }
 
     @Test
-    fun `confirming points that count already reports nothing again`() {
+    fun `students hear of points, other points and other feedback, with a link to the attempt`() {
+        exercise()
+        val id = save().text("mutateUmlExercise.result.id")
+        fun titles() = published.of<NotificationEvent>().map { it.title }.toList()
+        grade(tutor, id, 7).errors().verify()
+        grade(tutor, id, 7).errors().verify()
+        assertThat(titles()).containsExactly("Graded: Library")
+        grade(tutor, id, 8, "better").errors().verify()
+        grade(tutor, id, 8, "even better").errors().verify()
+        assertThat(titles().drop(1)).containsExactly("Points changed: Library", "New feedback: Library")
+        for (notification in published.of<NotificationEvent>()) {
+            assertThat(notification.link).isEqualTo("/courses/$courseId/uml/$assessmentId?attempt=$id")
+            assertThat(notification.userIds).containsExactly(student.id)
+            assertThat(notification.mergeKey.toString()).isEqualTo(id)
+            assertThat(notification.message).isEmpty()
+        }
+    }
+
+    @Test
+    fun `confirming points that count already is no new progress`() {
         exercise()
         every { ai.complete(any()) } returns answer(2)
         val id = save().text("mutateUmlExercise.result.id")
@@ -336,7 +356,7 @@ class UmlExerciseTest(
         confirm(tutor, id, feedback(tutor)["id"]).errors().verify()
         assertThat(feedback(tutor)["gradedByTutor"]).isEqualTo(true)
         assertThat(published.of<ContentProgressedEvent>()).hasSize(1)
-        assertThat(published.of<NotificationEvent>()).hasSize(1)
+        assertThat(published.of<NotificationEvent>().map { it.title }).containsExactly("Graded: Library", "Points confirmed: Library")
     }
 
     @Test

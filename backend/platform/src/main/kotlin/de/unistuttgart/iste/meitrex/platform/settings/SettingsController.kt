@@ -35,20 +35,25 @@ class SettingsController(private val service: SettingsService, private val compu
         @Argument courseId: UUID?,
         @ContextValue currentUser: LoggedInUser,
     ): AdminSetting {
-        currentUser.requireAdministration(courseId)
+        currentUser.requireRightToChange(key, courseId)
         service.set(key, value, courseId)
         return service.find(key).toDto(courseId)
     }
 
     @MutationMapping
     fun resetSetting(@Argument key: String, @Argument courseId: UUID?, @ContextValue currentUser: LoggedInUser): AdminSetting {
-        currentUser.requireAdministration(courseId)
+        currentUser.requireRightToChange(key, courseId)
         service.reset(key, courseId)
         return service.find(key).toDto(courseId)
     }
 
     private fun LoggedInUser.requireAdministration(courseId: UUID?) =
         if (courseId == null) requireGlobalPermission() else requireAccessToCourse(courseId, UserRoleInCourse.ADMINISTRATOR)
+
+    private fun LoggedInUser.requireRightToChange(key: String, courseId: UUID?) {
+        requireAdministration(courseId)
+        if (service.find(key).courseValueBySuperUserOnly) requireGlobalPermission()
+    }
 
     private fun <T : Any> Setting<T>.current(courseId: UUID?): Any = write(service.get(this, courseId))
 
@@ -62,10 +67,12 @@ class SettingsController(private val service: SettingsService, private val compu
         minimum = (this as? IntSetting)?.range?.first?.toDouble() ?: (this as? DecimalSetting)?.range?.start,
         maximum = (this as? IntSetting)?.range?.last?.takeIf { it != Int.MAX_VALUE }?.toDouble()
             ?: (this as? DecimalSetting)?.range?.endInclusive?.takeIf { it != Double.MAX_VALUE },
+        zeroMeansNoLimit = (this as? IntSetting)?.zeroMeansNoLimit ?: false,
         maxLength = (this as? TextSetting)?.maxLength,
         value = current(courseId),
         defaultValue = write(default),
         overridableInCourse = overridableInCourse,
+        courseValueBySuperUserOnly = courseValueBySuperUserOnly,
         overriddenInCourse = courseId != null && service.isOverridden(this, courseId),
         globalValue = current(null),
         globalOffWins = (this as? BooleanSetting)?.globalOffWins ?: false,

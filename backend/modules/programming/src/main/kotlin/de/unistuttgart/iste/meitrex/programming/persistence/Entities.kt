@@ -46,6 +46,8 @@ class ExerciseEntity(
     /** What is taken from a student's repository into the build; "." takes everything. */
     @Convert(converter = StringsConverter::class)
     var assignmentPaths: List<String>,
+    /** Directory of the tests repository that builds of students get only at the release of the results. */
+    var hiddenTests: String?,
     var timeoutSeconds: Int,
     var cpuMillis: Int,
     var memoryMb: Int,
@@ -67,6 +69,9 @@ class ExerciseEntity(
     /** When the results of AFTER_DUE_DATE tests were shown. */
     var resultsReleasedAt: OffsetDateTime? = null,
 ) : WithId<UUID> {
+    /** Whether builds of students are without the directory [hiddenTests] now. Without a due date there is no moment to run it later. */
+    val holdsBackTests get() = hiddenTests != null && dueDate != null && resultsReleasedAt == null
+
     fun isReleased(at: OffsetDateTime) = releaseDate?.isAfter(at) != true
 
     /** An extension never shortens: if the exercise is due later than it, the exercise's date holds. */
@@ -130,6 +135,8 @@ class TestCaseEntity(
     var itemId: UUID? = null,
     /** Reported by the last build of the solution. */
     var active: Boolean = true,
+    /** Lies in the directory [ExerciseEntity.hiddenTests]. */
+    var heldBack: Boolean = false,
 ) : WithId<UUID>
 
 class PhasesConverter : AttributeConverter<List<BuildProtocol.Phase>, String> {

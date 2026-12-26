@@ -14,18 +14,41 @@ export const submissionDetailsQuery = graphql`
   }
 `;
 
+/** Changes with the build and with the points, as at the release of hidden tests. */
+export const versionOf = ({
+  build,
+  result,
+}: {
+  readonly build: { readonly state: string };
+  readonly result?: {
+    readonly credits: number;
+    readonly maxCredits: number;
+    readonly unreleasedTests: number;
+  } | null;
+}) =>
+  [
+    build.state,
+    result?.credits,
+    result?.maxCredits,
+    result?.unreleasedTests,
+  ].join(" ");
+
 type Props = {
   submissionId: string;
   /**
-   * State of its build. With another one the result is loaded again: the page
+   * From `versionOf`. With another one the result is loaded again: the page
    * around it loads only the points of a new result, not the tests.
    */
-  buildState: string;
+  version: string;
   /** Points of the whole exercise. */
   totalCredits: number;
   isCounted?: boolean;
   /** Staff see all tests and read about "the student" instead of "you". */
   forStaff?: boolean;
+  /** Template or solution, not the work of a student. */
+  isStaffCode?: boolean;
+  /** The results of hidden tests were shown to everybody. */
+  isReleased?: boolean;
   /** Offered for tests that did not pass. */
   onAskTutor?: (test: string) => void;
 };
@@ -39,11 +62,11 @@ export function SubmissionDetails(props: Props) {
   );
 }
 
-function Details({ submissionId, buildState, ...props }: Props) {
+function Details({ submissionId, version, ...props }: Props) {
   const { programmingSubmission } = useLazyLoadQuery<SubmissionDetailsQuery>(
     submissionDetailsQuery,
     { id: submissionId },
-    { fetchKey: buildState, fetchPolicy: "store-and-network" },
+    { fetchKey: version, fetchPolicy: "store-and-network" },
   );
   return programmingSubmission ? (
     <ResultPanel _submission={programmingSubmission} {...props} />

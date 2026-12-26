@@ -37,7 +37,7 @@ const SECTIONS: SectionInfo[] = [
   {
     prefix: "programming.",
     title: "Programming exercises",
-    description: "Exercises, browser IDE, and limits for builds",
+    description: "Exercises, browser IDE, limits for pushes and builds",
   },
   {
     prefix: "media.forum.",
@@ -77,7 +77,7 @@ const SECTIONS: SectionInfo[] = [
   {
     prefix: "media.",
     title: "Files",
-    description: "Sizes and types of uploads",
+    description: "Sizes, types and number of uploads",
   },
   {
     prefix: "course.",
@@ -103,6 +103,7 @@ const GROUP_TITLES: Record<string, string> = {
   "media.material.": "Course material",
   "media.submission.": "Files students hand in",
   "programming.builds.": "Builds",
+  "programming.repositories.": "Pushes and repositories",
 };
 
 /** Whether the setting switches a feature on and off that users can see. */
@@ -231,11 +232,13 @@ export function formatNumber(value: number) {
 }
 
 export function formatValue(
-  { options }: Pick<Setting, "options">,
+  { options, zeroMeansNoLimit }: Pick<Setting, "options" | "zeroMeansNoLimit">,
   value: SettingValue,
 ): string {
   if (typeof value === "boolean") return value ? "On" : "Off";
-  if (typeof value === "number") return formatNumber(value);
+  if (typeof value === "number") {
+    return value === 0 && zeroMeansNoLimit ? "no limit" : formatNumber(value);
+  }
   if (typeof value === "string") {
     if (options.includes(value)) return humanize(value);
     const text = value.trim();

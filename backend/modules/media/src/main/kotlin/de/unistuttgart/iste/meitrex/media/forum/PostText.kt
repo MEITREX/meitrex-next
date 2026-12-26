@@ -8,6 +8,7 @@ import java.text.Normalizer
 import java.util.UUID
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
+import org.jsoup.nodes.Element
 import org.jsoup.nodes.TextNode
 import org.jsoup.safety.Cleaner
 import org.jsoup.safety.Safelist
@@ -33,6 +34,8 @@ class PostText(private val settings: SettingsService) {
             val allowed = element.classNames().filter { if (element.normalName() == "span") it == "mention" else it.startsWith("language-") }
             if (allowed.isEmpty()) element.removeAttr("class") else element.attr("class", allowed.joinToString(" "))
         }
+        val limit = settings.get(MediaSettings.MAX_MENTIONS, courseId)
+        if (body.mentions().size > limit) throw InvalidInputException("A post can mention at most $limit people.", "LIMIT_REACHED")
         if (filters(courseId)) body.forEachNode { if (it is TextNode) it.text(filter.censor(it.wholeText)) }
         return body.html()
     }
@@ -58,6 +61,16 @@ class PostText(private val settings: SettingsService) {
 }
 
 private val COMPACT: Document.OutputSettings = Document.OutputSettings().prettyPrint(false)
+
+private fun Element.mentions(): Set<UUID> = select("span[data-id]").mapNotNull {
+    try {
+        UUID.fromString(it.attr("data-id").trim())
+    } catch (_: IllegalArgumentException) {
+        null // mentions nobody
+    }
+}.toSet()
+
+fun mentionedIn(html: String): Set<UUID> = Jsoup.parseBodyFragment(html).body().mentions()
 
 /** Takes the name of the user out of stored [html] where others mention them, and their id wherever it is. */
 fun withoutMentions(html: String, userId: UUID): String {

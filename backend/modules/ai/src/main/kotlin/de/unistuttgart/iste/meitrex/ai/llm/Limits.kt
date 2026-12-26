@@ -4,6 +4,7 @@ import de.unistuttgart.iste.meitrex.ai.AiSettings
 import de.unistuttgart.iste.meitrex.platform.error.LimitReachedException
 import de.unistuttgart.iste.meitrex.platform.settings.IntSetting
 import de.unistuttgart.iste.meitrex.platform.settings.SettingsService
+import de.unistuttgart.iste.meitrex.platform.settings.isReached
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Service
 import org.springframework.transaction.support.TransactionTemplate
@@ -35,8 +36,8 @@ class Limits(private val jdbc: JdbcClient, private val settings: SettingsService
 
     private fun <T> count(userId: UUID, activity: Activity, start: (id: UUID) -> T): T {
         jdbc.sql("select pg_advisory_xact_lock(hashtextextended(:user, 13))").param("user", "$userId").query { _, _ -> true }.single()
-        activity.perDay?.let { limit -> refuseIf(count(userId, activity) >= settings.get(limit)) }
-        refuseIf(usage.tokensOfUser(userId) + reserved(userId) >= settings.get(AiSettings.TOKENS_PER_DAY))
+        activity.perDay?.let { limit -> refuseIf(settings.isReached(limit, count(userId, activity))) }
+        refuseIf(settings.isReached(AiSettings.TOKENS_PER_DAY, usage.tokensOfUser(userId) + reserved(userId)))
         val id = UUID.randomUUID()
         jdbc.sql("insert into ai.activity (id, user_id, kind, reserved_tokens) values (:id, :user, :kind, :tokens)")
             .param("id", id).param("user", userId).param("kind", activity.name).param("tokens", activity.reservedTokens).update()
@@ -58,9 +59,9 @@ class Limits(private val jdbc: JdbcClient, private val settings: SettingsService
         if (isUsedUp) throw LimitReachedException("You have used up the AI features for now. Try again in a few hours.", "AI_LIMIT_REACHED")
     }
 
-    private fun count(userId: UUID, activity: Activity): Int =
+    private fun count(userId: UUID, activity: Activity): Long =
         jdbc.sql("select count(*) from ai.activity where user_id = :user and kind = :kind and at > now() - interval '1 day'")
-            .param("user", userId).param("kind", activity.name).query(Int::class.java).single()
+            .param("user", userId).param("kind", activity.name).query(Long::class.java).single()
 
     /** Nothing takes longer than ten minutes; older reservations belong to a process that has died. */
     private fun reserved(userId: UUID): Long =

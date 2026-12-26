@@ -82,6 +82,12 @@ class MediaRecordTest(
     }
 
     @Test
+    fun `characters that nobody sees are taken out of names`() {
+        val record = create(name = "a\u0000\u202Eb.pdf")
+        assertThat(lecturer.run(byId(record, "name")).text("mediaRecordsByIds[0].name")).isEqualTo("ab.pdf")
+    }
+
+    @Test
     fun `a record is private until it is in a course`() {
         val record = create()
         lecturer.run(byId(record)).id("mediaRecordsByIds[0].id")
@@ -302,6 +308,9 @@ class MediaRecordTest(
         val before = OffsetDateTime.now().minusMinutes(1)
         mutated(quiz, picture)
         assertThat(student.address()).isNotEmpty()
+        // it is part of a question and not material, so it brings no points
+        assertThat(student.errorOf("""mutation { logMediaRecordWorkedOn(mediaRecordId: "$picture") { id } }""")).isEqualTo("NOT_AVAILABLE")
+        assertThat(events.of<MediaRecordWorkedOnEvent>()).isEmpty()
         locked += quiz
         assertThat(student.address()).isEmpty()
         locked -= quiz

@@ -30,7 +30,8 @@ For the large features there is one more rule: **what you switch off here is off
 again. This is so for AI, the forum, anonymous posts, programming exercises, reward scores and gamification.
 
 Some settings exist only here, because they concern everybody: limits and models of the AI, prices and points, the shop, limits for
-builds, and what applies until users choose for themselves.
+builds, and what applies until users choose for themselves. One is in between: only you can give a course its own
+[token limit](ai.md#limits-and-costs); its lecturers see the value, but can't change it.
 
 ## Settings to look at first
 
@@ -38,10 +39,28 @@ builds, and what applies until users choose for themselves.
 |---|---|
 | Gamification until users choose themselves | Decides what people see who have never made a choice. |
 | Users may delete their account | Off at first: people then have to ask you. See [Delete a person](users-and-roles.md#delete-a-person). |
+| Notifications users may get | What you leave out here, the bell tells nobody. Courses can choose for themselves. |
+| Mention, Answer and Grade notifications until users choose themselves | What people hear of who have never made a choice. All are on at first. |
 | Students can join courses themselves | Off if members should always be added by lecturers. |
 | AI features, and the limits | See [AI](ai.md). |
 | File types and sizes | Recordings are large. Compare the limit with your storage. |
 | Days until chats are deleted, Keep notifications, Keep build logs | Agree on them with your data protection office. |
+
+## Limits
+
+You can change every limit that is about costs, storage or fairness between people. Each says what happens to users when it is reached.
+
+| Limits | Where |
+|---|---|
+| Questions, hints, tokens, answers at the same time | **AI and tutor**, **Limits**, see [AI](ai.md#limits-and-costs) |
+| Pushes, space for repositories, build logs, time and memory of builds | **Programming exercises**, see [Programming exercises](programming.md#settings) |
+| Sizes and number of files, uploads in 15 minutes | **Files** |
+| Completed quizzes and rounds of flashcards in a day | **Quizzes**, **Flashcards** |
+
+- **0 means no limit** where the page says so. To switch a feature off, use its own switch.
+- Very low values are refused, so that a typing error doesn't lock everybody out.
+- What depends on the computer is not here but in the deployment: how large a request can be, how much memory a push may take, how many
+  documents are processed at once. The [operations manual](../../operations/kubernetes.md#limits) lists these.
 
 ## If a setting has no effect
 

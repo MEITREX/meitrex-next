@@ -14,7 +14,10 @@ import java.util.UUID
 
 class PostTextTest {
     private val course = UUID.randomUUID()
-    private val settings = mockk<SettingsService> { every { get(MediaSettings.PROFANITY_FILTER, course) } returns true }
+    private val settings = mockk<SettingsService> {
+        every { get(MediaSettings.PROFANITY_FILTER, course) } returns true
+        every { get(MediaSettings.MAX_MENTIONS, course) } returns 1
+    }
     private val text = PostText(settings)
 
     private fun clean(html: String) = text.content(html, course)

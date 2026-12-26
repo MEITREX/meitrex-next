@@ -53,7 +53,10 @@ Your code then waits for a free place, is built and tested. The page updates by 
 
 Select a failed test to see its message. If your course has the tutor, you can ask it about the test.
 
-A test can be hidden. The page then says that more tests ran already. You see their results after the due date.
+Tests can be hidden. The page then says how many hidden tests count, too. You see their results after the due date, once
+nobody can hand in any more. Your hand-in that counts may be built once more for this. If that build fails, the results
+that you had already stay as they were. The bell tells you when the results are there, and when your lecturer changes the
+assessment later so that your points are different. The result of your own push you see here.
 
 If your last push doesn't appear, select **My last push is missing**.
 

@@ -22,6 +22,7 @@ Open the sheet. The tab **Grades** has a row for each student and a column for e
 ![Table with points per student and exercise, with sums and results](/guide/grading-table.webp)
 
 **An empty cell means "not graded". 0 is a grade.** Students see their result when all their cells are filled.
+They get a notification then, and when their points change later.
 
 | To | Do |
 |---|---|

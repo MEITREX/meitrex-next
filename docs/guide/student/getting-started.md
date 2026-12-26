@@ -47,8 +47,8 @@ exactly there.
 
 ## Notifications
 
-The bell tells you about new contents, opened chapters, and graded UML exercises. Choose a notification to open
-what it is about. You decide [which kinds you get](settings.md#notifications).
+The bell tells you about new contents, opened chapters, your grades, and answers and mentions in the forum. Choose a notification
+to open what it is about. You decide [which kinds you get](settings.md#notifications).
 
 ## Next
 

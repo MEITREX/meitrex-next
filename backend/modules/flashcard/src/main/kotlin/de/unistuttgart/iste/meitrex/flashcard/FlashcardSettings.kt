@@ -14,8 +14,18 @@ val MAXIMUM_INTERVAL = IntSetting(
     overridableInCourse = true,
 )
 
+val ROUNDS_PER_DAY = IntSetting(
+    "flashcard.rounds-per-day",
+    "Rounds of one flashcard set per person and day",
+    "Nobody learns a set more often on a day. Students can go on after that, but further rounds count no longer for progress and experience points. " +
+        "This stops scripts that would fill the database.",
+    default = 100,
+    range = 5..100_000,
+    zeroMeansNoLimit = true,
+)
+
 @Configuration
 class FlashcardSettings {
     @Bean
-    fun flashcardSettingsContribution() = SettingsContribution(MAXIMUM_INTERVAL)
+    fun flashcardSettingsContribution() = SettingsContribution(MAXIMUM_INTERVAL, ROUNDS_PER_DAY)
 }

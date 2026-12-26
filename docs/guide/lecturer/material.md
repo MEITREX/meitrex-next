@@ -46,7 +46,7 @@ recording. The file shows its state:
 | Processing failed | The file can still be opened. The message tells you why. |
 
 **Process again** appears when another try may help: after a failure, if a part is missing, or if the AI models have changed since.
-It works five times a day for each file.
+It normally works five times a day for each file.
 
 If the installation has AI, you also get a short summary, a transcript for recordings, and suggestions for tags. **New tags
 available** appears on the content; accept the ones that fit.

@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef } from "react";
 import {
   useLocation,
   useMatches,
@@ -41,6 +41,27 @@ export function usePathname(): string {
 /** The query of the address; read only. Change it with `useRouter`. */
 export function useSearchParams(): URLSearchParams {
   return useSearchParamsAndSetter()[0];
+}
+
+/** The part of the address from "#" on, or an empty text. */
+export function useHash(): string {
+  return useLocation().hash;
+}
+
+/**
+ * Runs `reload` when somebody follows a link to the page that is open already,
+ * for example from a notification about something new on it.
+ */
+export function useReopened(reload: () => void) {
+  const { key, pathname } = useLocation();
+  const last = useRef({ key, pathname });
+  const onReopen = useEffectEvent(reload);
+
+  useEffect(() => {
+    const { key: oldKey, pathname: oldPathname } = last.current;
+    last.current = { key, pathname };
+    if (key !== oldKey && pathname === oldPathname) onReopen();
+  }, [key, pathname]);
 }
 
 /**

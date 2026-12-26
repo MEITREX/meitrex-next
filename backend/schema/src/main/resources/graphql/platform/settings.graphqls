@@ -21,12 +21,16 @@ type AdminSetting {
   minimum: Float
   """Largest allowed value of INTEGER and DECIMAL; null if there is no limit."""
   maximum: Float
+  """A limit that 0 switches off. 0 is then allowed even if it is below the minimum."""
+  zeroMeansNoLimit: Boolean!
   """Longest allowed TEXT."""
   maxLength: Int
   value: JSON
   defaultValue: JSON
-  """Whether course administrators may override the value for their course."""
+  """Whether a course can have its own value. Its administrators set it, unless courseValueBySuperUserOnly is true."""
   overridableInCourse: Boolean!
+  """Only super users may give a course its own value. Administrators of the course see it."""
+  courseValueBySuperUserOnly: Boolean!
   """Whether the value shown is an override of the course asked for."""
   overriddenInCourse: Boolean!
   """The value for the whole installation, which holds in a course without an override."""

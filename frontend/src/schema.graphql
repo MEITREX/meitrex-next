@@ -76,6 +76,11 @@ type AddedCourseMembers {
 type AdminSetting {
   """Groups settings on the admin page, for example "gamification"."""
   category: String!
+
+  """
+  Only super users may give a course its own value. Administrators of the course see it.
+  """
+  courseValueBySuperUserOnly: Boolean!
   defaultValue: JSON
   description: String!
 
@@ -105,7 +110,9 @@ type AdminSetting {
   """Allowed values of CHOICE and MULTI_CHOICE."""
   options: [String!]!
 
-  """Whether course administrators may override the value for their course."""
+  """
+  Whether a course can have its own value. Its administrators set it, unless courseValueBySuperUserOnly is true.
+  """
   overridableInCourse: Boolean!
 
   """Whether the value shown is an override of the course asked for."""
@@ -115,12 +122,20 @@ type AdminSetting {
   pinnedByDeployment: Boolean!
   type: SettingType!
   value: JSON
+
+  """
+  A limit that 0 switches off. 0 is then allowed even if it is below the minimum.
+  """
+  zeroMeansNoLimit: Boolean!
 }
 
-"""The title is null if the course has been deleted."""
+"""
+The title is null if the course has been deleted, the limit if there is none for this course.
+"""
 type AiCourseUse {
   courseId: UUID!
   title: String
+  tokenLimit: Int
   tokensLastDay: Int!
 }
 
@@ -165,8 +180,6 @@ type AiRoleStatus {
 }
 
 type AiStatus {
-  """What each course may use in 24 hours; null: no limit."""
-  courseTokenLimit: Int
   docprocReachable: Boolean!
   failed: Int!
 
@@ -946,6 +959,7 @@ input CourseFilter {
   or: [CourseFilter!]
   published: Boolean
   startDate: DateTimeFilter
+  startYear: IntFilter
   title: StringFilter
 }
 
@@ -2098,6 +2112,12 @@ input InputQuestionThread {
 input InputResult {
   assessmentId: UUID!
   courseId: UUID!
+
+  """
+  The uploaded files the grader has seen. If the student has changed them since, the result is not published
+  (code FILES_CHANGED). Without it, whatever is there now is graded.
+  """
+  fileIds: [UUID!]
   id: UUID!
   results: [InputTaskResult!]!
   status: Status!
@@ -2844,7 +2864,8 @@ type Mutation {
   renameTutorChat(id: UUID!, title: String!): TutorChat!
 
   """
-  Builds HEAD if it has no build, or repeats a build that ended in ERROR. Owner or staff.
+  Builds HEAD if it was pushed and has no build, and repeats builds that ended in ERROR, also that of an older hand-in with a result.
+  Returns the hand-in that is built. Owner or staff.
   """
   requestProgrammingBuild(repositoryId: UUID!): ProgrammingSubmission!
 
@@ -2900,7 +2921,7 @@ type Mutation {
 
   """
   What others see instead of the user name; blank removes it. Fails with the code NICKNAME_TAKEN if somebody else has this
-  nickname or user name, in upper or lower case.
+  nickname or user name, or one that looks the same.
   """
   setNickname(nickname: String!): UserInfo!
 
@@ -2983,6 +3004,7 @@ type Mutation {
   Updates the result for a solution. With the status pending it is a draft that the student does not see, also if it was
   published before. Any other status publishes it and needs a score for every task, given now or before; otherwise the call
   fails with the code SCORES_MISSING, names the tasks and saves nothing. The ids of the assessment and course are ignored.
+  Fails with the code FILES_CHANGED if the hand-in no longer has the files named in the input.
   🔒 The user must be a tutor in the course the exercise is in to perform this action.
   """
   updateResult(result: InputResult!): Result!
@@ -3008,7 +3030,18 @@ type Mutation {
 
 type Notification {
   gamification: Boolean
+
+  """A grade was published or changed."""
+  grade: Boolean
   lecture: Boolean
+
+  """Somebody mentioned the user in a forum."""
+  mention: Boolean
+
+  """
+  Answers to posts of the user in a forum, and own answers that were accepted.
+  """
+  reply: Boolean
 }
 
 type NotificationData {
@@ -3022,7 +3055,18 @@ type NotificationData {
 
 input NotificationInput {
   gamification: Boolean
+
+  """A grade was published or changed."""
+  grade: Boolean
   lecture: Boolean
+
+  """Somebody mentioned the user in a forum."""
+  mention: Boolean
+
+  """
+  Answers to posts of the user in a forum, and own answers that were accepted.
+  """
+  reply: Boolean
 }
 
 type NumericQuestion implements Question {
@@ -3157,7 +3201,7 @@ type ProgrammingExercise {
   assessmentId: UUID!
   dueDate: DateTime
 
-  """Number of tests that run now but are shown after the due date."""
+  """Number of tests whose results are shown after the due date."""
   hiddenTestCount: Int!
 
   """
@@ -3192,6 +3236,11 @@ type ProgrammingExerciseSetup {
   cpuMillis: Int!
   eduide: Boolean!
   eduideTemplate: String
+
+  """
+  Directory of the tests repository that builds of students get only at the release of the results, if there is a due date.
+  """
+  hiddenTests: String
   memoryMb: Int!
   network: BuildNetwork!
   participations: [ProgrammingParticipation!]!
@@ -3256,10 +3305,16 @@ type ProgrammingResult {
   """Maximum that the shown tests can give."""
   maxCredits: Float!
   penalty: Float!
+
+  """
+  Why the result may be manipulated, in words. Staff only, empty for others. An empty list proves nothing.
+  """
+  suspicions: [String!]!
   tests: [ProgrammingTestResult!]!
 
   """
-  Tests left out of `tests` because they are not released yet. Never counts NEVER tests for students.
+  Tests that count and are not part of `credits` and `maxCredits` yet. For students those that are not released, which `tests`
+  leaves out; for staff those that were held back. Never counts NEVER tests.
   """
   unreleasedTests: Int!
 }
@@ -3280,6 +3335,11 @@ type ProgrammingSubmission {
 type ProgrammingTestCase {
   active: Boolean!
   displayName: String
+
+  """
+  Lies in the directory for hidden tests. Other hidden tests can be read by the code of students while they run.
+  """
+  heldBack: Boolean!
   id: UUID!
   itemId: UUID
   name: String!
@@ -4682,6 +4742,11 @@ type TaskResult {
 enum TestOutcome {
   DUPLICATE
   FAILED
+
+  """
+  A hidden test that was left out of this build. It runs at the release, for the submission that counts.
+  """
+  HELD_BACK
   NOT_RUN
   PASSED
 }
@@ -5308,6 +5373,9 @@ input UpdateProgrammingExerciseInput {
   dueDate: DateTime
   eduide: Boolean
   eduideTemplate: String
+
+  """Null: builds of students have all tests."""
+  hiddenTests: String
   localClone: Boolean
   memoryMb: Int
   network: BuildNetwork

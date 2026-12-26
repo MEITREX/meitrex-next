@@ -10,8 +10,11 @@ type Setting = {
   options?: string[];
   minimum?: number;
   maximum?: number;
+  /** 0 is possible too and switches the limit off. */
+  zeroMeansNoLimit?: boolean;
   maxLength?: number;
   perCourse: boolean;
+  courseValueBySuperUserOnly?: boolean;
   globalOffWins: boolean;
 };
 
@@ -66,10 +69,14 @@ function facts(setting: Setting) {
   return [
     `Default: ${value(setting)}`,
     setting.options && `Possible: ${setting.options.map(code).join(", ")}`,
-    range && `Possible: ${range}`,
+    range && `Possible: ${range}${setting.zeroMeansNoLimit ? ", or 0 for no limit" : ""}`,
     setting.maxLength && `At most ${number(setting.maxLength)} characters`,
     setting.perCourse &&
-      (setting.globalOffWins ? "Per course: yes, but a course can't switch on what is off for the platform" : "Per course: yes"),
+      (setting.globalOffWins
+        ? "Per course: yes, but a course can't switch on what is off for the platform"
+        : setting.courseValueBySuperUserOnly
+          ? "Per course: yes, but only administrators of the platform can set it"
+          : "Per course: yes"),
   ].filter((it) => !!it) as string[];
 }
 

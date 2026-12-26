@@ -3,6 +3,7 @@ import type { CourseEventsLoginMutation } from "@/__generated__/CourseEventsLogi
 import { useFeatures } from "@/components/gamification-guard/useFeatures";
 import { usePublicSettings } from "@/src/publicSettings";
 import { useAITutorStore } from "@/stores/aiTutorStore";
+import { WIDE } from "@/src/useIsWide";
 import { usePathname } from "@/src/navigation";
 import { useEffect, useMemo, useRef } from "react";
 import { graphql, useMutation, useSubscription } from "react-relay";
@@ -29,8 +30,9 @@ export function CourseEvents({
 }
 
 /**
- * Opens the tutor chat with its comment on a finished assessment. Not in a
- * quiz, and not on the page of the assessment itself: those show it already.
+ * Shows the tutor's comment on a finished assessment: opens the chat, or on a
+ * phone marks the tutor in the navigation. Not in a quiz, and not on the page
+ * of the assessment itself: those show it already.
  */
 function ProactiveFeedback({ userId }: { userId: string }) {
   const showProactiveFeedback = useAITutorStore(
@@ -60,7 +62,10 @@ function ProactiveFeedback({ userId }: { userId: string }) {
           if (!feedback) return;
           const [, , , page, id] = pathnameRef.current.split("/");
           if (page === "quiz" || id === feedback.assessmentId) return;
-          showProactiveFeedback(feedback.feedbackText);
+          showProactiveFeedback(
+            feedback.feedbackText,
+            window.matchMedia(WIDE).matches,
+          );
         },
       }),
       [userId, showProactiveFeedback],

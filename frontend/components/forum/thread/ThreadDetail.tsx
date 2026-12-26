@@ -8,10 +8,10 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { useConfirmation } from "@/src/useConfirmation";
 import { ChevronLeft, PermMediaOutlined, Reply } from "@mui/icons-material";
 import { Button } from "@mui/material";
-import { Link, useParams, useRouter } from "@/src/navigation";
+import { Link, useParams, useReopened, useRouter } from "@/src/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
-import { useLazyLoadQuery } from "react-relay";
+import { fetchQuery, useLazyLoadQuery, useRelayEnvironment } from "react-relay";
 import {
   forumApiContentNameQuery,
   forumApiDeletePostMutation,
@@ -30,11 +30,19 @@ import { ThreadChips } from "./ThreadChips";
 export default function ThreadDetail() {
   const { threadId } = useParams<{ threadId: string }>();
   const { href } = useForumPlace();
+  const environment = useRelayEnvironment();
   const { thread } = useLazyLoadQuery<ForumApiThreadDetailQuery>(
     forumApiThreadDetailQuery,
     { id: threadId },
     { fetchPolicy: "network-only" },
   );
+  useReopened(() => {
+    fetchQuery<ForumApiThreadDetailQuery>(
+      environment,
+      forumApiThreadDetailQuery,
+      { id: threadId },
+    ).subscribe({});
+  });
 
   return (
     <div className="flex max-w-4xl flex-col gap-4">

@@ -2,11 +2,14 @@ package de.unistuttgart.iste.meitrex.programming.build
 
 import de.unistuttgart.iste.meitrex.contracts.programming.BuildProtocol
 import de.unistuttgart.iste.meitrex.generated.dto.BuildState
+import de.unistuttgart.iste.meitrex.programming.grading.Suspicion
+import de.unistuttgart.iste.meitrex.programming.grading.readSuspicions
 import de.unistuttgart.iste.meitrex.programming.json
 import de.unistuttgart.iste.meitrex.programming.now
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
+import tools.jackson.module.kotlin.readValue
 import java.sql.ResultSet
 import java.time.OffsetDateTime
 import java.util.UUID
@@ -20,7 +23,24 @@ data class BuildConfig(
     val timeoutSeconds: Int,
     val cpuMillis: Int,
     val memoryMb: Int,
+    val hiddenTests: String? = null,
+    val scope: TestScope = TestScope.ALL,
+    /** Names of the tests that a [TestScope.VISIBLE] build lacks, as far as known when it is queued. */
+    val heldBack: Set<String> = emptySet(),
 )
+
+enum class TestScope {
+    ALL,
+
+    /** For the solution: all, and which of them are in the directory for hidden tests. */
+    COMPARE,
+
+    /** Without the directory for hidden tests. */
+    VISIBLE,
+
+    /** All are run, but only what was held back before is taken from the result. */
+    RELEASE,
+}
 
 /** What is needed to queue a build. With a [problem] it is not run but recorded as an ERROR, which staff can read. */
 class BuildRequest(val testsSha: String, val config: BuildConfig, val priority: BuildPriority, val problem: String?)
@@ -62,11 +82,20 @@ data class ResultRow(
     val creditsFull: Double,
     val penalty: Double,
     val gradedAt: OffsetDateTime,
+    /** Hidden tests were left out of the build. */
+    val heldBack: Boolean,
+    /** Which: active tests without an outcome, by what this build did and not by where they are now. */
+    val missingTests: Set<UUID>,
+    val suspicions: List<Suspicion>,
 ) {
     fun credits(full: Boolean) = ((if (full) creditsFull else creditsVisible) - penalty).coerceAtLeast(0.0)
 }
 
-enum class BuildPriority(val value: Int) { STUDENT(10), STAFF(20), REBUILD(50) }
+/**
+ * Lower runs first. Staff builds (which make an exercise ready) come before student pushes; bulk rebuilds come last, but
+ * [BuildQueue] keeps a share for them, so a flood of student pushes cannot starve them for ever.
+ */
+enum class BuildPriority(val value: Int) { STAFF(5), STUDENT(10), REBUILD(50) }
 
 @Repository
 class SubmissionStore(private val jdbc: JdbcClient) {
@@ -87,6 +116,17 @@ class SubmissionStore(private val jdbc: JdbcClient) {
         else jdbc.sql("$SELECT where $condition order by s.pushed_at desc, s.id desc").param("value", value).query(::toRow).list()
 
     fun countedSubmissions(participationId: UUID): Int = ofParticipations(listOf(participationId))[participationId].orEmpty().count { it.counts }
+
+    /** How many hand-ins the participation made in the last 24 hours, and in the last minute. */
+    fun pushCounts(participationId: UUID): Pair<Int, Int> = jdbc.sql(
+        """select count(*) as day, count(*) filter (where pushed_at > :minute) as minute
+           from programming.submission where participation_id = :id and pushed_at > :day""",
+    ).param("id", participationId).param("day", now().minusHours(24)).param("minute", now().minusMinutes(1))
+        .query { row, _ -> row.getInt("day") to row.getInt("minute") }.single()
+
+    fun scope(jobId: UUID): TestScope = json.readValue<BuildConfig>(
+        jdbc.sql("select config from programming.build_job where id = :id").param("id", jobId).query(String::class.java).single(),
+    ).scope
 
     /** Place in the queue, starting with 1, of those of [submissionIds] that wait. */
     fun queuePositions(submissionIds: Collection<UUID>): Map<UUID, Int> {
@@ -153,7 +193,8 @@ class SubmissionStore(private val jdbc: JdbcClient) {
         result = row.uuid("result_id")?.let {
             ResultRow(
                 it, row.uuid("result_job")!!, row.getBoolean("build_failed"), row.getDouble("credits_visible"), row.getDouble("credits_full"),
-                row.getDouble("penalty"), row.time("graded_at")!!,
+                row.getDouble("penalty"), row.time("graded_at")!!, row.getBoolean("held_back"),
+                row.getArray("missing_tests")?.let { ids -> (ids.array as Array<*>).map { id -> id as UUID }.toSet() }.orEmpty(), readSuspicions(row.getString("suspicions")),
             )
         },
     )
@@ -162,7 +203,11 @@ class SubmissionStore(private val jdbc: JdbcClient) {
         const val SELECT = """
             select s.id, s.repository_id, rp.exercise_id, s.participation_id, s.commit_sha, s.pushed_at, s.job_id,
                    j.state, j.phase, j.queued_at, j.started_at, j.finished_at, j.error,
-                   r.id as result_id, r.job_id as result_job, r.build_failed, r.credits_visible, r.credits_full, r.penalty, r.graded_at
+                   r.id as result_id, r.job_id as result_job, r.build_failed, r.credits_visible, r.credits_full, r.penalty, r.graded_at,
+                   r.held_back, r.suspicions,
+                   case when r.held_back then array(
+                       select t.id from programming.test_case t left join programming.test_result tr on tr.test_case_id = t.id and tr.result_id = r.id
+                       where t.exercise_id = rp.exercise_id and t.active and (tr.outcome = 'HELD_BACK' or t.held_back and tr.outcome is null)) end as missing_tests
             from programming.submission s
             join programming.repository rp on rp.id = s.repository_id
             join programming.build_job j on j.id = s.job_id

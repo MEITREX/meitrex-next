@@ -15,7 +15,7 @@ What holds for the program and everything it starts:
   sockets in ``sockets``. Other
   requests and ``/proc`` are out of reach.
 * system calls (seccomp): no sockets except Unix ones, no io_uring (which could open sockets too), no memory of other
-  processes, no signals and no limits for them, no shared memory that outlives it
+  processes, no signals, limits or priorities for them, no shared memory or semaphores that outlive it
 
 Landlock and seccomp need no privileges, unlike namespaces, so this also works in a container without any.
 """
@@ -58,10 +58,11 @@ _CALLS = {
     "ioctl": {"x86_64": 16, "aarch64": 29},
 }
 #: ptrace, process_vm_readv, process_vm_writev, pidfd_getfd, io_uring_setup,
-#: kill, tkill, tgkill, rt_sigqueueinfo, rt_tgsigqueueinfo, pidfd_send_signal, shmget, msgget, mq_open
+#: kill, tkill, tgkill, rt_sigqueueinfo, rt_tgsigqueueinfo, pidfd_send_signal, shmget, msgget, mq_open, semget,
+#: setpriority, sched_setparam, sched_setscheduler, sched_setattr, sched_setaffinity, ioprio_set
 _REFUSED = {
-    "x86_64": (101, 310, 311, 438, 425, 62, 200, 234, 129, 297, 424, 29, 68, 240),
-    "aarch64": (117, 270, 271, 438, 425, 129, 130, 131, 138, 240, 424, 194, 186, 180),
+    "x86_64": (101, 310, 311, 438, 425, 62, 200, 234, 129, 297, 424, 29, 68, 240, 64, 141, 142, 144, 314, 203, 251),
+    "aarch64": (117, 270, 271, 438, 425, 129, 130, 131, 138, 240, 424, 194, 186, 180, 190, 140, 118, 119, 274, 122, 30),
 }
 #: F_SETOWN, F_SETSIG, F_SETOWN_EX; FIOSETOWN, SIOCSPGRP: other ways to have a signal sent to any process.
 _REFUSED_FCNTL = (8, 10, 15)

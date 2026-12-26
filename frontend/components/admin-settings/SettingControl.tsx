@@ -170,12 +170,17 @@ function TextControl({
   onSave,
 }: ControlProps) {
   const { key, type } = setting;
-  const stored = String(setting.value);
+  const stored =
+    type === "INTEGER"
+      ? formatNumber(setting.value as number)
+      : String(setting.value);
   const [draft, setDraft] = useState(stored);
 
   const isNumber = type !== "TEXT";
   const isLong = !isNumber && (LONG_TEXTS.test(key) || /.{80}|\n/.test(stored));
-  const isChanged = draft !== stored;
+  const isChanged =
+    draft !== stored &&
+    !(isNumber && parseNumber(draft, type) === setting.value);
   const problem = isChanged
     ? isNumber
       ? findNumberProblem(draft, setting)
@@ -187,7 +192,7 @@ function TextControl({
       isChanged={isChanged}
       isSaving={isSaving}
       canSave={!problem}
-      onSave={() => onSave(isNumber ? parseNumber(draft) : draft)}
+      onSave={() => onSave(isNumber ? parseNumber(draft, type) : draft)}
       onCancel={() => setDraft(stored)}
     >
       <TextField
@@ -199,7 +204,9 @@ function TextControl({
         value={draft}
         disabled={disabled}
         error={Boolean(problem)}
-        helperText={problem ?? (isNumber && capitalize(describeRange(setting)))}
+        helperText={
+          problem ?? (isNumber && describeNumber(draft, setting, !disabled))
+        }
         onChange={(event) => {
           onEdit();
           setDraft(event.target.value);
@@ -274,17 +281,41 @@ function DraftForm({
   );
 }
 
-type Limits = Pick<Setting, "type" | "minimum" | "maximum">;
+type Limits = Pick<
+  Setting,
+  "type" | "minimum" | "maximum" | "zeroMeansNoLimit"
+>;
+
+/** Below the field: what 0 means, a large number in words, and the range for those who can change it. */
+function describeNumber(text: string, limits: Limits, withRange: boolean) {
+  const value = parseNumber(text, limits.type);
+  if (value === 0 && limits.zeroMeansNoLimit) return "0: no limit";
+  const words = value >= 1_000_000 ? inWords.format(value) : "";
+  const range = withRange ? capitalize(describeRange(limits)) : "";
+  return [words, range].filter(Boolean).join(". ");
+}
+
+/** "100 million" */
+const inWords = new Intl.NumberFormat("en", {
+  notation: "compact",
+  compactDisplay: "long",
+  maximumFractionDigits: 3,
+});
 
 /** NaN if the text is no number. */
-function parseNumber(text: string) {
-  // Many people here type a comma, and copied numbers may contain spaces.
-  const normalized = text.replace(/\s/g, "").replace(",", ".");
+function parseNumber(text: string, type: Setting["type"]) {
+  const digits = text.replace(/\s/g, "");
+  // We show 1,000,000, and many people here type 1.000.000.
+  if (type === "INTEGER" && /^\d{1,3}([.,]\d{3})+$/.test(digits)) {
+    return Number(digits.replace(/[.,]/g, ""));
+  }
+  const normalized = digits.replace(",", ".");
   return /^-?\d+(\.\d+)?$/.test(normalized) ? Number(normalized) : NaN;
 }
 
 function findNumberProblem(text: string, limits: Limits) {
-  const value = parseNumber(text);
+  const value = parseNumber(text, limits.type);
+  if (value === 0 && limits.zeroMeansNoLimit) return undefined;
   const isInteger = limits.type === "INTEGER";
   // The server keeps whole numbers in 32 bits, even if it names no limit.
   const maximum = limits.maximum ?? (isInteger ? LARGEST_INTEGER : null);
@@ -300,9 +331,14 @@ function findNumberProblem(text: string, limits: Limits) {
 }
 
 /** "from 1 to 1,000", "at least 0", or nothing without limits. */
-function describeRange({ minimum, maximum }: Omit<Limits, "type">) {
+function describeRange({
+  minimum,
+  maximum,
+  zeroMeansNoLimit,
+}: Omit<Limits, "type">) {
   if (minimum != null && maximum != null) {
-    return `from ${formatNumber(minimum)} to ${formatNumber(maximum)}`;
+    const range = `from ${formatNumber(minimum)} to ${formatNumber(maximum)}`;
+    return zeroMeansNoLimit ? `${range}, or 0 for no limit` : range;
   }
   if (minimum != null) return `at least ${formatNumber(minimum)}`;
   if (maximum != null) return `at most ${formatNumber(maximum)}`;

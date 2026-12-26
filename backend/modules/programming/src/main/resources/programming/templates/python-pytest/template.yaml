@@ -2,6 +2,7 @@ name: Python 3 (pytest)
 image: ghcr.io/meitrex/build-python:3.14
 eduideTemplate: python-standalone
 assignmentPaths: [src]
+hiddenTests: tests/hidden
 timeoutSeconds: 120
 cpuMillis: 1000
 memoryMb: 512

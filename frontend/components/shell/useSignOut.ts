@@ -40,7 +40,7 @@ function useEndSession() {
     clearTabStorage();
     if (farewell) setFarewell(farewell);
     clearChat();
-    announceSignOut();
+    announceSignOut(auth.user?.session_state);
     void auth.signoutRedirect({
       post_logout_redirect_uri: getOidcRedirectUrl(),
     });

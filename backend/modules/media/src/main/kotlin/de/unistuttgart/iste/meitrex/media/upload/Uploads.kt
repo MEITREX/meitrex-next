@@ -36,7 +36,7 @@ interface UploadReceiver {
     val kind: UploadKind
     val bucket: String
 
-    /** Locks the row of the file. False if it is gone. */
+    /** Locks the row of the file, and before it whatever decides whether the file may still change. False if it is gone. */
     fun lock(fileId: UUID): Boolean
 
     /** [start]: the first bytes, see [SIGNATURE_LENGTH]. */
@@ -206,7 +206,7 @@ class Uploads(
             if (!storage.copy(bucket, upload.objectKey, fileKey, ifMatch = stored.etag)) return@repeat
             val copy = storage.stat(bucket, fileKey)
             if (copy?.size == stored.size && copy.contentType == stored.contentType) {
-                val result = takeOver(receiver, upload, stored, fileKey)
+                val result = takeOver(receiver, upload, stored, start, fileKey, notifyOwner)
                 deleteQuietly(bucket, upload.objectKey)
                 if (result != UploadResult.Accepted) deleteQuietly(bucket, fileKey)
                 return result
@@ -223,31 +223,31 @@ class Uploads(
             if (!receiver.lock(upload.fileId)) return@execute UploadResult.Gone
             val problem = receiver.problemWith(upload.fileId, stored, start) ?: return@execute null
             if (pending.find(upload.objectKey)?.etag != null) return@execute UploadResult.AddressUsed // accepted in the meantime
-            pending.restart(upload.objectKey)
-            receiver.reject(upload.fileId, problem, notifyOwner)
-            UploadResult.Rejected(problem)
+            reject(receiver, upload, problem, notifyOwner)
         }
         if (refused != null) deleteQuietly(receiver.bucket, upload.objectKey)
         return refused
     }
 
-    private fun takeOver(receiver: UploadReceiver, upload: PendingUpload, stored: StoredObject, fileKey: String): UploadResult =
-        transaction.execute {
-            when {
-                !receiver.lock(upload.fileId) -> UploadResult.Gone
-                // read after locking, so that only the first of two calls takes the file over
-                pending.find(upload.objectKey)?.etag != null -> UploadResult.Unchanged
-                else -> {
-                    pending.markReceived(upload.objectKey, stored.etag)
-                    if (receiver.accept(upload.fileId, fileKey, stored)) {
-                        disposal.keep(receiver.bucket, fileKey)
-                        UploadResult.Accepted
-                    } else {
-                        UploadResult.Unchanged
-                    }
-                }
-            }
-        }!!
+    private fun reject(receiver: UploadReceiver, upload: PendingUpload, problem: InvalidInputException, notifyOwner: Boolean): UploadResult {
+        pending.restart(upload.objectKey)
+        receiver.reject(upload.fileId, problem, notifyOwner)
+        return UploadResult.Rejected(problem)
+    }
+
+    private fun takeOver(
+        receiver: UploadReceiver, upload: PendingUpload, stored: StoredObject, start: ByteArray, fileKey: String, notifyOwner: Boolean,
+    ): UploadResult = transaction.execute {
+        if (!receiver.lock(upload.fileId)) return@execute UploadResult.Gone
+        // read after locking, so that only the first of two calls takes the file over
+        if (pending.find(upload.objectKey)?.etag != null) return@execute UploadResult.Unchanged
+        // again, because the copy took a while: a hand-in may have been graded since
+        receiver.problemWith(upload.fileId, stored, start)?.let { return@execute reject(receiver, upload, it, notifyOwner) }
+        pending.markReceived(upload.objectKey, stored.etag)
+        if (!receiver.accept(upload.fileId, fileKey, stored)) return@execute UploadResult.Unchanged
+        disposal.keep(receiver.bucket, fileKey)
+        UploadResult.Accepted
+    }!!
 
     /** What stays behind is found by the next check, or by [Disposal]. */
     private fun deleteQuietly(bucket: String, key: String) = try {

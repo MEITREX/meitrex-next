@@ -127,6 +127,57 @@ class LearningScenario {
     }
 
     @Test
+    fun `answers, mentions and grades reach whom they concern, and only them`() {
+        val courseId = lecturer.createCourse("Databases")
+        val chapterId = lecturer.createChapter(courseId, 1)
+        val classmate = app.signIn("classmate")
+        listOf(student, classmate).forEach { it.join(courseId) }
+        app.settle()
+        val submission = lecturer.run(
+            "mutation(\$assessment: CreateAssessmentInput!) { createSubmissionAssessment(assessmentInput: \$assessment, submissionExerciseInput: {endDate: \"${daysFromNow(7)}\"}) { id } }",
+            "assessment" to assessment(chapterId, "Joins", "SUBMISSION"),
+        ).uuid("/createSubmissionAssessment/id")
+        app.settle()
+        fun Client.bell(): List<String> {
+            app.settle()
+            return notifications().list("/notifications").map { it.text("/title") + " > " + it.text("/href").removePrefix("/courses/$courseId/") }
+        }
+        listOf(student, classmate, lecturer).forEach { it.run("mutation(\$id: UUID!) { deleteAllNotifications(userId: \$id) }", "id" to it.id) }
+
+        val forum = student.run("query(\$id: UUID!) { forumByCourseId(id: \$id) { id } }", "id" to courseId).uuid("/forumByCourseId/id")
+        val thread = student.run("""mutation { createQuestionThread(thread: {forumId: "$forum", title: "Why?", question: {content: "Why?"}}) { id } }""")
+            .uuid("/createQuestionThread/id")
+        fun Client.answer(text: String) = run(
+            "mutation(\$post: InputPost!) { addPost(post: \$post) { id } }", "post" to mapOf("threadId" to thread, "content" to text),
+        ).uuid("/addPost/id")
+        val first = classmate.answer("Because.")
+        assertThat(student.bell()).containsExactly("[Databases] New answer: Why? > forum/$thread#post-$first")
+        lecturer.answer("No.")
+        assertThat(student.bell()).containsExactly("[Databases] 2 new answers: Why? > forum/$thread#post-$first")
+        val mention = """<span class="mention" data-type="mention" data-id="${classmate.id}">@x</span>"""
+        val last = lecturer.answer("$mention is wrong")
+        assertThat(classmate.bell()).containsExactly("[Databases] You were mentioned: Why? > forum/$thread#post-$last")
+        assertThat(lecturer.bell()).isEmpty()
+
+        // what is deleted disappears from the bell as well
+        classmate.run("""mutation { deletePost(postId: "$first") { id } }""")
+        assertThat(student.bell()).hasSize(1).noneMatch { "$first" in it }
+        lecturer.run("""mutation { deleteThread(threadId: "$thread") { id } }""")
+        assertThat(student.bell() + classmate.bell()).isEmpty()
+
+        val solution = student.run("""mutation { uploadSolution(solution: {courseId: "$courseId", submissionExerciseId: "$submission"}) { id } }""").uuid("/uploadSolution/id")
+        fun grade(status: String) =
+            lecturer.run("""mutation { updateResult(result: {id: "$solution", assessmentId: "$submission", courseId: "$courseId", status: $status, results: []}) { id } }""")
+        grade("passed")
+        assertThat(student.bell()).containsExactly("[Databases] Graded: Joins > submissions/$submission")
+        grade("pending")
+        assertThat(student.bell() + classmate.bell()).isEmpty()
+        student.run("mutation(\$id: UUID!) { updateSettings(userId: \$id, input: {notification: {grade: false}}) { gamification } }", "id" to student.id)
+        grade("passed")
+        assertThat(student.bell()).isEmpty()
+    }
+
+    @Test
     fun `a WebSocket does not outlive the token it was opened with`() {
         val token = SignIn.token(student.person, validFor = Duration.ofSeconds(2))
         Subscription(app.port, token, "subscription(\$id: UUID!) { notificationAdded(userId: \$id) { id } }", mapOf("id" to student.id)).use {
@@ -183,7 +234,7 @@ class LearningScenario {
 
     private companion object {
         const val JOIN = "mutation(\$id: UUID!) { joinCourse(courseId: \$id) { role } }"
-        const val NOTIFICATIONS = "query(\$id: UUID!) { notifications(userId: \$id) { id title } countUnread(userId: \$id) }"
+        const val NOTIFICATIONS = "query(\$id: UUID!) { notifications(userId: \$id) { id title href } countUnread(userId: \$id) }"
 
         // experience points as they are by default
         const val MEDIA = 2

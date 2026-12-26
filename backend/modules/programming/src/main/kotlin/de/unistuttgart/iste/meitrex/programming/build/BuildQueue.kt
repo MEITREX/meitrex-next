@@ -23,9 +23,14 @@ import java.security.SecureRandom
 import java.time.Duration
 import java.util.HexFormat
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.zip.ZipOutputStream
 
+/** Only for failures of the agent, never of the code: three in a row do not go away by themselves, and staff can start the build again. */
 private const val MAX_ATTEMPTS = 3
+
+/** Every so many claims a bulk rebuild goes first, so that a long queue of pushes slows it down but does not stop it. */
+private const val REBUILD_SHARE = 5
 
 /** The agent no longer holds the job: the lease ran out, or a newer build replaced it. */
 class LeaseLostException : RuntimeException("The lease is lost.")
@@ -44,6 +49,7 @@ class BuildQueue(
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
     private val random = SecureRandom()
+    private val claims = AtomicInteger()
 
     /** Waits a while for a job, so that agents learn of new ones quickly without asking all the time. */
     fun claim(agent: String): BuildProtocol.Job? {
@@ -61,15 +67,18 @@ class BuildQueue(
             """update programming.build_job set state = 'RUNNING', phase = null, agent = :agent, attempt = attempt + 1, lease_hash = :lease,
                    lease_until = :until, started_at = :now
                where id = (select id from programming.build_job where state = 'QUEUED'
-                           order by priority, queued_at, id for update skip locked limit 1)
+                           order by (:rebuildFirst and priority = :rebuild) desc, priority, queued_at, id
+                           for update skip locked limit 1)
                returning id, submission_id, config""",
         ).param("agent", agent.take(100)).param("lease", hash(lease)).param("until", leaseEnd()).param("now", now())
+            .param("rebuildFirst", claims.incrementAndGet() % REBUILD_SHARE == 0).param("rebuild", BuildPriority.REBUILD.value)
             .query { row, _ ->
                 status.changed(row.uuid("submission_id")!!)
                 row.uuid("id")!! to json.readValue<BuildConfig>(row.getString("config"))
             }.optional().orElse(null) ?: return null
         return BuildProtocol.Job(
             job, lease, config.image, config.phases, config.network, config.timeoutSeconds, config.cpuMillis, config.memoryMb,
+            hiddenTests = config.hiddenTests.takeIf { config.scope == TestScope.COMPARE },
         )
     }
 
@@ -83,8 +92,10 @@ class BuildQueue(
         val tests = repositories.findByExerciseIdAndKind(repositories.getOrThrow(submission.repositoryId).exerciseId, ProgrammingRepositoryKind.TESTS)
         // Not closed after an error: that would make a complete archive of the first files.
         val zip = ZipOutputStream(target)
-        storage.export(tests.id, testsSha, listOf("."), without = "assignment", prefix = "", zip)
-        storage.export(submission.repositoryId, submission.commitSha, config.assignmentPaths, without = null, prefix = "assignment/", zip)
+        // whatever is in the container, the code of the student can read
+        val heldBack = config.hiddenTests.takeIf { config.scope == TestScope.VISIBLE }
+        storage.export(tests.id, testsSha, listOf("."), without = listOfNotNull("assignment", heldBack), prefix = "", zip)
+        storage.export(submission.repositoryId, submission.commitSha, config.assignmentPaths, without = emptyList(), prefix = "assignment/", zip)
         zip.finish()
     }
 

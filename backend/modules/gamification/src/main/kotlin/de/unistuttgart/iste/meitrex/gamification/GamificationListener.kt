@@ -20,6 +20,7 @@ import de.unistuttgart.iste.meitrex.contracts.event.UserDataDeletionEvent
 import de.unistuttgart.iste.meitrex.contracts.event.UserProgressUpdatedEvent
 import de.unistuttgart.iste.meitrex.contracts.media.MediaApi
 import de.unistuttgart.iste.meitrex.generated.dto.ContentType
+import de.unistuttgart.iste.meitrex.generated.dto.UserRoleInCourse
 import de.unistuttgart.iste.meitrex.platform.settings.SettingsService
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.modulith.events.ApplicationModuleListener
@@ -29,7 +30,8 @@ import kotlin.math.roundToInt
 
 /**
  * Turns what happens elsewhere into rewards. Every event counts once, however often it is delivered. Whatever users can
- * repeat at will has a limit here: a script must not be worth more than learning.
+ * repeat at will has a limit here: a script must not be worth more than learning. For the contents of a course only those
+ * who do not teach it get something, see [Players.earnsIn]; posts in the forum count for everybody.
  */
 @Component
 class GamificationListener(
@@ -51,6 +53,17 @@ class GamificationListener(
         val isFirstSuccess = event.success && players.isFirst(player, "passed:${event.contentId}", event.courseId)
         // after a success the content is not due again before the next day
         val isRepetition = event.success && event.wasDueForReview
+        if (players.earnsIn(player, event.courseId)) addXpForResult(player, event, type, isFirstSuccess, isRepetition)
+        val overtook = leaderboards.add(event.userId, event.courseId, event.correctness, event.attempt)
+        goals.record(player, event.courseId, Activity(GoalType.CONTENT, event.contentId))
+        if (type == ContentType.QUIZ) {
+            val best = players.improveBest(player, event.contentId, event.courseId, event.correctness)
+            goals.record(player, event.courseId, Activity(GoalType.QUIZZES, score = event.correctness, previousBest = best.takeUnless { isRepetition }))
+        }
+        if (overtook) goals.record(player, event.courseId, Activity(GoalType.RANK_UP))
+    }
+
+    private fun addXpForResult(player: PlayerEntity, event: UserProgressUpdatedEvent, type: ContentType?, isFirstSuccess: Boolean, isRepetition: Boolean) {
         when (type) {
             ContentType.QUIZ -> if (isFirstSuccess || isRepetition) players.addXp(player, XpCause.QUIZ_QUESTION, event.courseId, event.responses.size)
             // each card has a date of its own; only those that were new or due count
@@ -66,24 +79,22 @@ class GamificationListener(
             ContentType.ASSIGNMENT, ContentType.UML_EXERCISE -> if (isFirstSuccess) players.addXp(player, XpCause.ASSIGNMENT, event.courseId)
             ContentType.MEDIA, null -> Unit
         }
-        val overtook = leaderboards.add(event.userId, event.courseId, event.correctness, event.attempt)
-        goals.record(player, event.courseId, Activity(GoalType.CONTENT, event.contentId))
-        if (type == ContentType.QUIZ) {
-            val best = players.improveBest(player, event.contentId, event.courseId, event.correctness)
-            goals.record(player, event.courseId, Activity(GoalType.QUIZZES, score = event.correctness, previousBest = best.takeUnless { isRepetition }))
-        }
-        if (overtook) goals.record(player, event.courseId, Activity(GoalType.RANK_UP))
+    }
+
+    /** For something that is completed only once. */
+    private fun addXpOnce(player: PlayerEntity, event: String, cause: XpCause, courseId: UUID) {
+        if (players.earnsIn(player, courseId) && players.isFirst(player, event, courseId)) players.addXp(player, cause, courseId)
     }
 
     @ApplicationModuleListener
     fun on(event: StageCompletedEvent) = forPlayer(event.userId, event.courseId) { player ->
-        if (players.isFirst(player, "stage:${event.stageId}", event.courseId)) players.addXp(player, XpCause.STAGE, event.courseId)
+        addXpOnce(player, "stage:${event.stageId}", XpCause.STAGE, event.courseId)
         goals.record(player, event.courseId, Activity(GoalType.STAGE, event.stageId))
     }
 
     @ApplicationModuleListener
     fun on(event: ChapterCompletedEvent) = forPlayer(event.userId, event.courseId) { player ->
-        if (players.isFirst(player, "chapter:${event.chapterId}", event.courseId)) players.addXp(player, XpCause.CHAPTER, event.courseId)
+        addXpOnce(player, "chapter:${event.chapterId}", XpCause.CHAPTER, event.courseId)
         if (courses.chaptersByCourseId(event.courseId).minByOrNull { it.number }?.id == event.chapterId) {
             goals.record(player, event.courseId, Activity(GoalType.FIRST_CHAPTER))
         }
@@ -91,7 +102,7 @@ class GamificationListener(
 
     @ApplicationModuleListener
     fun on(event: CourseCompletedEvent) = forPlayer(event.userId, event.courseId) { player ->
-        if (players.isFirst(player, "course:${event.courseId}", event.courseId)) players.addXp(player, XpCause.COURSE, event.courseId)
+        addXpOnce(player, "course:${event.courseId}", XpCause.COURSE, event.courseId)
     }
 
     @ApplicationModuleListener
@@ -126,23 +137,22 @@ class GamificationListener(
     fun on(event: SubmissionCompletedEvent) {
         val courseId = coursesOf(listOf(event.submissionId)).singleOrNull() ?: return // deleted in the meantime
         forPlayer(event.userId, courseId) { player ->
-            if (!players.isFirst(player, "submission:${event.submissionId}", courseId)) return@forPlayer
+            if (!players.earnsIn(player, courseId) || !players.isFirst(player, "submission:${event.submissionId}", courseId)) return@forPlayer
             players.addXp(player, XpCause.SUBMISSION, courseId)
             items.rewardSubmission(player)
         }
     }
 
-    /** A media record can be used in several courses. One of the user's that gives experience is enough, but it counts only once. */
+    /**
+     * A media record can be used in several courses. One the user learns in and that gives experience is enough, but the
+     * record counts only once. One that is in no content is nothing to learn, so it does not count: people can upload as many as they like.
+     */
     @ApplicationModuleListener
     fun on(event: MediaRecordWorkedOnEvent) {
         val contentIds = media.contentIdsByMediaRecordIds(listOf(event.mediaRecordId))[event.mediaRecordId].orEmpty()
-        val usedIn = coursesOf(contentIds).ifEmpty { media.mediaRecordsByIds(listOf(event.mediaRecordId)).flatMap { it.courseIds } }
-        val courseId = if (contentIds.isEmpty() && usedIn.isEmpty()) {
-            null // in no course, so what is set for all courses applies
-        } else {
-            val own = courses.membershipsOfUser(event.userId).map { it.courseId }.toSet()
-            usedIn.firstOrNull { it in own && features.isOn(Feature.XP, it) } ?: return
-        }
+        val usedIn = coursesOf(contentIds).ifEmpty { return }
+        val attended = courses.membershipsOfUser(event.userId).filter { it.role == UserRoleInCourse.STUDENT }.map { it.courseId }.toSet()
+        val courseId = usedIn.firstOrNull { it in attended && features.isOn(Feature.XP, it) } ?: return
         forPlayer(event.userId, courseId) { player ->
             if (players.isFirst(player, "media:${event.mediaRecordId}", courseId)) {
                 val units = players.takeToday(player, Daily.MEDIA_UNIT, settings.get(SELF_REPORTED_PER_DAY), mediaUnits(event.mediaRecordId))
@@ -198,7 +208,7 @@ class GamificationListener(
         jdbc.sql("select units from gamification.media_length where media_record_id = ?").param(mediaRecordId)
             .query(Int::class.java).optional().orElse(1).coerceAtLeast(1)
 
-    private fun forPlayer(userId: UUID, courseId: UUID?, award: (PlayerEntity) -> Unit) {
+    private fun forPlayer(userId: UUID, courseId: UUID, award: (PlayerEntity) -> Unit) {
         if (features.isAnythingOnFor(userId, courseId)) award(players.lock(userId))
     }
 

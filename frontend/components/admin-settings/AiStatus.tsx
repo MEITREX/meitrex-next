@@ -16,6 +16,7 @@ import { type ReactNode, Suspense, useState, useTransition } from "react";
 import { ErrorBoundary } from "react-error-boundary";
 import { graphql, useLazyLoadQuery, useMutation } from "react-relay";
 import { humanize } from "./catalogue";
+import { Link } from "@/src/navigation";
 import { errorText } from "@/src/request";
 import { Disclosure } from "./SettingsSection";
 
@@ -78,11 +79,11 @@ function Status({
           indexRebuildProgress
           tokensLastDay
           tokenLimit
-          courseTokenLimit
           topCourses {
             courseId
             title
             tokensLastDay
+            tokenLimit
           }
         }
         aiProcessingProblems {
@@ -173,26 +174,32 @@ function Status({
 }
 
 function TokenUse({
-  status: { tokensLastDay, tokenLimit, courseTokenLimit, topCourses },
+  status: { tokensLastDay, tokenLimit, topCourses },
 }: {
   status: AiStatusQuery["response"]["aiStatus"];
 }) {
   return (
     <section className="flex flex-col gap-2">
       <h3 className="font-medium">Tokens in the last 24 hours</h3>
-      <Use label="All courses" used={tokensLastDay} limit={tokenLimit} />
+      <Use name="Whole installation" used={tokensLastDay} limit={tokenLimit} />
       {topCourses.length > 0 && (
         <>
-          <h4 className="mt-1 text-sm text-fg-muted">
-            Courses that use the most
-          </h4>
+          <div className="mt-1 text-sm text-fg-muted">
+            <h4>Courses that use the most</h4>
+            <p>Open a course to give it another limit.</p>
+          </div>
           <ul className="flex flex-col gap-2">
             {topCourses.map((course) => (
               <li key={course.courseId}>
                 <Use
-                  label={course.title ?? "Deleted course"}
+                  name={course.title ?? "Deleted course"}
+                  href={
+                    course.title
+                      ? `/courses/${course.courseId}/settings#ai`
+                      : undefined
+                  }
                   used={course.tokensLastDay}
-                  limit={courseTokenLimit}
+                  limit={course.tokenLimit}
                 />
               </li>
             ))}
@@ -204,11 +211,13 @@ function TokenUse({
 }
 
 function Use({
-  label,
+  name,
+  href,
   used,
   limit,
 }: {
-  label: string;
+  name: string;
+  href?: string;
   used: number;
   /** Null if there is none. */
   limit: number | null | undefined;
@@ -217,10 +226,12 @@ function Use({
   return (
     <div className="max-w-xl text-sm">
       <div className="flex flex-wrap justify-between gap-x-4">
-        <span className="min-w-0 wrap-anywhere">{label}</span>
+        <span className="min-w-0 wrap-anywhere">
+          {href ? <Link href={href}>{name}</Link> : name}
+        </span>
         <span className={isUsedUp ? "text-error" : "text-fg-muted"}>
           {used.toLocaleString("en")}
-          {limit != null && ` of ${limit.toLocaleString("en")}`}
+          {limit != null ? ` of ${limit.toLocaleString("en")}` : ", no limit"}
           {isUsedUp && ", used up"}
         </span>
       </div>
@@ -229,7 +240,7 @@ function Use({
           variant="determinate"
           color={isUsedUp ? "error" : "primary"}
           value={Math.min(100, (used / limit) * 100)}
-          aria-label={`Tokens used: ${label}`}
+          aria-label={`Tokens used: ${name}`}
         />
       )}
     </div>

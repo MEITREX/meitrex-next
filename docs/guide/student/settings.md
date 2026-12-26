@@ -4,8 +4,13 @@
 
 Under **Settings**, **Notifications** you choose what the bell tells you:
 
-- **Lectures**: new and changed contents in your courses
-- **Gamification**: messages about points and games
+- **Courses**: new contents, chapters that open or close, and uploads that were rejected
+- **Grades**: your work was graded, or your points have changed
+- **Answers**: somebody has answered your question or replied to your answer in the forum, or your answer was accepted
+- **Mentions**: somebody has mentioned you in the forum with `@`
+- **Gamification**: a reminder of the player type survey
+
+Your course or your installation can leave out some of these for everybody.
 
 ## Gamification
 
@@ -14,7 +19,10 @@ Choose how much of it you want. See [Points and games](gamification.md#switch-it
 ## Nickname
 
 Others see your nickname in the forum and on leaderboards, and not your user name. Without a nickname they see your user name.
-The dice suggests a name. You can't take a name that somebody else has, as nickname or as user name.
+The dice suggests a name. You can't take a name that somebody else has, as nickname or as user name, or one that looks almost
+the same.
+If a new account has your nickname as user name, your nickname gets a number, and you get a notification. You can then choose
+another one.
 Empty the field and save to remove your nickname.
 
 Lecturers and tutors see your real name in the lists of members and in your results.

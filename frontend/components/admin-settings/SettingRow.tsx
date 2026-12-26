@@ -15,6 +15,7 @@ import {
 } from "./catalogue";
 import { SettingControl } from "./SettingControl";
 import { useSettingActions } from "./useSettingActions";
+import { useSettingsAccess } from "./useSettingsAccess";
 
 export type SettingRowProps = {
   setting: Setting;
@@ -38,10 +39,13 @@ export function SettingRow({
   const descriptionId = `${id}-description`;
   const actions = useSettingActions(setting, courseId);
   const confirm = useConfirmation();
+  const { isSuperUser } = useSettingsAccess();
 
   const { type, pinnedByDeployment: isPinned } = setting;
   const isLocked =
     Boolean(courseId) && setting.globalOffWins && setting.globalValue === false;
+  const isForSuperUsers =
+    Boolean(courseId) && setting.courseValueBySuperUserOnly && !isSuperUser;
   const isBoolean = type === "BOOLEAN";
 
   /** Turning a feature off for everybody deserves a second thought. */
@@ -68,6 +72,7 @@ export function SettingRow({
       disabled={
         isPinned ||
         isLocked ||
+        isForSuperUsers ||
         (Boolean(courseId) && !setting.overriddenInCourse)
       }
       isSaving={actions.isSaving}
@@ -93,7 +98,7 @@ export function SettingRow({
         {isBoolean && !courseId && <div className="-my-1.5">{control}</div>}
       </div>
 
-      {courseId && !isPinned && !isLocked && (
+      {courseId && !isPinned && !isLocked && !isForSuperUsers && (
         <CourseChoice
           setting={setting}
           labelledBy={labelId}
@@ -117,6 +122,12 @@ export function SettingRow({
           <Note icon={<LockOutlined fontSize="inherit" />}>
             Off for the whole installation, so courses cannot switch it on.
           </Note>
+        ) : isForSuperUsers ? (
+          <Note icon={<LockOutlined fontSize="inherit" />}>
+            {setting.overriddenInCourse
+              ? "Set for this course by the administrators of MEITREX. Only they can change it."
+              : "The global value. Only the administrators of MEITREX can set another one for this course; ask them if you need more."}
+          </Note>
         ) : (
           !courseId &&
           !isDefault(setting) && (
@@ -132,6 +143,12 @@ export function SettingRow({
               </Button>
             </div>
           )
+        )}
+        {!courseId && setting.courseValueBySuperUserOnly && !isPinned && (
+          <span>
+            You can set another value for a single course, in the settings of
+            that course. Its lecturers see it, but cannot change it.
+          </span>
         )}
         {switchedOffBy && !isLocked && (
           <span>No effect while &quot;{switchedOffBy}&quot; is off.</span>

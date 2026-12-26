@@ -3,7 +3,7 @@ extend type Mutation {
   defaultSettings(userId: UUID!): Settings!
   """
   What others see instead of the user name; blank removes it. Fails with the code NICKNAME_TAKEN if somebody else has this
-  nickname or user name, in upper or lower case.
+  nickname or user name, or one that looks the same.
   """
   setNickname(nickname: String!): UserInfo!
   """

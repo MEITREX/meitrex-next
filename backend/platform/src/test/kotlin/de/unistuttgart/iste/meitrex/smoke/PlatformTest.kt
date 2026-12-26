@@ -10,17 +10,21 @@ import de.unistuttgart.iste.meitrex.contracts.event.ServerSource
 import de.unistuttgart.iste.meitrex.contracts.event.UserDataDeletionEvent
 import de.unistuttgart.iste.meitrex.contracts.user.UserApi
 import de.unistuttgart.iste.meitrex.generated.dto.UserRoleInCourse
+import de.unistuttgart.iste.meitrex.platform.error.InvalidInputException
 import de.unistuttgart.iste.meitrex.platform.event.DomainEvents
 import de.unistuttgart.iste.meitrex.platform.event.EventRetries
 import de.unistuttgart.iste.meitrex.platform.settings.BooleanSetting
+import de.unistuttgart.iste.meitrex.platform.settings.IntSetting
 import de.unistuttgart.iste.meitrex.platform.settings.SettingsContribution
 import de.unistuttgart.iste.meitrex.platform.settings.SettingsService
+import de.unistuttgart.iste.meitrex.platform.settings.isReached
 import de.unistuttgart.iste.meitrex.testing.GraphQlApi
 import de.unistuttgart.iste.meitrex.testing.ModuleTest
 import de.unistuttgart.iste.meitrex.testing.PublishedEvents
 import de.unistuttgart.iste.meitrex.testing.superUser
 import de.unistuttgart.iste.meitrex.testing.userInCourse
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.awaitility.Awaitility.await
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -50,12 +54,13 @@ import java.util.concurrent.atomic.AtomicInteger
 
 val COLOURS = BooleanSetting("smoke.colours", "Colours", "Whether there are colours.", default = true, overridableInCourse = true, public = true)
 val FEATURE = BooleanSetting("smoke.feature", "Feature", "A feature.", default = true, overridableInCourse = true, globalOffWins = true)
+val LIMIT = IntSetting("smoke.limit", "Limit", "Costs something.", default = 100, range = 10..1000, zeroMeansNoLimit = true, courseValueBySuperUserOnly = true)
 val PINNED = BooleanSetting("smoke.pinned", "Pinned", "Fixed by the deployment.", default = true)
 
 @SpringBootApplication
 class SmokeApplication {
     @Bean
-    fun smokeSettings() = SettingsContribution(COLOURS, FEATURE, PINNED)
+    fun smokeSettings() = SettingsContribution(COLOURS, FEATURE, LIMIT, PINNED)
 }
 
 @Component
@@ -95,6 +100,9 @@ class SmokeResolvers(private val jdbc: JdbcTemplate) {
 
     @SubscriptionMapping("proactiveFeedbackAdded")
     fun neverEnds(@Argument userId: UUID): Flux<Map<String, String>> = Flux.just(mapOf("feedbackText" to "hello")).concatWith(Flux.never())
+
+    @SubscriptionMapping("tutorTurn")
+    fun startsSlowly(@Argument turnId: UUID): Flux<Any> = Flux.just(jdbc.queryForObject("select 1 from pg_sleep(5)", Int::class.java)!!)
 }
 
 @ModuleTest
@@ -173,6 +181,33 @@ class PlatformTest(
         api.asUser(superUser()).document(update(true, key = PINNED.key)).execute().errors()
             .satisfy { assertThat(it.single().message).contains("fixed by the deployment") }
         assertThat(settings.get(PINNED)).isFalse()
+    }
+
+    @Test
+    fun `only super users give a course another limit, and its administrators see it`() {
+        val course = UUID.randomUUID()
+        val lecturer = userInCourse(course, UserRoleInCourse.ADMINISTRATOR)
+        fun change(value: Int) = """mutation { updateSetting(key: "${LIMIT.key}", value: $value, courseId: "$course") { value } }"""
+        fun seen() = api.asUser(lecturer).document("""{ adminSettings(courseId: "$course") { key value globalValue overriddenInCourse courseValueBySuperUserOnly zeroMeansNoLimit } }""")
+            .execute().path("adminSettings[?(@.key == '${LIMIT.key}')]")
+        for (forbidden in listOf(change(1000), """mutation { resetSetting(key: "${LIMIT.key}", courseId: "$course") { value } }""")) {
+            api.asUser(lecturer).document(forbidden).execute().errors().satisfy { assertThat(it).hasSize(1) }
+        }
+        assertThat(settings.get(LIMIT, course)).isEqualTo(100)
+
+        api.asUser(superUser()).document(change(1000)).executeAndVerify()
+        seen().matchesJson("""[{"key": "${LIMIT.key}", "value": 1000, "globalValue": 100, "overriddenInCourse": true, "courseValueBySuperUserOnly": true, "zeroMeansNoLimit": true}]""")
+        assertThat(settings.get(LIMIT)).isEqualTo(100)
+        assertThat(listOf(999L, 1000L).map { settings.isReached(LIMIT, it, course) }).containsExactly(false, true)
+    }
+
+    @Test
+    fun `a limit is switched off with 0 but never so low that nobody can work`() {
+        for (tooLow in listOf(1, 9, 1001, -1)) assertThatThrownBy { settings.set(LIMIT.key, tooLow, null) }.isInstanceOf(InvalidInputException::class.java)
+        settings.set(LIMIT.key, 10, null)
+        assertThat(settings.isReached(LIMIT, 10)).isTrue()
+        settings.set(LIMIT.key, 0, null)
+        assertThat(settings.isReached(LIMIT, Long.MAX_VALUE)).isFalse()
     }
 
     @Test

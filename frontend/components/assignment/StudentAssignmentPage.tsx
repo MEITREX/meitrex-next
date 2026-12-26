@@ -5,7 +5,13 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { HourglassEmptyOutlined, LockOutlined } from "@mui/icons-material";
 import { LinearProgress } from "@mui/material";
-import { graphql, useLazyLoadQuery } from "react-relay";
+import {
+  fetchQuery,
+  graphql,
+  useLazyLoadQuery,
+  useRelayEnvironment,
+} from "react-relay";
+import { useReopened } from "@/src/navigation";
 import { AssignmentDescription, assignmentSubtitle } from "./AssignmentInfo";
 import {
   exerciseLabel,
@@ -16,6 +22,54 @@ import {
 import { formatDate } from "./shared/format";
 import { StatusChip } from "./shared/StatusChip";
 
+const query = graphql`
+  query StudentAssignmentPageQuery($id: UUID!) {
+    currentUserInfo {
+      id
+    }
+    contentsByIds(ids: [$id]) {
+      id
+      metadata {
+        name
+      }
+      ... on AssignmentAssessment {
+        assignment {
+          assignmentType
+          date
+          description
+          totalCredits
+          requiredPercentage
+          exercises {
+            itemId
+            number
+            totalExerciseCredits
+            tutorFeedback
+            subexercises {
+              itemId
+              number
+              totalSubexerciseCredits
+              tutorFeedback
+            }
+          }
+        }
+      }
+    }
+    getGradingsForAssignment(assessmentId: $id) {
+      studentId
+      date
+      achievedCredits
+      exerciseGradings {
+        itemId
+        achievedCredits
+        subexerciseGradings {
+          itemId
+          achievedCredits
+        }
+      }
+    }
+  }
+`;
+
 /** What a student sees of an exercise sheet or test: the own credits. */
 export function StudentAssignmentPage({
   courseId,
@@ -24,61 +78,21 @@ export function StudentAssignmentPage({
   courseId: string;
   assessmentId: string;
 }) {
+  const environment = useRelayEnvironment();
   const {
     contentsByIds,
     getGradingsForAssignment: gradings,
     currentUserInfo,
   } = useLazyLoadQuery<StudentAssignmentPageQuery>(
-    graphql`
-      query StudentAssignmentPageQuery($id: UUID!) {
-        currentUserInfo {
-          id
-        }
-        contentsByIds(ids: [$id]) {
-          id
-          metadata {
-            name
-          }
-          ... on AssignmentAssessment {
-            assignment {
-              assignmentType
-              date
-              description
-              totalCredits
-              requiredPercentage
-              exercises {
-                itemId
-                number
-                totalExerciseCredits
-                tutorFeedback
-                subexercises {
-                  itemId
-                  number
-                  totalSubexerciseCredits
-                  tutorFeedback
-                }
-              }
-            }
-          }
-        }
-        getGradingsForAssignment(assessmentId: $id) {
-          studentId
-          date
-          achievedCredits
-          exerciseGradings {
-            itemId
-            achievedCredits
-            subexerciseGradings {
-              itemId
-              achievedCredits
-            }
-          }
-        }
-      }
-    `,
+    query,
     { id: assessmentId },
     { fetchPolicy: "network-only" },
   );
+  useReopened(() => {
+    fetchQuery<StudentAssignmentPageQuery>(environment, query, {
+      id: assessmentId,
+    }).subscribe({});
+  });
 
   const content = contentsByIds[0];
   const assignment = content?.assignment;

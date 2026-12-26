@@ -30,8 +30,9 @@ internal fun String.mentions(term: String): Boolean {
  * quotation marks or bold, or in a sentence that speaks about answers.
  */
 internal fun String.namesOption(option: String): Boolean {
-    if (option.trim().lowercase().trimEnd('.', '!') !in ORDINARY) return mentions(option.trim().trimEnd('.', '!', '?').ifEmpty { option })
-    val word = Regex.escape(option.trim().trimEnd('.', '!'))
+    val bare = option.trim().trimEnd('.', '!', '?', '…').trimEnd().ifEmpty { return option.isNotBlank() && option.trim() in this }
+    if (bare.lowercase() !in ORDINARY) return mentions(bare)
+    val word = Regex.escape(bare)
     if (Regex("[\"'„“”‚‘’»«*_`]$word[.,!]?[\"'“”‘’»«*_`]", RegexOption.IGNORE_CASE).containsMatchIn(this)) return true
     val asWord = Regex("(?<![\\p{L}\\d])$word(?![\\p{L}\\d])", RegexOption.IGNORE_CASE)
     return sentences().any { sentence -> asWord.containsMatchIn(sentence) && ABOUT_ANSWERS.containsMatchIn(asWord.replace(sentence, " ")) }

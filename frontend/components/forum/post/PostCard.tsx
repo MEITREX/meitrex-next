@@ -19,6 +19,7 @@ import {
   Menu,
   MenuItem,
 } from "@mui/material";
+import { useHash } from "@/src/navigation";
 import { type ReactNode, useState } from "react";
 import { forumApiUpdatePostMutation, type Post } from "../api/ForumApi";
 import { Author, useAuthorName } from "../authors/Author";
@@ -55,10 +56,16 @@ export function PostCard({
   const user = useForumUser(courseId);
   const [isEditing, setEditing] = useState(false);
   const isAuthor = post.authorId === user.id;
+  // where links of notifications lead
+  const anchor = `post-${post.id}`;
+  const isLinked = useHash() === `#${anchor}`;
 
   return (
     <article
-      className={`flex min-w-0 gap-2 rounded-card border py-3 pr-2 pl-2 sm:gap-3 sm:py-4 sm:pl-3 ${
+      id={anchor}
+      className={`flex min-w-0 scroll-mt-4 gap-2 rounded-card border py-3 pr-2 pl-2 sm:gap-3 sm:py-4 sm:pl-3 ${
+        isLinked ? "outline-2 outline-primary" : ""
+      } ${
         isAccepted
           ? "border-success bg-success-soft"
           : heading

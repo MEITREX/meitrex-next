@@ -24,7 +24,9 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.graphql.ResponseError
 import java.time.Duration
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 private const val TURN = """id chatId answer status error steps { id tool detail state }
     citations { ordinal number claim verdict source { mediaRecordId contentId courseId mediaRecordName quote pageNumber startSeconds documentChanged } }"""
@@ -184,8 +186,8 @@ class TutorTest(@Autowired val events: DomainEvents, @Autowired val store: ChatS
         settings.set(AiSettings.TURNS_PER_DAY.key, 1, null)
         assertThat(startError("Second").extensions["code"]).isEqualTo("AI_LIMIT_REACHED")
         settings.reset(AiSettings.TURNS_PER_DAY.key, null)
-        settings.set(AiSettings.TOKENS_PER_DAY.key, 10, null)
-        jdbc.sql("insert into ai.usage (user_id, task, role, model, prompt_tokens, duration_ms, outcome) values (:id, 'x', 'CHAT', 'm', 11, 1, 'OK')").param("id", student.id).update()
+        settings.set(AiSettings.TOKENS_PER_DAY.key, 20_000, null)
+        use(20_000, userId = student.id)
         assertThat(startError("Second").extensions["code"]).isEqualTo("AI_LIMIT_REACHED")
         assertThat(ask("Someone else may ask", userInCourse(course))["status"]).isEqualTo("COMPLETED")
     }
@@ -361,7 +363,7 @@ class TutorTest(@Autowired val events: DomainEvents, @Autowired val store: ChatS
         assertThat(seen.count { it["__typename"] == "TutorTextDelta" }).isGreaterThan(3)
         assertThat(seen.toString()).doesNotContain("evil").contains("[the course](/courses/1)")
         val turn = seen.last { it["__typename"] == "TutorTurnFinished" }["turn"].typed()
-        assertThat(turn["answer"]).isEqualTo("Heaps are trees [S1]. x See this, (link removed) or [the course](/courses/1).")
+        assertThat(turn["answer"]).isEqualTo("Heaps are trees [S1]. ! [x] (link removed) See [this] (link removed), (link removed) or [the course](/courses/1).")
         assertThat(turn.list("citations")).hasSize(1)
         assertThat(jdbc.sql("select answer from ai.chat_turn").query(String::class.java).single()).doesNotContain("evil")
 
@@ -371,7 +373,54 @@ class TutorTest(@Autowired val events: DomainEvents, @Autowired val store: ChatS
         Thread.sleep(300)
         api.asUser(student).document("mutation { stopTutorTurn(turnId: \"$id\") { answer } }").execute().path("stopTutorTurn.answer").entity(String::class.java).satisfies { assertThat(it).startsWith("Look").doesNotContain("evil") }
         openAi.script += Reply.Text("[a]($address)")
-        api.asUser(student).document("mutation { sendMessage(userInput: \"Hi\", courseId: \"$course\") { answer } }").execute().path("sendMessage.answer").entity(String::class.java).isEqualTo("a")
+        api.asUser(student).document("mutation { sendMessage(userInput: \"Hi\", courseId: \"$course\") { answer } }").execute().path("sendMessage.answer").entity(String::class.java).isEqualTo("[a] (link removed)")
+    }
+
+    @Test
+    fun `nothing dangerous comes together where a citation is removed`() {
+        ingest(openRecord, "Heaps are trees")
+        fun answer() = listOf(Reply.ToolCalls(tool("search_materials", "query" to "heaps")), Reply.Text("Heaps [S1]. <[S99]img src=//evil.example/x> <[S1]img src=//evil.example/x> ![S99][a][S99](//evil.example) <\u0000img src=//evil.example/x>"))
+        openAi.script += answer()
+        val turn = ask("Heaps?")
+        assertThat(turn["answer"] as String).doesNotContain("<img").doesNotContain("![").doesNotContain("](")
+        openAi.script += answer()
+        val sent = api.asUser(student).document("mutation { sendMessage(userInput: \"Hi\", courseId: \"$course\") { answer } }").execute().path("sendMessage.answer").entity(String::class.java).get()
+        assertThat(sent).doesNotContain("[S1]").doesNotContain("<img").doesNotContain("![").doesNotContain("](")
+    }
+
+    @Test
+    fun `an answer that never ends is cut off, and its citations have a limit`() {
+        ingest(openRecord, "Heaps are trees")
+        openAi.script += Reply.ToolCalls(tool("search_materials", "query" to "heaps"))
+        // 5 MB, which would take the time limit of the turn otherwise
+        openAi.script += Reply.Text((1..250_000).joinToString("") { "Heap $it is a tree [S1]. " }, pieces = 5000)
+        val turn = ask("Heaps?")
+        assertThat(turn["status"]).isEqualTo("COMPLETED")
+        assertThat((turn["answer"] as String).length).isLessThanOrEqualTo(40_000)
+        assertThat(turn.list("citations")).hasSize(40)
+        assertThat(jdbc.sql("select truncated from ai.chat_turn").query(Boolean::class.java).single()).isTrue()
+        assertThat(jdbc.sql("select max(completion_tokens) from ai.usage").query(Int::class.java).single()).isBetween(50_000, 60_000)
+    }
+
+    @Test
+    fun `fifty students of a lecture get their answers at the same time`() {
+        openAi.respond = { Reply.Text("Slow", pieces = 4, delayMillis = 1500) }
+        val students = List(50) { userInCourse(course) }
+        val ids = Executors.newVirtualThreadPerTaskExecutor().use { threads -> students.map { threads.submit<Any?> { start("All at once", it)["id"] } }.map { it.get() } }
+        await().atMost(Duration.ofSeconds(4)).until { openAi.chatRequests().size == 50 }
+        await().atMost(Duration.ofSeconds(20)).until { jdbc.sql("select count(*) from ai.chat_turn where status = 'RUNNING'").query(Int::class.java).single() == 0 }
+        assertThat(jdbc.sql("select count(*) from ai.chat_turn where status = 'COMPLETED'").query(Int::class.java).single()).isEqualTo(ids.size)
+    }
+
+    @Test
+    fun `calls of tools cannot make the next request grow without limit`() {
+        openAi.script += Reply.ToolCalls(*Array(300) { tool("list_contents") })
+        openAi.script += Reply.ToolCalls("search_materials" to "{\"query\": \"${"x".repeat(50_000)}\"}", "n".repeat(3000) to "{}", "search_materials" to "[".repeat(3000), "read_source" to "{\"number\": 1e400}", "search_materials" to "{\"query\": \"\\u0000\\\\u0000\"}")
+        openAi.script += Reply.Text("Done.")
+        val turn = ask("Call everything")
+        assertThat(turn["answer"]).isEqualTo("Done.")
+        assertThat(turn.list("steps").map { it["tool"] }).isEqualTo(List(6) { "list_contents" } + listOf("search_materials", "unknown", "search_materials", "read_source", "search_materials"))
+        assertThat(openAi.chatRequests().last().raw.length).isLessThan(30_000)
     }
 
     @Test
@@ -384,21 +433,34 @@ class TutorTest(@Autowired val events: DomainEvents, @Autowired val store: ChatS
 
     @Test
     fun `a course and the installation have limits of their own`() {
-        fun use(tokens: Int, courseId: UUID?) = jdbc.sql("insert into ai.usage (course_id, task, role, model, prompt_tokens, duration_ms, outcome) values (:course, 'x', 'CHAT', 'm', :tokens, 1, 'OK')")
-            .param("course", courseId).param("tokens", tokens).update()
-        settings.set(AiSettings.COURSE_TOKENS_PER_DAY.key, 100, null)
-        use(100, course)
+        settings.set(AiSettings.COURSE_TOKENS_PER_DAY.key, 100_000, null)
+        use(100_000, course)
         val error = startError("Hello")
         assertThat(error.extensions["code"]).isEqualTo("AI_BUDGET_REACHED")
         assertThat(error.message).startsWith("This course has used up")
         assertThat(start("Hello", userInCourse(otherCourse), courseId = otherCourse)["status"]).isEqualTo("RUNNING")
 
-        settings.set(AiSettings.TOTAL_TOKENS_PER_DAY.key, 100_000, null)
-        use(100_000, null)
+        // a large course may have more than the others
+        settings.set(AiSettings.COURSE_TOKENS_PER_DAY.key, 200_000, course)
+        assertThat(ask("Hello")["status"]).isEqualTo("COMPLETED")
+
+        settings.set(AiSettings.TOTAL_TOKENS_PER_DAY.key, 200_000, null)
+        use(100_000)
         await().until { budget.problem(null) != null }
         assertThat(startError("Hello", userInCourse(otherCourse), courseId = null).extensions["code"]).isEqualTo("AI_BUDGET_REACHED")
         listOf(AiSettings.COURSE_TOKENS_PER_DAY, AiSettings.TOTAL_TOKENS_PER_DAY).forEach { settings.set(it.key, 0, null) }
         assertThat(ask("Hello")["status"]).isEqualTo("COMPLETED")
+    }
+
+    @Test
+    fun `the number of answers at the same time can be changed while people wait`() {
+        settings.set(AiSettings.CONCURRENT_ANSWERS.key, 1, null)
+        openAi.script += Reply.Hanging("Let me think")
+        start("First")
+        val waiting = CompletableFuture.supplyAsync { start("Second", userInCourse(course))["status"] }
+        await().during(Duration.ofMillis(300)).until { !waiting.isDone }
+        settings.set(AiSettings.CONCURRENT_ANSWERS.key, 2, null)
+        assertThat(waiting.get(5, TimeUnit.SECONDS)).isEqualTo("RUNNING")
     }
 
     @Test
@@ -460,7 +522,8 @@ class TutorTest(@Autowired val events: DomainEvents, @Autowired val store: ChatS
         await().until { openAi.chatRequests().last().raw.contains("And this?") }
         api.asUser(student).document("mutation { stopTutorTurn(turnId: \"$id\") { status } }").executeAndVerify()
         await().untilAsserted { assertThat(tokens()).isGreaterThan(first + 500) }
-        settings.set(AiSettings.TOKENS_PER_DAY.key, first, null)
+        use(20_000 - first, userId = student.id)
+        settings.set(AiSettings.TOKENS_PER_DAY.key, 20_000, null)
         assertThat(startError("More").extensions["code"]).isEqualTo("AI_LIMIT_REACHED")
     }
 

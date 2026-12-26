@@ -2,6 +2,8 @@ package de.unistuttgart.iste.meitrex.programming
 
 import de.unistuttgart.iste.meitrex.contracts.LoggedInUser
 import de.unistuttgart.iste.meitrex.contracts.event.ContentProgressedEvent
+import de.unistuttgart.iste.meitrex.contracts.event.NotificationEvent
+import de.unistuttgart.iste.meitrex.contracts.event.ServerSource
 import de.unistuttgart.iste.meitrex.contracts.programming.BuildProtocol
 import de.unistuttgart.iste.meitrex.contracts.programming.ProgrammingApi
 import de.unistuttgart.iste.meitrex.generated.dto.ProgrammingRepositoryKind
@@ -37,6 +39,9 @@ class GradingTest(@Autowired private val grading: GradingService, @Autowired pri
 
     private val counted = "$EXERCISE.myParticipation.counted.result"
 
+    /** What students hear about their points. */
+    private fun grades() = events.of<NotificationEvent>().filter { it.serverSource == ServerSource.GRADE }.toList()
+
     private fun progress() = events.of<ContentProgressedEvent>()
 
     @Test
@@ -69,8 +74,14 @@ class GradingTest(@Autowired private val grading: GradingService, @Autowired pri
         git.submit()
         finishBuild(passed = listOf("a", "c"), failed = listOf("b", "d"))
         assertThat(progress()).describedAs("same credits, no second report").hasSize(1)
+        assertThat(grades()).describedAs("they see the result of a push at once").isEmpty()
         configureTests(exercise, "a" to "weight: 1, visibility: ALWAYS")
         assertThat(progress()).describedAs("regraded").hasSize(2)
+        with(grades().single()) {
+            assertThat(title).isEqualTo("Points changed: Search")
+            assertThat(userIds).containsExactly(student.id)
+            assertThat(link).isEqualTo("/courses/$course/assignment/$exercise#results")
+        }
         assertThat(programming.visibleResult(student.id, exercise)!!.commitSha).isNotEqualTo(commit)
     }
 
@@ -145,10 +156,12 @@ class GradingTest(@Autowired private val grading: GradingService, @Autowired pri
         jdbc.sql("update programming.participation set due_date_override = now() + interval '1 hour'").update()
         grading.releaseDueResults()
         assertThat(progress()).describedAs("somebody still has time").isEmpty()
+        assertThat(grades()).isEmpty()
         jdbc.sql("update programming.participation set due_date_override = null").update()
         grading.releaseDueResults()
         grading.releaseDueResults()
         assertThat(progress().single().correctness).isCloseTo(2.0 / 3, offset(1e-9))
+        assertThat(grades().map { it.title to it.userIds }).containsExactly("Final result: Search" to listOf(student.id))
         assertThat(gradings.last().achievedCredits).isCloseTo(16.0 / 3, offset(1e-9))
         result(exercise).path("$counted.tests[*].testCase.name").entityList(String::class.java).containsExactly("b", "c", "d")
             .path("$counted.maxCredits").entity(Double::class.java).isEqualTo(8.0)
@@ -240,6 +253,72 @@ class GradingTest(@Autowired private val grading: GradingService, @Autowired pri
         result(exercise).path("$counted.credits").entity(Double::class.java).isEqualTo(8.0)
     }
 
+    private fun finish(job: BuildProtocol.Job, passed: List<String> = emptyList(), failed: List<String> = emptyList()) = queue.finish(
+        job.jobId, job.leaseToken,
+        BuildProtocol.Result(
+            BuildProtocol.Outcome.SUCCEEDED, emptyList(),
+            passed.map { BuildProtocol.Test(it, BuildProtocol.TestOutcome.PASSED, null, 1) } + failed.map { BuildProtocol.Test(it, BuildProtocol.TestOutcome.FAILED, null, 1) },
+            truncated = false,
+        ),
+    )
+
+    private fun changeTests(exercise: UUID, content: String) {
+        val tests = repository(exercise, ProgrammingRepositoryKind.TESTS)
+        Git.clone(url(tests, token(tests, admin))).let { it.commit("test/more.txt" to content); check(it.push().exitCode == 0) }
+    }
+
+    @Test
+    fun `a template that is built faster than the solution is built once more`() {
+        val exercise = createExercise()
+        val solution = queue.claim("test")!!
+        finish(queue.claim("test")!!, failed = listOf("a", "b"))
+        finish(solution, passed = listOf("a", "b"))
+        val outcomes = { exercise(exercise, "setup { templateBuild { result { tests { outcome } } } }", tutor)
+            .path("$EXERCISE.setup.templateBuild.result.tests[*].outcome").entityList(String::class.java).get() }
+        assertThat(outcomes()).isEmpty()
+        finish(queue.claim("test")!!, failed = listOf("a", "b"))
+        assertThat(outcomes()).containsExactly("FAILED", "FAILED")
+        assertThat(queue.claim("test")).describedAs("all is known now").isNull()
+
+        update(exercise, "timeoutSeconds: 100").errors().verify()
+        val again = queue.claim("test")!!
+        finish(queue.claim("test")!!, failed = listOf("a", "b"))
+        finish(again, passed = listOf("a", "b"))
+        assertThat(queue.claim("test")).describedAs("the same tests as before").isNull()
+    }
+
+    @Test
+    fun `a hand-in that is built while the tests change is built with the new ones`() {
+        val exercise = readyExercise("a")
+        val git = cloneOf(start(exercise))
+        val credits = { result(exercise).path("$counted.credits").entity(Double::class.java).get() }
+
+        // it started with the old tests, and ends after the solution showed a new one
+        git.submit()
+        val old = queue.claim("test")!!
+        changeTests(exercise, "1")
+        finishBuild(passed = listOf("a", "b"))
+        finishBuild(failed = listOf("a", "b"))
+        finish(old, passed = listOf("a"))
+        finishBuild(passed = listOf("a", "b"))
+        assertThat(credits()).isEqualTo(8.0)
+        assertThat(queue.claim("test")).isNull()
+
+        // it has the new tests already, and ends before the solution
+        changeTests(exercise, "2")
+        val solution = queue.claim("test")!!
+        finishBuild(failed = listOf("a", "b", "c"))
+        git.submit()
+        finishBuild(passed = listOf("a", "b", "c"))
+        finish(solution, passed = listOf("a", "b", "c"))
+        finishBuild(failed = listOf("a", "b", "c")) // template
+        finishBuild(passed = listOf("a", "b", "c"))
+        assertThat(credits()).isEqualTo(8.0)
+        result(exercise).path("$counted.tests[*].outcome").entityList(String::class.java).containsExactly("PASSED", "PASSED", "PASSED")
+            .path("$EXERCISE.myParticipation.submissionCount").entity(Int::class.java).isEqualTo(2)
+        assertThat(queue.claim("test")).isNull()
+    }
+
     @Test
     fun `agents need the secret and the lease, and get no more than the build needs`() {
         val exercise = readyExercise()
@@ -276,5 +355,17 @@ class GradingTest(@Autowired private val grading: GradingService, @Autowired pri
         assertThat(finish("wrong")).isEqualTo(409)
         assertThat(finish(job.leaseToken)).isEqualTo(204)
         assertThat(finish(job.leaseToken)).describedAs("a result counts once").isEqualTo(409)
+    }
+
+    @Test
+    fun `staff who try the exercise hear nothing of the points they change`() {
+        val exercise = readyExercise()
+        for (user in listOf(tutor, student)) {
+            val started = start(exercise, user)
+            Git.clone(url(started.repository, token(started.repository, user))).submit()
+            finishBuild(passed = listOf("a", "b"), failed = listOf("c", "d"))
+        }
+        update(exercise, "totalCredits: 20").errors().verify()
+        assertThat(grades().map { it.userIds }).containsExactly(listOf(student.id))
     }
 }

@@ -109,10 +109,10 @@ class GitStorage(properties: ProgrammingProperties) {
     }
 
     /** Adds the files of a commit below [paths], except those below [without], to an archive. */
-    fun export(id: UUID, sha: String, paths: List<String>, without: String?, prefix: String, target: ZipOutputStream) = open(id).use { repository ->
+    fun export(id: UUID, sha: String, paths: List<String>, without: List<String>, prefix: String, target: ZipOutputStream) = open(id).use { repository ->
         repository.forEachFile(sha) { walk ->
             val path = walk.pathString
-            if (!isBelow(path, paths) || (without != null && isBelow(path, listOf(without)))) return@forEachFile
+            if (!isBelow(path, paths) || isBelow(path, without)) return@forEachFile
             target.putNextEntry(ZipEntry(prefix + path))
             repository.open(walk.getObjectId(0), Constants.OBJ_BLOB).copyTo(target)
             target.closeEntry()

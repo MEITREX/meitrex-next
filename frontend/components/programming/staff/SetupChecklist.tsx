@@ -193,10 +193,12 @@ function steps(exercise: Exercise): { required: Step[]; recommended: Step[] } {
     solution.status === "done" && counting.size > 0 && failed.length === 0;
 
   const template = buildStep("The template builds", templateBuild);
+  // Empty until the tests are known, which come from the solution.
+  const templateTests = countingTests(templateBuild);
   if (
     template.status === "done" &&
-    counting.size > 0 &&
-    countingTests(templateBuild).every((test) => test.outcome === "PASSED")
+    templateTests.length > 0 &&
+    templateTests.every((test) => test.outcome === "PASSED")
   ) {
     template.status = "hint";
     template.text =

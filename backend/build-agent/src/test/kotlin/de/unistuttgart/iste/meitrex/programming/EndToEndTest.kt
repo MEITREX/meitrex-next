@@ -62,6 +62,7 @@ class ProgrammingModuleApplication
         "meitrex.programming.agent-secret=end-to-end",
         "meitrex.programming.maintenance=false",
         "meitrex.programming.builds.claim-wait-seconds=2",
+        "meitrex.settings.pinned[programming.repositories.pushes_per_minute]=0",
         "management.endpoint.health.validate-group-membership=false",
     ],
 )
@@ -189,7 +190,7 @@ class EndToEndTest(
         Git.open(directory.toFile()).use { it.rm().addFilepattern("src/exercise/BinarySearchTest.java").call() }
         val good = push(exercise, directory, mapOf(source to solution("java-gradle", source)))
         assertThat(good.credits).describedAs(good.toString()).isEqualTo(6.0)
-        assertThat(good.tests).hasSize(3).allMatch { it.passed }
+        assertThat(good.tests).hasSize(4).allMatch { it.passed }
         assertThat(gradings.last().achievedCredits).isEqualTo(6.0)
         assertThat(events.of<ContentProgressedEvent>().last().success).isTrue()
     }
@@ -210,8 +211,9 @@ class EndToEndTest(
                 "tests/test_binary_search.py" to "def test_finds_values(): pass",
             ),
         )
-        assertThat(cheat.credits).describedAs(cheat.toString()).isEqualTo(4.0) // the untouched template passes two of three
-        assertThat(cheat.tests.single { !it.passed }.name).isEqualTo("test_binary_search.test_finds_values")
+        assertThat(cheat.credits).describedAs(cheat.toString()).isEqualTo(3.0) // the untouched template passes two of four
+        assertThat(cheat.tests.filter { !it.passed }.map { it.name })
+            .containsExactlyInAnyOrder("test_binary_search.test_finds_values", "test_binary_search_hidden.test_finds_values_in_large_lists")
 
         val good = push(exercise, directory, mapOf(source to solution("python-pytest", source)))
         assertThat(good.credits).isEqualTo(6.0)

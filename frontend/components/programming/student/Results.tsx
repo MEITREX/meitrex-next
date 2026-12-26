@@ -7,7 +7,7 @@ import { useState } from "react";
 import { graphql, useFragment } from "react-relay";
 import { isOpen } from "../build/BuildState";
 import { BuildUpdates } from "../build/BuildUpdates";
-import { SubmissionDetails } from "../build/SubmissionDetails";
+import { SubmissionDetails, versionOf } from "../build/SubmissionDetails";
 import { SubmissionList } from "../build/SubmissionList";
 import { useRequestBuild } from "../build/useRequestBuild";
 
@@ -49,6 +49,8 @@ export function Results({
             }
             result {
               credits
+              maxCredits
+              unreleasedTests
             }
             ...SubmissionListFragment
           }
@@ -146,7 +148,7 @@ export function Results({
           <SubmissionDetails
             key={shown.id}
             submissionId={shown.id}
-            buildState={shown.build.state}
+            version={versionOf(shown)}
             totalCredits={exercise.totalCredits}
             isCounted={shown.id === counted?.id}
             onAskTutor={hasTutor ? askTutor : undefined}

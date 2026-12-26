@@ -29,6 +29,19 @@ object MediaSettings {
         "All files of one student together. A single file of the largest allowed size is always possible.",
         default = 200, range = 1..20480, overridableInCourse = true, public = true,
     )
+    val SUBMISSION_MAX_FILES = IntSetting(
+        "media.submission.max-files", "Files in one hand-in", "Whoever wants to add more is asked to delete one first.",
+        default = 20, range = 1..500, overridableInCourse = true,
+    )
+    val SUBMISSION_MAX_HAND_INS = IntSetting(
+        "media.submission.max-hand-ins", "Hand-ins of a student for one exercise",
+        "Whoever wants to start another one is asked to use the last one.", default = 10, range = 1..500, overridableInCourse = true,
+    )
+    val SUBMISSION_UPLOADS = IntSetting(
+        "media.submission.uploads-per-quarter-hour", "Uploads of a student in 15 minutes",
+        "Counts files that were deleted again, too. Further uploads are refused until the 15 minutes are over. This stops scripts that would fill the storage.",
+        default = 60, range = 5..100_000, zeroMeansNoLimit = true,
+    )
     val SUBMISSION_FILE_TYPES = TextSetting(
         "media.submission.file-types", "File types students may hand in",
         "File name extensions, separated by commas. Empty allows every type. For documents and pictures the beginning of the file is " +
@@ -49,6 +62,11 @@ object MediaSettings {
         "media.forum.profanity-filter", "Filter swear words", "Replaces German and English swear words in new posts with asterisks.",
         default = true, overridableInCourse = true,
     )
+    val MAX_MENTIONS = IntSetting(
+        "media.forum.max-mentions", "Mentions in one post",
+        "How many people a forum post may mention with @. Each of them is notified. With 0 nobody can be mentioned.",
+        default = 10, range = 0..100, overridableInCourse = true,
+    )
 }
 
 @Configuration
@@ -56,8 +74,8 @@ class MediaSettingsConfiguration {
     @Bean
     fun mediaSettings() = with(MediaSettings) {
         SettingsContribution(
-            MATERIAL_MAX_SIZE, MATERIAL_FILE_TYPES, SUBMISSION_MAX_SIZE, SUBMISSION_TOTAL_SIZE, SUBMISSION_FILE_TYPES,
-            FORUM_ENABLED, ANONYMOUS_POSTS, PROFANITY_FILTER,
+            MATERIAL_MAX_SIZE, MATERIAL_FILE_TYPES, SUBMISSION_MAX_SIZE, SUBMISSION_TOTAL_SIZE, SUBMISSION_MAX_FILES,
+            SUBMISSION_MAX_HAND_INS, SUBMISSION_UPLOADS, SUBMISSION_FILE_TYPES, FORUM_ENABLED, ANONYMOUS_POSTS, PROFANITY_FILTER, MAX_MENTIONS,
         )
     }
 }

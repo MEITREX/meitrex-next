@@ -52,7 +52,8 @@ it afterwards. The module `programming` deletes git repositories right after the
 
 3. Delete with one statement for all ids. A deleted course can bring thousands of contents.
 4. Think of late events. A result that was on its way may arrive after the deletion and must not bring rows back.
-   `SkillLevelService` asks the module `content` whether the items still exist.
+   `SkillLevelService` asks the module `content` whether the items still exist. `notification` remembers for three days what was
+   withdrawn.
 5. Decide whether the data should survive, and add that to [Deleted data](../concepts/deletion.md).
 
 In `TeachingScenario`, the test "a deleted quiz or card set leaves nothing behind in any module" searches all tables for the

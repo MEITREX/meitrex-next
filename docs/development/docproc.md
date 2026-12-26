@@ -42,7 +42,7 @@ The confinement assumes that a file can take over the program that reads it. `_l
 - **Landlock**: it reads the installed programs and its own job directory. Only LibreOffice may write there, the workers
   write nothing. Other requests and all of `/proc` are out of reach.
 - **seccomp**: no sockets except Unix ones, so a file cannot make it call anybody, also where no network policy is in
-  force; no signals to other processes and no access to their memory or limits.
+  force; no signals to other processes, no access to their memory, limits or priority, and nothing shared that outlives it.
 
 If one of them cannot be installed, the program does not start and `/readyz` answers 503. The
 [README](../../services/docproc/README.md) says what to do on a kernel without Landlock.

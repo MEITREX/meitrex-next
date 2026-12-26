@@ -88,7 +88,7 @@ class FlashcardProgressEntity(
     var nextLearn: OffsetDateTime,
     /** The [SetProgressEntity.round] in which the card was last learned. */
     var round: Int,
-    /** Whether it was new or due when it was first learned in that round. */
+    /** Whether it was new or due at least once when it was learned in that round. */
     var wasDue: Boolean,
 ) : WithId<CardAndUser>
 

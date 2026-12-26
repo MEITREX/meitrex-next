@@ -1,5 +1,6 @@
 package de.unistuttgart.iste.meitrex.ai
 
+import de.unistuttgart.iste.meitrex.ai.llm.Usage
 import de.unistuttgart.iste.meitrex.ai.tutor.LiveTurns
 import de.unistuttgart.iste.meitrex.contracts.content.ContentApi
 import de.unistuttgart.iste.meitrex.contracts.course.CourseApi
@@ -11,7 +12,7 @@ import java.util.UUID
 
 /** Nothing here is of use to others, so all of it is deleted. Only the numbers in `ai.usage` stay, without the user. */
 @Component
-class UserDataDeletion(private val jdbc: JdbcClient, private val live: LiveTurns, private val courses: CourseApi, private val contents: ContentApi) {
+class UserDataDeletion(private val jdbc: JdbcClient, private val usage: Usage, private val live: LiveTurns, private val courses: CourseApi, private val contents: ContentApi) {
     @ApplicationModuleListener
     fun on(event: UserDataDeletionEvent) {
         val courseId = event.courseId
@@ -28,7 +29,7 @@ class UserDataDeletion(private val jdbc: JdbcClient, private val live: LiveTurns
         jdbc.sql("update ai.usage set user_id = null where user_id = :user").param("user", userId).update()
     }
 
-    /** `ai.activity` does not know the course; its rows live for two days. */
+    /** `ai.activity` does not know the course; its rows live for a day. */
     private fun deleteInCourse(userId: UUID, courseId: UUID) {
         if (courses.membershipsOfUser(userId).any { it.courseId == courseId }) return
         deleteChats(userId, courseId)
@@ -39,7 +40,7 @@ class UserDataDeletion(private val jdbc: JdbcClient, private val live: LiveTurns
         jdbc.sql("delete from ai.proactive_feedback where user_id = :user and assessment_id = any(:contents::uuid[])")
             .param("user", userId).param("contents", contentIds).update()
         jdbc.sql("delete from ai.student_code where student_id = :user and course_id = :course").param("user", userId).param("course", courseId).update()
-        jdbc.sql("update ai.usage set user_id = null where user_id = :user and course_id = :course").param("user", userId).param("course", courseId).update()
+        usage.forgetInCourse(userId, courseId)
     }
 
     /** All chats if [courseId] is null. An answer that is being written finds its row gone and is not stored. */

@@ -63,17 +63,20 @@ class UmlEvaluator(private val ai: AiApi, private val json: JsonMapper) {
             return null
         }
         val mistakes = root.path("mistakes").takeIf { it.isArray } ?: return null
-        val feedback = root.path("feedback").takeIf { it.isString }?.asString()?.trim()?.take(MAX_COMMENT_LENGTH) ?: return null
+        val feedback = root.path("feedback").text()?.take(MAX_COMMENT_LENGTH) ?: return null
         if (feedback.isEmpty()) return null
         val deductions = mistakes.toList().map { mistake ->
             mistake.path("deduction").takeIf(JsonNode::isNumber)?.asDouble()?.takeIf { it.isFinite() && it >= 0 } ?: return null
         }
         val points = (task.totalPoints - deductions.sum()).coerceIn(0.0, task.totalPoints.toDouble()).roundToInt()
-        val seen = root.path("modelDifferences").takeIf { it.isString }?.asString()?.trim()?.take(MAX_DIFFERENCES_LENGTH)?.ifEmpty { null }
+        val seen = root.path("modelDifferences").text()?.take(MAX_DIFFERENCES_LENGTH)?.ifEmpty { null }
         val differences = listOfNotNull(modelDifferences(task.studentSolution, json), seen).joinToString("\n").ifEmpty { null }
         val reason = revealedBy(feedback, task) ?: return UmlEvaluation(points, toHtml(feedback), differences)
         return UmlEvaluation(points, WITHOUT_FEEDBACK, differences, UmlEvaluation.Withheld(toHtml(feedback), reason))
     }
+
+    /** Without the character that the database refuses. */
+    private fun JsonNode.text(): String? = takeIf { it.isString }?.asString()?.replace("\u0000", "")?.trim()
 
     private fun toHtml(text: String) = text.split(Regex("\\n\\s*\\n")).filter { it.isNotBlank() }
         .joinToString("") { "<p>${HtmlUtils.htmlEscape(it.trim(), "UTF-8").replace("\n", "<br>")}</p>" }

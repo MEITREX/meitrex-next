@@ -1,5 +1,7 @@
 package de.unistuttgart.iste.meitrex.gamification
 
+import de.unistuttgart.iste.meitrex.contracts.course.CourseApi
+import de.unistuttgart.iste.meitrex.generated.dto.UserRoleInCourse
 import de.unistuttgart.iste.meitrex.platform.persistence.MeitrexRepository
 import de.unistuttgart.iste.meitrex.platform.persistence.WithId
 import de.unistuttgart.iste.meitrex.platform.settings.SettingsService
@@ -79,7 +81,15 @@ class Players(
     private val catalogue: ItemCatalogue,
     private val features: Features,
     private val settings: SettingsService,
+    private val courses: CourseApi,
 ) {
+    /**
+     * Whether the user gets something for what they do with the contents of the course. Those who teach it do not: they know
+     * the solutions, could add as many chapters as they like and grade themselves, and what they collect counts everywhere.
+     */
+    fun earnsIn(player: PlayerEntity, courseId: UUID): Boolean =
+        courses.membershipsOfUser(player.id).none { it.courseId == courseId && it.role != UserRoleInCourse.STUDENT }
+
     /**
      * The user's row, locked until the transaction ends. Everything that changes the gamification state of a user starts
      * here, so that concurrent requests and events of one user follow one another.

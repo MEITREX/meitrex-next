@@ -10,7 +10,7 @@ create table gamification.player (
 create table gamification.processed_event (
     user_id uuid not null,
     event varchar(120) not null,
-    -- null for media used in no course
+    -- null for what is paid once over all courses
     course_id uuid,
     primary key (user_id, event)
 );

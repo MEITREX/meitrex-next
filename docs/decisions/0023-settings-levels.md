@@ -18,9 +18,9 @@ A module declares its settings with a name, a description, a default and a permi
 2. **Installation:** changed by administrators of the platform, on the administration page.
 3. **Course:** changed by the administrators of a course, for those settings where it makes sense.
 
-The first of these that has a value counts, where the course comes before the installation. For some switches, "off" for the installation can't be overruled by a course.
+The first of these that has a value counts, where the course comes before the installation. For some switches, "off" for the installation can't be overruled by a course. Where a course costs money, such as with the tokens of the AI, only administrators of the platform can give it a value of its own.
 
-Things that only an operator can know, such as addresses and passwords, are not settings but configuration.
+Things that only an operator can know, such as addresses and passwords, are not settings but configuration. The same holds for limits that protect the process, such as memory and requests at the same time: they depend on the machine.
 
 ## Consequences
 

@@ -4,7 +4,8 @@ import { useUserSettings } from "./useUserSettings";
 
 export function NotificationSettings() {
   const { settings, save, isSaving } = useUserSettings();
-  const { lecture, gamification } = settings.notification ?? {};
+  const { lecture, grade, reply, mention, gamification } =
+    settings.notification ?? {};
 
   return (
     <div className="max-w-2xl">
@@ -13,10 +14,31 @@ export function NotificationSettings() {
       </p>
       <Option
         label="Courses"
-        description="New contents, chapters that open or close, corrected UML solutions, and uploads that were rejected."
+        description="New contents, chapters that open or close, and uploads that were rejected."
         checked={lecture ?? false}
         disabled={isSaving}
         onChange={(checked) => save({ notification: { lecture: checked } })}
+      />
+      <Option
+        label="Grades"
+        description="Your work was graded, or your points have changed."
+        checked={grade ?? false}
+        disabled={isSaving}
+        onChange={(checked) => save({ notification: { grade: checked } })}
+      />
+      <Option
+        label="Answers"
+        description="Somebody has answered you in the forum, or accepted your answer."
+        checked={reply ?? false}
+        disabled={isSaving}
+        onChange={(checked) => save({ notification: { reply: checked } })}
+      />
+      <Option
+        label="Mentions"
+        description="Somebody has mentioned you in the forum."
+        checked={mention ?? false}
+        disabled={isSaving}
+        onChange={(checked) => save({ notification: { mention: checked } })}
       />
       <GamificationGuard>
         <Option

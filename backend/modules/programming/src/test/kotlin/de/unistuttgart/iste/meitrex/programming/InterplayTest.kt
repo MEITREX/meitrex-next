@@ -4,9 +4,9 @@ import de.unistuttgart.iste.meitrex.contracts.LoggedInUser
 import de.unistuttgart.iste.meitrex.contracts.event.ContentProgressedEvent
 import de.unistuttgart.iste.meitrex.contracts.programming.BuildProtocol
 import de.unistuttgart.iste.meitrex.generated.dto.AssignmentAssessment
+import de.unistuttgart.iste.meitrex.generated.dto.CourseMembership
 import de.unistuttgart.iste.meitrex.generated.dto.ProgrammingRepositoryKind
 import de.unistuttgart.iste.meitrex.generated.dto.UserRoleInCourse
-import de.unistuttgart.iste.meitrex.platform.settings.SettingsService
 import de.unistuttgart.iste.meitrex.programming.exercise.PushService
 import io.mockk.every
 import io.mockk.mockk
@@ -23,7 +23,6 @@ import java.util.concurrent.TimeUnit
 
 /** Cases where several users, courses or changes meet. */
 class InterplayTest(
-    @Autowired private val settings: SettingsService,
     @Autowired private val pushes: PushService,
     @Autowired private val transaction: TransactionTemplate,
 ) : ProgrammingTest() {
@@ -53,6 +52,7 @@ class InterplayTest(
         val otherCourse = UUID.randomUUID()
         val both = student.copy(courseMemberships = student.courseMemberships + student.courseMemberships.single().copy(courseId = otherCourse, role = UserRoleInCourse.ADMINISTRATOR))
         every { courses.courseIdOfChapter(chapter) } returns otherCourse
+        every { courses.membershipsOfUser(both.id, any()) } returns both.courseMemberships.map { CourseMembership(both.id, it.courseId, it.role, mockk()) }
         every { contents.createAssessment(otherCourse, any()) } answers {
             AssignmentAssessment(mockk(relaxed = true), UUID.randomUUID(), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), emptyList(), true, false)
         }
@@ -60,7 +60,7 @@ class InterplayTest(
         val own = createExercise(user = both)
         repeat(2) { finishBuild(passed = listOf("a")) }
         val repository = start(own, both).repository
-        api.asUser(both).document("""mutation { requestProgrammingBuild(repositoryId: "$repository") { id } }""").executeAndVerify()
+        cloneOf(repository, both).submit()
         finishBuild(passed = listOf("a"))
 
         val answer = api.asUser(both).document(

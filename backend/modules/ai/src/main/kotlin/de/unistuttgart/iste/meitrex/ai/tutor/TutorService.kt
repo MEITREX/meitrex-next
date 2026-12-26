@@ -2,6 +2,7 @@ package de.unistuttgart.iste.meitrex.ai.tutor
 
 import de.unistuttgart.iste.meitrex.ai.AiFeatures
 import de.unistuttgart.iste.meitrex.ai.AiProperties
+import de.unistuttgart.iste.meitrex.ai.AiSettings
 import de.unistuttgart.iste.meitrex.ai.assist.ProactiveFeedbackStore
 import de.unistuttgart.iste.meitrex.ai.llm.Activity
 import de.unistuttgart.iste.meitrex.ai.llm.Limits
@@ -21,6 +22,7 @@ import de.unistuttgart.iste.meitrex.platform.error.InvalidInputException
 import de.unistuttgart.iste.meitrex.platform.error.LimitReachedException
 import de.unistuttgart.iste.meitrex.platform.error.MeitrexNotFoundException
 import de.unistuttgart.iste.meitrex.platform.security.requireAccessToCourse
+import de.unistuttgart.iste.meitrex.platform.settings.SettingsService
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
 import reactor.core.publisher.Flux
@@ -40,9 +42,11 @@ class TutorService(
     private val accessible: AccessibleSources,
     private val limits: Limits,
     private val feedback: ProactiveFeedbackStore,
+    private val links: LinkFilters,
     private val properties: AiProperties,
+    private val settings: SettingsService,
 ) {
-    private val slots = TurnSlots(properties.maxConcurrentTurns)
+    private val slots = TurnSlots { settings.get(AiSettings.CONCURRENT_ANSWERS) }
 
     fun chats(user: LoggedInUser, courseId: UUID?, first: Int, withTurns: Boolean): List<TutorChat> =
         views.chats(user, chats.chats(user.id, courseId, first.coerceIn(1, 100)), withTurns)
@@ -119,7 +123,8 @@ class TutorService(
         val cited = turn.citations.mapNotNull { it.source }.distinctBy { it.mediaRecordId to (it.pageNumber ?: it.startSeconds) }.map { source ->
             source.pageNumber?.let { DocumentSource(source.mediaRecordId, it - 1) } ?: VideoSource(source.mediaRecordId, source.startSeconds ?: 0.0)
         }
-        return LectureQuestionResponse(Citations.strip(answer), cited)
+        // again, because what stood on both sides of a citation is together now
+        return LectureQuestionResponse(links.clean(Citations.strip(answer)), cited)
     }
 
     @Scheduled(fixedDelayString = "PT30S")
@@ -145,7 +150,7 @@ class TutorService(
 
     /** [block] hands the release of the slot on to the turn it starts; if it fails, the slot is free again at once. */
     private fun <T> inSlot(user: LoggedInUser, courseId: UUID?, block: (release: () -> Unit) -> T): T {
-        val release = slots.take(user.id, courseId, PATIENCE) { throw alreadyRunning() }
+        val release = slots.take(user.id, courseId, properties.timeouts.place) { throw alreadyRunning() }
             ?: throw LimitReachedException("The tutor is very busy. Try again in a moment.", "AI_BUSY")
         try {
             return block(release)
@@ -158,8 +163,4 @@ class TutorService(
     private fun ownChat(user: LoggedInUser, id: UUID): Chat? = chats.chat(id)?.takeIf { it.userId == user.id && !it.legacy }
     private fun requireChat(user: LoggedInUser, id: UUID): Chat = ownChat(user, id) ?: throw MeitrexNotFoundException("Chat", id)
     private fun requireTurn(user: LoggedInUser, id: UUID): Turn = chats.turn(id)?.takeIf { it.userId == user.id } ?: throw MeitrexNotFoundException("Turn", id)
-
-    private companion object {
-        val PATIENCE: Duration = Duration.ofSeconds(10)
-    }
 }

@@ -172,9 +172,8 @@ class ProcessingController(
             tokenLimit = settings.get(AiSettings.TOTAL_TOKENS_PER_DAY).takeIf { it > 0 },
             topCourses = usage.topCourses(5).map { (id, used) ->
                 // null for a course that has been deleted since
-                AiCourseUse(id, runCatching { courses.courseById(id).title }.getOrNull(), used.toCount())
+                AiCourseUse(id, runCatching { courses.courseById(id).title }.getOrNull(), used.toCount(), settings.get(AiSettings.COURSE_TOKENS_PER_DAY, id).takeIf { it > 0 })
             },
-            courseTokenLimit = settings.get(AiSettings.COURSE_TOKENS_PER_DAY).takeIf { it > 0 },
         )
     }
 

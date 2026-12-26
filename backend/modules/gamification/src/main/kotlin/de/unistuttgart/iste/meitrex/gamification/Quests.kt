@@ -85,14 +85,15 @@ class QuestService(
         val byCourse = repository.findByUserIdAndCourseIdIn(userId, active.ids).filter { it.forDay == today }.associateBy { it.courseId }.toMutableMap()
         val missing = active.ids - byCourse.keys
         if (missing.isNotEmpty()) {
-            players.lock(userId)
-            missing.forEach { byCourse[it] = createUnlessDone(userId, it, today, active.adaptive) }
+            val player = players.lock(userId)
+            missing.forEach { byCourse[it] = createUnlessDone(player, it, today, active.adaptive) }
         }
         return byCourse.mapValues { it.value.toDto() }
     }
 
     /** Another request may have created the set before this one got the lock. */
-    private fun createUnlessDone(userId: UUID, courseId: UUID, today: LocalDate, adaptive: Boolean): QuestSetEntity {
+    private fun createUnlessDone(player: PlayerEntity, courseId: UUID, today: LocalDate, adaptive: Boolean): QuestSetEntity {
+        val userId = player.id
         val previous = repository.findByUserIdAndCourseIdIn(userId, listOf(courseId)).singleOrNull()
         if (previous?.forDay == today) return previous
         val multiplier = multiplierAfter(previous, today)
@@ -100,7 +101,7 @@ class QuestService(
             repository.delete(previous)
             repository.flush()
         }
-        val reward = (settings.get(QUEST_COINS) * multiplier).toInt()
+        val reward = if (players.earnsIn(player, courseId)) (settings.get(QUEST_COINS) * multiplier).toInt() else 0
         val set = QuestSetEntity(userId, courseId, today, multiplier)
         generator.generate(userId, courseId, settings.get(QUEST_COUNT, courseId), adaptive).forEachIndexed { index, draft ->
             set.quests += QuestEntity(set, index, draft.name, draft.description, draft.goal.type, draft.goal.required, draft.goal.targetId, reward)
@@ -127,9 +128,8 @@ class QuestService(
             if (quest.completedCount >= quest.requiredCount) {
                 quest.completedAt = OffsetDateTime.now()
                 // one activity may complete quests in several courses, then the best paid one counts
-                if (quest.goalType.perCourse || players.isFirst(player, "quest:${quest.goalType}:$today", courseId = null)) {
-                    players.addCoins(player, quest.rewardPoints)
-                }
+                val isPaid = quest.rewardPoints > 0 && (quest.goalType.perCourse || players.isFirst(player, "quest:${quest.goalType}:$today", courseId = null))
+                if (isPaid) players.addCoins(player, quest.rewardPoints)
             }
         }
     }

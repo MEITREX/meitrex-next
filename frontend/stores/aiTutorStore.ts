@@ -23,7 +23,8 @@ interface TutorState {
   rememberChat: (courseId: string | undefined, chat: OpenChat | null) => void;
   setDraft: (draft: string) => void;
   closeNotice: () => void;
-  showProactiveFeedback: (feedback: string) => void;
+  /** On a phone the chat would cover the page: there it waits to be opened. */
+  showProactiveFeedback: (feedback: string, open: boolean) => void;
 }
 
 export const useAITutorStore = create<TutorState>()(
@@ -46,8 +47,11 @@ export const useAITutorStore = create<TutorState>()(
         }),
       setDraft: (draft) => set({ draft }),
       closeNotice: () => set({ notice: null }),
-      showProactiveFeedback: (text) =>
-        set({ showChat: true, notice: { title: "Your result", text } }),
+      showProactiveFeedback: (text, open) =>
+        set(({ showChat }) => ({
+          showChat: showChat || open,
+          notice: { title: "Your result", text },
+        })),
     }),
     {
       name: "tutor-storage",

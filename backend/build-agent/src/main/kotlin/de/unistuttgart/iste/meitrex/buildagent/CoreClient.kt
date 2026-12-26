@@ -53,7 +53,7 @@ class CoreClient(private val properties: AgentProperties) {
         var share = 1.0
         while (bytes.size > BuildProtocol.MAX_RESULT_BYTES) {
             share = if (share > 0.01) share / 2 else 0.0
-            val maxLog = (MAX_LOG * share).toInt()
+            val maxLog = (properties.maxLogKb * 1024 * share).toInt()
             val maxMessage = (BuildProtocol.MAX_MESSAGE_LENGTH * share).toInt()
             val cut = result.copy(
                 phases = result.phases.map { it.copy(log = it.log.take(maxLog)) },

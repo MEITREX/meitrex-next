@@ -14,6 +14,7 @@ import de.unistuttgart.iste.meitrex.generated.dto.AssignmentType
 import de.unistuttgart.iste.meitrex.generated.dto.CourseMembership
 import de.unistuttgart.iste.meitrex.generated.dto.ProgrammingRepositoryKind
 import de.unistuttgart.iste.meitrex.generated.dto.UserRoleInCourse
+import de.unistuttgart.iste.meitrex.platform.settings.SettingsService
 import de.unistuttgart.iste.meitrex.programming.build.BuildQueue
 import de.unistuttgart.iste.meitrex.programming.git.GitStorage
 import de.unistuttgart.iste.meitrex.programming.persistence.ExerciseRepository
@@ -103,6 +104,9 @@ abstract class ProgrammingTest {
     @Autowired
     lateinit var jdbc: JdbcClient
 
+    @Autowired
+    lateinit var settings: SettingsService
+
     @LocalServerPort
     var port = 0
 
@@ -121,6 +125,7 @@ abstract class ProgrammingTest {
 
     @BeforeEach
     fun prepareOtherModules() {
+        settings.set(ProgrammingSettings.PUSHES_PER_MINUTE.key, 0, null) // tests are quicker than students
         val everybody = listOf(admin, tutor, student, otherStudent, stranger).associateBy { it.id }
         every { courses.courseIdOfChapter(chapter) } returns course
         every { courses.membershipsOfUser(any(), any()) } answers {
@@ -128,6 +133,8 @@ abstract class ProgrammingTest {
             if (available == true && firstArg() in withoutOpenCourse) emptyList()
             else everybody[firstArg()]?.courseMemberships.orEmpty().map { CourseMembership(firstArg(), it.courseId, it.role, mockk()) }
         }
+        every { courses.membershipsInCourse(course) } returns
+            (everybody.values - stranger).map { CourseMembership(it.id, course, it.courseMemberships.single().role, mockk()) }
         every { users.userInfos(any()) } answers { firstArg<List<UUID>>().map { null } }
         every { contents.createAssessment(course, any()) } answers { assessment(UUID.randomUUID()) }
         every { contents.contentsByIds(any()) } answers { firstArg<List<UUID>>().map(::assessment) }
@@ -140,7 +147,7 @@ abstract class ProgrammingTest {
     }
 
     private fun assessment(id: UUID) = AssignmentAssessment(
-        mockk(relaxed = true), id, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
+        mockk(relaxed = true), id, mockk(relaxed = true) { every { name } returns "Search" }, mockk(relaxed = true), mockk(relaxed = true),
         items.map { mockk(relaxed = true) { every { this@mockk.id } returns it } }, true, false,
     )
 
@@ -154,8 +161,8 @@ abstract class ProgrammingTest {
     ).execute().path("createProgrammingAssessment.id").entity(UUID::class.java).get()
 
     /** An exercise whose solution passed the given tests, so that students can start. */
-    fun readyExercise(vararg tests: String = arrayOf("a", "b", "c", "d"), extra: String = ""): UUID = createExercise(extra = extra).also {
-        finishBuild(passed = tests.toList()) // solution
+    fun readyExercise(vararg tests: String = arrayOf("a", "b", "c", "d"), extra: String = "", hidden: List<String> = emptyList()): UUID = createExercise(extra = extra).also {
+        finishBuild(passed = tests.toList(), hidden = hidden) // solution
         finishBuild(failed = tests.toList()) // template
     }
 
@@ -191,6 +198,19 @@ abstract class ProgrammingTest {
         return "http://${token?.let { "git:$it@" }.orEmpty()}localhost:$port/git/$key/${entity.slug}.git"
     }
 
+    fun requestBuild(repository: UUID, user: LoggedInUser): GraphQlTester.Response =
+        api.asUser(user).document("""mutation { requestProgrammingBuild(repositoryId: "$repository") { id } }""").execute()
+
+    /** A push that was accepted but not recorded, as if the database had failed at that moment. */
+    fun pushUnrecorded(repository: UUID, user: LoggedInUser = student) {
+        val before = repositories.findById(repository).get().headSha
+        val git = Git.clone(url(repository, token(repository, user)))
+        git.commit("src/unrecorded" to "1")
+        check(git.push().exitCode == 0)
+        jdbc.sql("delete from programming.submission where repository_id = :id").param("id", repository).update()
+        jdbc.sql("update programming.repository set head_sha = :sha where id = :id").param("sha", before).param("id", repository).update()
+    }
+
     /** Plays the agent for the next job in the queue. */
     fun finishBuild(
         passed: List<String> = emptyList(),
@@ -198,11 +218,12 @@ abstract class ProgrammingTest {
         outcome: BuildProtocol.Outcome = BuildProtocol.Outcome.SUCCEEDED,
         phases: List<BuildProtocol.PhaseResult> = listOf(BuildProtocol.PhaseResult("compile", 0, 1, "fine"), BuildProtocol.PhaseResult("test", 1, 1, "secret assertion")),
         truncated: Boolean = false,
+        hidden: List<String> = emptyList(),
     ): BuildProtocol.Job {
         val job = queue.claim("test")!!
         val tests = passed.map { BuildProtocol.Test(it, BuildProtocol.TestOutcome.PASSED, null, 1) } +
             failed.map { BuildProtocol.Test(it, BuildProtocol.TestOutcome.FAILED, "$it is wrong", 1) }
-        queue.finish(job.jobId, job.leaseToken, BuildProtocol.Result(outcome, phases, tests, truncated))
+        queue.finish(job.jobId, job.leaseToken, BuildProtocol.Result(outcome, phases, tests, truncated, hiddenTests = hidden))
         return job
     }
 

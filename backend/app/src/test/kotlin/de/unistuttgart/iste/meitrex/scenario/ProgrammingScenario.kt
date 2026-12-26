@@ -24,7 +24,7 @@ class ProgrammingScenario {
         repeat(2) { agent.build(exercise, passed = 5) } // solution and template
         val repository = student.run("mutation(\$id: UUID!) { startProgrammingExercise(assessmentId: \$id) { repository { id } } }", "id" to exercise)
             .uuid("/startProgrammingExercise/repository/id")
-        student.run("mutation(\$id: UUID!) { requestProgrammingBuild(repositoryId: \$id) { id } }", "id" to repository)
+        student.push(app, repository)
         agent.build(exercise, passed = 3)
 
         fun credits(total: Any) = lecturer.send(

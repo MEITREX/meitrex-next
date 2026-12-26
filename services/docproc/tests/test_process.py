@@ -139,6 +139,9 @@ def test_a_worker_writes_nothing(tmp_path: Path) -> None:
         "fcntl.fcntl(0, 10, 9)",
         "fcntl.ioctl(0, 0x8901, target.to_bytes(4, sys.byteorder))",
         "resource.prlimit(target, resource.RLIMIT_CPU, (0, 0))",
+        "os.setpriority(os.PRIO_PROCESS, target, 19)",
+        "os.sched_setaffinity(target, {0})",
+        "os.sched_setscheduler(target, os.SCHED_IDLE, os.sched_param(0))",
         "print(open(f'/proc/{target}/environ').read())",
         "open(f'/proc/{target}/mem', 'r+b')",
     ],
@@ -158,6 +161,11 @@ def test_other_processes_are_out_of_reach(tmp_path: Path, attempt: str) -> None:
     finally:
         target.kill()
         target.wait()
+
+
+def test_no_semaphores_that_stay(tmp_path: Path) -> None:
+    ran = python("import ctypes; print(ctypes.CDLL(None).semget(0, 1, 0o600))", tmp_path)
+    assert ran.stdout.strip() == "-1"
 
 
 def running(marker: str) -> list[str]:

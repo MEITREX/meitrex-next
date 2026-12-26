@@ -59,6 +59,11 @@ input InputResult {
   courseId: UUID!
   status: Status!
   results: [InputTaskResult!]!
+  """
+  The uploaded files the grader has seen. If the student has changed them since, the result is not published
+  (code FILES_CHANGED). Without it, whatever is there now is graded.
+  """
+  fileIds: [UUID!]
 }
 
 input InputTaskResult {

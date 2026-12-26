@@ -1,6 +1,7 @@
 import { WebStorageStateStore } from "oidc-client-ts";
 import { SessionManager } from "./SessionManager";
 import { getConfig, getOidcRedirectUrl } from "./config";
+import { rememberSignOut } from "./tab";
 
 let manager: SessionManager | undefined;
 
@@ -20,8 +21,12 @@ export function getSessionManager() {
 
 const signOuts = new BroadcastChannel("meitrex-sign-out");
 
-/** Tells the other tabs of this browser that the user signs out. */
-export function announceSignOut() {
+/**
+ * Tells the other tabs of this browser that the user signs out, also those that
+ * are opened again later. `session` is the one at the sign-in server.
+ */
+export function announceSignOut(session: string | null | undefined) {
+  rememberSignOut(session);
   signOuts.postMessage(null);
 }
 

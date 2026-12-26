@@ -219,7 +219,8 @@ class AssistTest(@Autowired val events: DomainEvents, @Autowired val ai: AiApi, 
 
     @Test
     fun `everything a student causes counts towards the token limit`() {
-        settings.set(AiSettings.TOKENS_PER_DAY.key, 1, null)
+        settings.set(AiSettings.TOKENS_PER_DAY.key, 20_000, null)
+        use(19_999, userId = student.id)
         assertThat(ai.complete(AiTask("greeting", "x", "y", userId = student.id))).isNotNull()
         openAi.requests.clear()
         assertThat(ai.complete(AiTask("greeting", "x", "y", userId = student.id))).isNull()
@@ -270,6 +271,32 @@ class AssistTest(@Autowired val events: DomainEvents, @Autowired val ai: AiApi, 
         repeat(2) { assertThat(ai.complete(task)).isEqualTo("""{"points":1}""") }
         assertThat(openAi.chatRequests().map { it.schemaName to it.body.has("temperature") })
             .containsExactly("uml-feedback" to true, "uml-feedback" to false, "uml-feedback" to false)
+    }
+
+    @Test
+    fun `a role may think less, unless its model refuses that`() {
+        fun efforts() = openAi.chatRequests().map { it.body.path("reasoning_effort").asString("") to it.body.has("temperature") }
+        ai.complete(AiTask("greeting", "x", "y"))
+        ai.complete(AiTask("uml-feedback", "Rate this.", "a diagram", points)) // the chat model decides itself
+        assertThat(efforts()).containsExactly("none" to false, "" to true)
+
+        openAi.requests.clear()
+        settings.set("ai.model.utility", "no-reasoning", null)
+        openAi.acceptsReasoning = false
+        repeat(2) { assertThat(ai.complete(AiTask("greeting", "x", "y"))).isNotNull() }
+        assertThat(efforts().map { it.first }).containsExactly("none", "", "")
+    }
+
+    @Test
+    fun `a stream that begins with an error is asked for again`() {
+        openAi.respond = { Reply.Text("Hello") }
+        openAi.script += Reply.ErrorInStream()
+        assertThat(ai.complete(AiTask("greeting", "x", "y"))).isEqualTo("Hello")
+        assertThat(openAi.chatRequests()).hasSize(2)
+        openAi.requests.clear()
+        openAi.script += Reply.Broken("Hel") // something has arrived: this may have cost money
+        assertThat(ai.complete(AiTask("greeting", "x", "y"))).isNull()
+        assertThat(openAi.chatRequests()).hasSize(1)
     }
 
     @Test

@@ -24,8 +24,11 @@ enum class ForumActivity { THREAD, QUESTION, ANSWER, INFO, ANSWER_ACCEPTED }
 
 enum class TutorCategory { SYSTEM, LECTURE, UNRECOGNIZABLE, OTHER, ERROR, CODE_FEEDBACK }
 
-/** The part of the application a notification comes from. */
-enum class ServerSource { COURSE, CHAPTER, CONTENT, MEDIA, GAMIFICATION, REWARD, SKILL, FLASHCARD, QUIZ, TUTOR, PROGRAMMING }
+/**
+ * What a notification is about, or the part of the application it comes from. The last three are for single people: only those
+ * who can open the course now get them, and each has its own switch in the settings of a user.
+ */
+enum class ServerSource { COURSE, CHAPTER, CONTENT, MEDIA, GAMIFICATION, REWARD, SKILL, FLASHCARD, QUIZ, TUTOR, PROGRAMMING, MENTION, REPLY, GRADE }
 
 // --- user ---
 
@@ -223,4 +226,22 @@ data class NotificationEvent(
     val timestamp: OffsetDateTime = OffsetDateTime.now(),
     /** Same on every delivery of this event, so that a listener can recognise a repetition. */
     val eventId: UUID = UUID.randomUUID(),
+    /** The post or content it is about. When that goes, [NotificationsWithdrawnEvent] takes the notification away. */
+    val objectId: UUID? = null,
+    /** Unread ones with the same key and source are shown as one, with the title of the newest and the link of the oldest. */
+    val mergeKey: UUID? = null,
+    /** The title if several are shown as one; "#" stands for their number. */
+    val mergedTitle: String? = null,
+    /** Sent instead to those of its users who do not get this one, because they or an administrator have switched it off. */
+    val otherwise: NotificationEvent? = null,
+) : DomainEvent
+
+/**
+ * What the notifications about [objectIds] say is not true any more, so they disappear, read or not: for [userIds], or for
+ * everybody if it is null. Also those that were published before this and arrive later.
+ */
+data class NotificationsWithdrawnEvent(
+    val objectIds: List<UUID>,
+    val userIds: List<UUID>? = null,
+    val timestamp: OffsetDateTime = OffsetDateTime.now(),
 ) : DomainEvent

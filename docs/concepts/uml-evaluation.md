@@ -38,8 +38,11 @@ The exercise is passed with the required share of the points. Then it counts as 
 If the lecturer does not allow showing the solution, the feedback may only give hints. The server checks this. Feedback is replaced by a neutral
 sentence if it
 
-- names a class, attribute, method or enumeration entry of the reference solution that is neither in the task nor in the student's diagram, or
+- names a class, attribute, method or enumeration entry of the reference solution that is neither in the task nor in the student's diagram,
+- names something the grading rules put in quotes or write like `InvoiceItem`, or
 - copies six or more words in a row from the reference solution or the grading rules.
+
+Ordinary words such as "add" or "size" count only when they are written as a name, for example `add()` or "the attribute size".
 
 The points stay. Tutors see the original text and the reason. A paraphrase is not noticed. If students may see the solution, only the grading
 rules are checked.

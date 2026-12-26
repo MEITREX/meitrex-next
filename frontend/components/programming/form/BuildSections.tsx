@@ -62,6 +62,15 @@ export function BuildSections({
           sx={monospace}
         />
         <TextField
+          className={FIELD}
+          label="Directory with hidden tests"
+          value={build.hiddenTests}
+          placeholder="tests/hidden"
+          helperText="Builds of students get this directory of the tests repository only after the due date, so their code can't read it before"
+          onChange={(event) => set({ hiddenTests: event.target.value })}
+          sx={monospace}
+        />
+        <TextField
           select
           className={FIELD}
           label="Internet access of builds"

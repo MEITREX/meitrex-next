@@ -5,6 +5,7 @@ import de.unistuttgart.iste.meitrex.ai.AiProperties
 import de.unistuttgart.iste.meitrex.ai.AiSettings
 import de.unistuttgart.iste.meitrex.ai.llm.ModelRole
 import de.unistuttgart.iste.meitrex.ai.llm.Models
+import de.unistuttgart.iste.meitrex.ai.llm.Usage
 import de.unistuttgart.iste.meitrex.ai.search.Embeddings
 import de.unistuttgart.iste.meitrex.ai.toSqlArray
 import de.unistuttgart.iste.meitrex.ai.toSqlTextArray
@@ -28,6 +29,7 @@ class Maintenance(
     private val files: AiFiles,
     private val docproc: DocprocClient,
     private val settings: SettingsService,
+    private val usage: Usage,
     private val properties: AiProperties,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
@@ -62,6 +64,11 @@ class Maintenance(
         if (properties.background) deleteFiles()
     }
 
+    @Scheduled(fixedDelayString = "PT1H", initialDelayString = "PT2M")
+    fun forgetUsersRegularly() {
+        if (properties.background) usage.forgetUsers()
+    }
+
     /** Files that could not be deleted stay in the list for the next time. */
     fun deleteFiles() {
         do {
@@ -79,16 +86,22 @@ class Maintenance(
     @Scheduled(cron = "0 20 3 * * *")
     fun cleanUp() {
         if (!properties.background) return
-        val days = settings.get(AiSettings.RETENTION_DAYS)
-        if (days > 0) jdbc.sql("delete from ai.chat where updated_at < now() - :days * interval '1 day'").param("days", days).update()
-        jdbc.sql("delete from ai.proactive_feedback where created_at < now() - interval '180 days'").update()
-        // a document that failed shows its error until it is processed again; nobody asks for a feedback that failed
-        jdbc.sql("delete from ai.job where (state = 'DONE' or state = 'FAILED' and kind = 'PROACTIVE_FEEDBACK') and finished_at < now() - interval '7 days'").update()
-        jdbc.sql("delete from ai.activity where at < now() - interval '2 days'").update()
+        deleteExpired()
         courses.refresh(jdbc.sql("select id from ai.source where kind = 'MEDIA_RECORD'").query(UUID::class.java).list().filterNotNull())
         embeddings.deleteWithoutConsent()
         deleteUnusedCode()
-        jdbc.sql("delete from ai.usage where at < now() - interval '90 days'").update()
+    }
+
+    fun deleteExpired() {
+        val days = settings.get(AiSettings.RETENTION_DAYS)
+        if (days > 0) {
+            jdbc.sql("delete from ai.chat where updated_at < now() - :days * interval '1 day'").param("days", days).update()
+            jdbc.sql("delete from ai.proactive_feedback where created_at < now() - :days * interval '1 day'").param("days", days).update()
+        }
+        // a document that failed shows its error until it is processed again; nobody asks for a feedback that failed
+        jdbc.sql("delete from ai.job where (state = 'DONE' or state = 'FAILED' and kind = 'PROACTIVE_FEEDBACK') and finished_at < now() - interval '7 days'").update()
+        // numbers without persons; the limits only need one day
+        jdbc.sql("delete from ai.usage where at < now() - :days * interval '1 day'").param("days", settings.get(AiSettings.USAGE_RETENTION_DAYS)).update()
     }
 
     /** Of courses in which the tutor may no longer read it. */

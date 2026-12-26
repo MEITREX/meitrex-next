@@ -1,14 +1,8 @@
 package de.unistuttgart.iste.meitrex.scenario
 
-import graphql.schema.GraphQLEnumType
 import graphql.schema.GraphQLFieldDefinition
 import graphql.schema.GraphQLFieldsContainer
-import graphql.schema.GraphQLInputObjectType
-import graphql.schema.GraphQLList
-import graphql.schema.GraphQLNonNull
 import graphql.schema.GraphQLObjectType
-import graphql.schema.GraphQLScalarType
-import graphql.schema.GraphQLType
 import graphql.schema.GraphQLTypeUtil
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.SoftAssertions
@@ -37,9 +31,14 @@ class AccessScenario {
     /** Is a tutor too, but of another course. */
     private val outsider = app.signIn("outsider")
     private val tutor = app.signIn("tutor")
+
+    /** Administrates another course, and only that. */
+    private val rival = app.signIn("rival", "course-creator")
+    private val stranger = app.signIn("stranger")
     private val newcomers = List(2) { SignIn.person("newcomer") }
 
     private lateinit var course: UUID
+    private lateinit var rivalCourse: UUID
     private lateinit var chapter: UUID
     private lateinit var section: UUID
     private lateinit var stage: UUID
@@ -98,8 +97,8 @@ class AccessScenario {
 
         student.join(course)
         lecturer.makeTutor(tutor, course)
-        val colleague = app.signIn("colleague", "course-creator")
-        colleague.makeTutor(outsider, colleague.createCourse("Elsewhere"))
+        rivalCourse = rival.createCourse("Elsewhere")
+        rival.makeTutor(outsider, rivalCourse)
         umlSolution = student.run("""mutation { mutateUmlExercise(assessmentId: "$uml") { createUmlSolution(studentId: "${student.id}", createFromPrevious: false) { id } } }""")
             .uuid("/mutateUmlExercise/createUmlSolution/id")
         app.jdbc.update("insert into ai.chat (id, user_id, title) values (?, ?, 'Mine')", chat, lecturer.id)
@@ -110,6 +109,9 @@ class AccessScenario {
         val question = lecturer.run("""mutation { createQuestionThread(thread: {forumId: "$forum", title: "Why?", question: {content: "Why?"}}) { id question { id } } }""")
         thread = question.uuid("/createQuestionThread/id")
         post = question.uuid("/createQuestionThread/question/id")
+        lecturer.run("""mutation { updateCourse(input: {id: "$course", title: "Everything", description: "All of it", startDate: "$PAST", endDate: "$SOON",
+            published: true, startYear: 2026, yearDivision: FIRST_SEMESTER}) { id } }""")
+        lecturer.run("""mutation { setNickname(nickname: "Prof ${lecturer.id.toString().take(8)}") { id } }""")
         app.settle()
     }
 
@@ -222,22 +224,6 @@ class AccessScenario {
     private fun groups() = schema.mutationType!!.fieldDefinitions.filter { GraphQLTypeUtil.simplePrint(it.type).removeSuffix("!").endsWith("Mutation") }
     private fun fieldsOf(group: GraphQLFieldDefinition) = (GraphQLTypeUtil.unwrapAll(group.type) as GraphQLObjectType).fieldDefinitions
 
-    /** The shortest value that the schema accepts. */
-    private fun madeUp(type: GraphQLType): String = when (type) {
-        is GraphQLNonNull -> madeUp(type.wrappedType)
-        is GraphQLList -> madeUp(type.wrappedType).let { "[$it, $it]" }
-        is GraphQLEnumType -> type.values.first().name
-        is GraphQLInputObjectType -> type.fieldDefinitions.filter { it.type is GraphQLNonNull && !it.hasSetDefaultValue() }
-            .joinToString(prefix = "{", postfix = "}") { "${it.name}: ${madeUp(it.type)}" }
-        else -> when ((type as GraphQLScalarType).name) {
-            "UUID" -> "\"${UUID.randomUUID()}\""
-            "Int", "Float" -> "1"
-            "Boolean" -> "true"
-            "DateTime" -> "\"$SOON\""
-            else -> "\"x\""
-        }
-    }
-
     /** Operations for all members of the course. */
     private fun forMembers() = listOf(
         """{ contentsByCourseIds(courseIds: ["$course"]) { id } }""",
@@ -334,6 +320,29 @@ class AccessScenario {
         """{ mediaRecordsForUsers(userIds: ["${lecturer.id}"]) { id } }""",
     )
 
+    /** Changes of the rival's own course that name something of the other one. */
+    private fun ownWithPartsOfOthers(): List<String> {
+        val ownChapter = rival.createChapter(rivalCourse, 1)
+        val ownSection = rival.createSection(ownChapter, "Mine")
+        val ownRecord = rival.uploadPdf("mine.pdf")
+        val ownMedia = rival.createMediaContent(ownChapter, "Mine", listOf(ownRecord))
+        val ownStage = rival.createStage(ownSection, listOf(ownMedia))
+        val ownForum = rival.run("""{ forumByCourseId(id: "$rivalCourse") { id } }""").uuid("/forumByCourseId/id")
+        val ownCards = rival.createFlashcards(ownChapter, "Mine", cards = 1)
+        return listOf(
+            """mutation { setLinkedMediaRecordsForContent(contentId: "$ownMedia", mediaRecordIds: ["$record"]) { id } }""",
+            """mutation { setMediaRecordsForCourse(courseId: "$rivalCourse", mediaRecordIds: ["$record"]) { id } }""",
+            """mutation { updateMediaRecord(input: {id: "$ownRecord", name: "mine.pdf", type: DOCUMENT, contentIds: ["$media"]}) { id } }""",
+            """mutation { mutateSection(sectionId: "$ownSection") { updateStage(input: {id: "$stage", requiredContents: [], optionalContents: []}) { id } } }""",
+            """mutation { mutateSection(sectionId: "$ownSection") { updateStage(input: {id: "$ownStage", requiredContents: ["$media"], optionalContents: []}) { id } } }""",
+            """mutation { mutateSection(sectionId: "$ownSection") { deleteStage(id: "$stage") } }""",
+            """mutation { updateSectionOrder(chapterId: "$ownChapter", sectionIds: ["$ownSection", "$section"]) { id } }""",
+            """mutation { mutateFlashcardSet(assessmentId: "$ownCards") { deleteFlashcard(id: "$card") } }""",
+            """mutation { createInfoThread(thread: {forumId: "$ownForum", title: "T", info: {content: "C"}, threadContentReference: {contentId: "$media"}}) { id } }""",
+            """mutation { mutateContent(contentId: "$ownMedia") { updateMediaContent(input: {metadata: {name: "Mine", suggestedDate: "$SOON", rewardPoints: 1, chapterId: "$chapter"}}) { id } } }""",
+        )
+    }
+
     /** What belongs to the student: not even the lecturer may do it for them. */
     private fun ofTheStudent() = listOf(
         """mutation { createSolutionFile(name: "mine.pdf", solutionId: "$solution", assessmentId: "$submission", fileSize: 10) { id } }""",
@@ -365,13 +374,16 @@ class AccessScenario {
     fun `nobody gets what is not theirs`() {
         val before = lecturer.everything()
         SoftAssertions.assertSoftly { softly ->
-            fun Client.isRefused(documents: List<String>) = documents.forEach { document ->
+            fun Client.isRefused(documents: List<String>, orInvalid: Boolean = false) = documents.forEach { document ->
                 val answer = send(document)
-                softly.assertThat(isRefusal(document, answer)).describedAs("${person.userName}: $document -> $answer").isTrue()
+                val isRefused = isRefusal(document, answer) || orInvalid && answer.exception() == "InvalidInputException"
+                softly.assertThat(isRefused).describedAs("${person.userName}: $document -> $answer").isTrue()
             }
             student.isRefused(forLecturers() + groupedChanges() + ofTheLecturerOrForTutors() + ofTheLecturer() + forTheInstallation())
             outsider.isRefused(forLecturers() + groupedChanges() + forMembers() + ofTheLecturerOrForTutors() + ofTheLecturer() + ofTheStudent() + forTheInstallation())
             tutor.isRefused(forAdministrators() + groupedChanges() + ofTheLecturer() + ofTheStudent() + forTheInstallation())
+            rival.isRefused(forLecturers() + groupedChanges() + forMembers() + ofTheLecturerOrForTutors() + ofTheLecturer() + ofTheStudent() + forTheInstallation().drop(2))
+            rival.isRefused(ownWithPartsOfOthers(), orInvalid = true)
             lecturer.isRefused(ofTheStudent() + forTheInstallation().drop(2))
         }
         app.settle()
@@ -423,7 +435,7 @@ class AccessScenario {
         }
         lecturer.subscribe(ofExercise).use { all ->
             lecturer.subscribe(ofParticipation).use { one ->
-                lecturer.run("""mutation { requestProgrammingBuild(repositoryId: "${started.uuid("/startProgrammingExercise/repository/id")}") { id } }""")
+                lecturer.push(app, started.uuid("/startProgrammingExercise/repository/id"))
                 assertThat(all.next().text("/programmingExerciseBuildStatus/state")).isEqualTo("QUEUED")
                 assertThat(one.next().text("/programmingBuildStatus/state")).isEqualTo("QUEUED")
             }
@@ -447,6 +459,35 @@ class AccessScenario {
         assertThat(schema.subscriptionType!!.fieldDefinitions.map { it.name }).describedAs("subscriptions tried here and above").containsExactlyInAnyOrder(
             "notificationAdded", "proactiveFeedbackAdded", "tutorTurn", "programmingBuildStatus", "programmingExerciseBuildStatus",
         )
+    }
+
+    /**
+     * Every field that somebody who is in no course gets for the ids of a course and its members, and those that stay empty
+     * beside them. A new field fails this test until it is listed, which is the moment to ask whether everybody may see it.
+     */
+    @Test
+    fun `strangers see the catalogue and public profiles only`() {
+        val ids = listOf(
+            course, chapter, section, stage, record, media, quiz, question, cards, card, submission, task, exerciseFile, solution, solutionFile, assignment,
+            uml, umlSolution, programming, repository, participation, chat, turn, forum, thread, post, lecturer.id, student.id,
+        ).map(UUID::toString)
+        val seen = FieldSweep(schema, stranger, ids).run()
+        assertThat(seen.map { (query, fields) -> "$query: ${fields.joinToString(" ")}" }).containsExactlyInAnyOrderElementsOf(STRANGERS_SEE)
+        val hidden = seen.values.flatten().groupBy({ it.substringBefore('.') }, { it.substringAfter('.') }).mapNotNull { (type, fields) ->
+            val others = schema.getObjectType(type)!!.fieldDefinitions.map { it.name } - fields.toSet()
+            if (others.isEmpty()) null else "$type: ${others.sorted().joinToString(" ")}"
+        }
+        assertThat(hidden).containsExactlyInAnyOrderElementsOf(STRANGERS_MISS)
+
+        val unpublished = lecturer.run(
+            """mutation { createCourse(input: {title: "Secret", description: "", startDate: "$PAST", endDate: "$SOON", published: false}) { id } }""",
+        ).uuid("/createCourse/id")
+        assertThat(FieldSweep(schema, stranger, listOf("$unpublished"), onlyWithId = true).run().keys).containsOnly("equippedItems", "inventoriesForUsers")
+
+        // to administrate another course changes nothing
+        val seenByRival = FieldSweep(schema, rival, ids, onlyWithId = true).run()
+        assertThat(seenByRival).allSatisfy { query, fields -> assertThat(seen[query]).describedAs(query).containsAll(fields) }
+        assertThat(seenByRival).containsKey("coursesByIds")
     }
 
     @Test
@@ -494,6 +535,44 @@ class AccessScenario {
         val ACCESS_EXCEPTIONS = setOf(
             "NoAccessToCourseException", "MissingGlobalPermissionsException", "NoAccessToMediaRecordException", "ForumPermissionException",
             "MeitrexNotFoundException",
+        )
+
+        private const val CATALOGUE = "Course.dailyQuests Course.description Course.endDate Course.id Course.published Course.startDate Course.startYear " +
+            "Course.title Course.yearDivision"
+        private const val PAGE = "CoursePayload.elements CoursePayload.pagination PaginationInfo.hasNext PaginationInfo.page PaginationInfo.size " +
+            "PaginationInfo.totalElements PaginationInfo.totalPages"
+
+        /** An empty set of quests, made for those who are not in the course. */
+        private const val NO_QUESTS = "QuestSet.forDay QuestSet.id QuestSet.rewardMultiplier"
+
+        val STRANGERS_SEE = listOf(
+            "courses: $CATALOGUE $PAGE $NO_QUESTS",
+            "coursesByIds: $CATALOGUE $NO_QUESTS",
+            "findPublicUserInfos: PublicUserInfo.id PublicUserInfo.nickname PublicUserInfo.userName",
+            // nothing but the id that was asked for, and no points
+            "equippedItems: EquippedItems.userId",
+            "inventoriesForUsers: Inventory.unspentPoints Inventory.userId",
+            // their own
+            "currentUserInfo: UserInfo.firstName UserInfo.id UserInfo.lastName UserInfo.notificationUnreadCount UserInfo.userName",
+            "currentUserWidgetSettings: WidgetSettings.numberOfRecommendations WidgetSettings.recommendationRefreshInterval",
+            "findUserSettings: Notification.gamification Notification.grade Notification.lecture Notification.mention Notification.reply " +
+                "Settings.gamification Settings.notification",
+            "inventoryForUser: Inventory.items Inventory.unspentPoints Inventory.userId UserItem.equipped UserItem.id UserItem.itemId UserItem.unlocked",
+            // the same for everybody
+            "programmingLanguageTemplates: BuildPhase.name BuildPhase.resultPaths BuildPhase.script BuildPhase.studentLog BuildPhase.studentMessage " +
+                "ProgrammingLanguageTemplate.defaultImage ProgrammingLanguageTemplate.defaultPhases ProgrammingLanguageTemplate.id " +
+                "ProgrammingLanguageTemplate.name",
+            "publicSettings: PublicSetting.key PublicSetting.value",
+        )
+
+        /** Refused, or empty because the stranger has nothing of the kind. */
+        val STRANGERS_MISS = listOf(
+            "Course: chapters mediaRecords memberships numberOfCourseMemberships rewardScores scoreboard skills suggestions userProgress " +
+                "widgetRecommendations",
+            "QuestSet: name quests",
+            "UserInfo: availableCourseMemberships courseMemberships mediaRecords nickname notifications realmRoles unavailableCourseMemberships",
+            "EquippedItems: profilePictureFrameId profilePictureId themeId tutorId",
+            "UserItem: uniqueDescription unlockedTime",
         )
 
         /** Concerns only the current user, or is meant for everybody who has signed in. */

@@ -10,15 +10,13 @@ import de.unistuttgart.iste.meitrex.platform.event.DomainEvents
 import de.unistuttgart.iste.meitrex.platform.persistence.getOrThrow
 import de.unistuttgart.iste.meitrex.platform.security.requireAccessToCourse
 import de.unistuttgart.iste.meitrex.platform.settings.SettingsService
+import de.unistuttgart.iste.meitrex.platform.settings.isReached
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.OffsetDateTime
 import java.util.UUID
 
 private const val INITIAL_INTERVAL = 1
-
-/** Nobody learns a set more often on a day. Further rounds are not reported, so that a script cannot fill the database. */
-const val MAX_REPORTED_ROUNDS_PER_DAY = 100
 
 /** Spaced repetition: the interval of a card doubles with every success and halves with every failure, in whole days. */
 fun nextInterval(current: Int, successful: Boolean, maximum: Int): Int =
@@ -65,14 +63,15 @@ class LearningService(
             settings.get(MAXIMUM_INTERVAL, set.courseId),
         )
         val before = known[flashcardId]
-        val wasDue = if (before?.round == current.round) before.wasDue else before == null || !before.nextLearn.isAfter(now)
+        // a round can last for weeks: a card practised early in it may become due before the round ends
+        val wasDue = before == null || !before.nextLearn.isAfter(now) || before.round == current.round && before.wasDue
         val learned = progress.save(
             FlashcardProgressEntity(CardAndUser(flashcardId, user.id), now, successful, interval, now.plusDays(interval.toLong()), current.round, wasDue),
         )
 
         val round = set.flashcards.mapNotNull { if (it.id == flashcardId) learned else known[it.id] }.filter { it.round == current.round }
         val correctness = round.count { it.lastSuccessful }.toDouble() / round.size
-        if (round.size == set.flashcards.size && current.finishRound(now.toLocalDate()) <= MAX_REPORTED_ROUNDS_PER_DAY) {
+        if (round.size == set.flashcards.size && !settings.isReached(ROUNDS_PER_DAY, current.finishRound(now.toLocalDate()) - 1L)) {
             events.publish(
                 ContentProgressedEvent(
                     userId = user.id,

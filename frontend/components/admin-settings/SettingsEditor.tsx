@@ -43,9 +43,11 @@ export function SettingsEditor({ courseId }: { courseId?: string }) {
             globalOffWins
             minimum
             maximum
+            zeroMeansNoLimit
             maxLength
             overridableInCourse
             overriddenInCourse
+            courseValueBySuperUserOnly
             pinnedByDeployment
           }
           publicSettings(courseId: $courseId) {

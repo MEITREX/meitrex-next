@@ -2,6 +2,7 @@ package de.unistuttgart.iste.meitrex.platform.settings
 
 import de.unistuttgart.iste.meitrex.generated.dto.SettingType
 import de.unistuttgart.iste.meitrex.platform.error.InvalidInputException
+import java.util.UUID
 import kotlin.enums.EnumEntries
 
 /**
@@ -20,6 +21,9 @@ sealed class Setting<T : Any>(
     val public: Boolean,
 ) {
     val category: String get() = key.substringBefore('.')
+
+    /** Only super users may set another value for a course, because it costs something. Its administrators see the value. */
+    open val courseValueBySuperUserOnly: Boolean get() = false
     open val options: List<String> get() = emptyList()
 
     /** Turns a JSON-like value (Boolean, Number, String, List) into [T], or throws [InvalidInputException]. */
@@ -50,10 +54,17 @@ class IntSetting(
     val range: IntRange = 0..Int.MAX_VALUE,
     overridableInCourse: Boolean = false,
     public: Boolean = false,
-) : Setting<Int>(key, label, description, default, SettingType.INTEGER, overridableInCourse, public) {
+    /** For limits: 0 is allowed besides [range] and switches the limit off, see [isReached]. */
+    val zeroMeansNoLimit: Boolean = false,
+    override val courseValueBySuperUserOnly: Boolean = false,
+) : Setting<Int>(key, label, description, default, SettingType.INTEGER, overridableInCourse || courseValueBySuperUserOnly, public) {
     override fun read(raw: Any?) = raw?.toString()?.toBigDecimalOrNull()?.let { runCatching { it.intValueExact() }.getOrNull() }
-        ?.takeIf { it in range } ?: invalid(raw)
+        ?.takeIf { it in range || zeroMeansNoLimit && it == 0 } ?: invalid(raw)
 }
+
+/** Whether the limit leaves no room for one more. */
+fun SettingsService.isReached(limit: IntSetting, used: Long, courseId: UUID? = null): Boolean =
+    get(limit, courseId).let { used >= it && !(limit.zeroMeansNoLimit && it == 0) }
 
 class DecimalSetting(
     key: String,
@@ -118,7 +129,7 @@ class MultiChoiceSetting<E : Enum<E>>(
 /** A value for `publicSettings` that is worked out from several settings or from the deployment, such as "the tutor is available". */
 interface ComputedPublicSetting {
     val key: String
-    fun value(courseId: java.util.UUID?): Any
+    fun value(courseId: UUID?): Any
 }
 
 /** A bean of this type adds the settings of a module. */

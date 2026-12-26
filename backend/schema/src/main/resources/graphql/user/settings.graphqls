@@ -7,11 +7,23 @@ enum Gamification {
 input NotificationInput {
   gamification: Boolean
   lecture: Boolean
+  """Somebody mentioned the user in a forum."""
+  mention: Boolean
+  """Answers to posts of the user in a forum, and own answers that were accepted."""
+  reply: Boolean
+  """A grade was published or changed."""
+  grade: Boolean
 }
 
 type Notification {
   gamification: Boolean
   lecture: Boolean
+  """Somebody mentioned the user in a forum."""
+  mention: Boolean
+  """Answers to posts of the user in a forum, and own answers that were accepted."""
+  reply: Boolean
+  """A grade was published or changed."""
+  grade: Boolean
 }
 
 input SettingsInput {

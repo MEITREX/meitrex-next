@@ -162,6 +162,8 @@ class IngestionTest(@Autowired val events: DomainEvents, @Autowired val sources:
         assertThat(docproc.requests).hasSize(6)
         assertThat(retry()).isEqualTo("RETRY_LIMIT_REACHED")
         assertThat(jobState(openRecord.id)).isEqualTo("FAILED")
+        settings.set(AiSettings.RETRIES_PER_DAY.key, 6, null)
+        assertThat(retry()).isNull()
     }
 
     @Test
@@ -190,8 +192,8 @@ class IngestionTest(@Autowired val events: DomainEvents, @Autowired val sources:
 
     @Test
     fun `waits when the tokens of the installation are used up`() {
-        jdbc.sql("insert into ai.usage (task, role, model, prompt_tokens, duration_ms, outcome) values ('x', 'CHAT', 'm', 1000, 1, 'OK')").update()
-        settings.set(AiSettings.TOTAL_TOKENS_PER_DAY.key, 1000, null)
+        use(100_000)
+        settings.set(AiSettings.TOTAL_TOKENS_PER_DAY.key, 100_000, null)
         await().until { budget.problem(null) != null }
         openAi.requests.clear()
         ingest(openRecord, "Text", "")
@@ -427,12 +429,12 @@ class IngestionTest(@Autowired val events: DomainEvents, @Autowired val sources:
     fun `status shows what is used`() {
         val deleted = UUID.randomUUID()
         every { courses.courseById(deleted) } throws IllegalArgumentException()
-        jdbc.sql(
-            """insert into ai.usage (task, role, model, prompt_tokens, duration_ms, outcome, course_id)
-               values ('x', 'CHAT', 'm', 1000, 1, 'OK', :course), ('x', 'CHAT', 'm', 200, 1, 'OK', :deleted), ('x', 'CHAT', 'm', 34, 1, 'OK', null)""",
-        ).param("course", course).param("deleted", deleted).update()
-        api.asUser(superUser()).document("{ aiStatus { tokensLastDay tokenLimit courseTokenLimit topCourses { courseId title tokensLastDay } } }").execute().path("aiStatus")
-            .matchesJson("""{"tokensLastDay": 1234, "tokenLimit": 200000000, "courseTokenLimit": 50000000, "topCourses": [{"courseId": "$course", "title": "Algorithms", "tokensLastDay": 1000}, {"courseId": "$deleted", "title": null, "tokensLastDay": 200}]}""")
+        use(1000, course)
+        use(200, deleted)
+        use(34)
+        settings.set(AiSettings.COURSE_TOKENS_PER_DAY.key, 2_000_000, course)
+        api.asUser(superUser()).document("{ aiStatus { tokensLastDay tokenLimit topCourses { courseId title tokensLastDay tokenLimit } } }").execute().path("aiStatus")
+            .matchesJson("""{"tokensLastDay": 1234, "tokenLimit": 400000000, "topCourses": [{"courseId": "$course", "title": "Algorithms", "tokensLastDay": 1000, "tokenLimit": 2000000}, {"courseId": "$deleted", "title": null, "tokensLastDay": 200, "tokenLimit": 100000000}]}""")
     }
 
     @Test

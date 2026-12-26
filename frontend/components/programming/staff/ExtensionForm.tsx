@@ -13,12 +13,15 @@ export function ExtensionForm({
   dueDate,
   exerciseDueDate,
   isAdmin,
+  isReleased,
 }: {
   participationId: string;
   /** The date that holds for the student now. */
   dueDate: string | null | undefined;
   exerciseDueDate: string | null | undefined;
   isAdmin: boolean;
+  /** Then the server refuses every change. */
+  isReleased: boolean;
 }) {
   const [value, setValue] = useState<Dayjs | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -59,7 +62,13 @@ export function ExtensionForm({
         {formatDate(dueDate)}
         {isExtended && ` (extended from ${formatDate(exerciseDueDate)})`}
       </p>
-      {isAdmin && (
+      {isAdmin && isReleased && (
+        <p className="text-sm text-fg-muted">
+          Students have seen the results of the hidden tests, so the date
+          can&apos;t be changed any more.
+        </p>
+      )}
+      {isAdmin && !isReleased && (
         <div className="flex flex-wrap items-center gap-2">
           <DateTimePicker
             label="New due date"

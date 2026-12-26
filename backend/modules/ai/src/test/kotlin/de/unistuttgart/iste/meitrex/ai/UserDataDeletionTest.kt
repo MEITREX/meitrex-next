@@ -2,6 +2,7 @@ package de.unistuttgart.iste.meitrex.ai
 
 import de.unistuttgart.iste.meitrex.ai.fake.FakeOpenAiServer.Reply
 import de.unistuttgart.iste.meitrex.ai.ingestion.JobKind
+import de.unistuttgart.iste.meitrex.ai.llm.Usage
 import de.unistuttgart.iste.meitrex.ai.tutor.ChatStore
 import de.unistuttgart.iste.meitrex.ai.tutor.LiveTurns
 import de.unistuttgart.iste.meitrex.contracts.LoggedInUser
@@ -22,7 +23,7 @@ import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 class UserDataDeletionTest(
-    @Autowired val deletion: UserDataDeletion, @Autowired val chats: ChatStore, @Autowired val live: LiveTurns,
+    @Autowired val deletion: UserDataDeletion, @Autowired val chats: ChatStore, @Autowired val live: LiveTurns, @Autowired val usage: Usage,
     @Autowired val events: DomainEvents, @Autowired val transaction: TransactionTemplate,
 ) : AiTest() {
     private val other = userInCourse(course)
@@ -89,12 +90,59 @@ class UserDataDeletionTest(
 
         repeat(2) { delete(student.id, course) }
 
-        assertThat(rowsWith(student.id)).isEqualTo(mapOf("chat" to 4, "chat_turn" to 4, "usage" to 2, "proactive_feedback" to 1, "student_code" to 1, "job" to 3, "activity" to 1))
+        assertThat(rowsWith(student.id)).isEqualTo(mapOf("chat" to 4, "chat_turn" to 4, "usage" to 2, "proactive_feedback" to 1, "student_code" to 1, "job" to 3, "activity" to 2))
         assertThat(count("chat", "user_id = '${student.id}' and course_id = '$course'")).isZero()
         assertThat(count("proactive_feedback", "user_id = '${student.id}' and assessment_id = '${foreign.id}'")).isEqualTo(1)
         assertThat(count("job", "payload ->> 'userId' = '${student.id}' and payload ->> 'assessmentId' = '${foreign.id}'")).isEqualTo(3)
         assertThat(count("usage", "user_id is null and course_id = '$course'")).isEqualTo(1)
         assertThat(rowsWith(other.id)).isEqualTo(everything)
+    }
+
+    @Test
+    fun `leaving a course does not reset the limit of tokens, and after a day nobody is named`() {
+        fill(student)
+        jdbc.sql("insert into ai.usage (at, user_id, course_id, task, role, model, prompt_tokens, duration_ms, outcome) values (now() - interval '25 hours', :user, :course, 'x', 'CHAT', 'm', 100, 1, 'OK')")
+            .param("user", student.id).param("course", course).update()
+        repeat(2) { delete(student.id, course) }
+        assertThat(usage.tokensOfUser(student.id)).isEqualTo(21)
+        assertThat(usage.tokensInLastDay(course)).isEqualTo(7)
+        assertThat(jdbc.sql("select to_jsonb(a)::text from ai.activity a").query(String::class.java).list()).hasSize(2).allMatch { "$course" !in it!! }
+
+        jdbc.sql("update ai.activity set at = at - interval '1 day'").update()
+        jdbc.sql("update ai.usage set at = at - interval '1 day'").update()
+        usage.forgetUsers()
+        assertThat(rowsWith(student.id)).doesNotContainKeys("usage", "activity")
+
+        delete(student.id, null)
+        fill(student)
+        delete(student.id, course)
+        delete(student.id, null)
+        assertThat(rowsWith(student.id)).isEmpty()
+    }
+
+    @Test
+    fun `chats, feedback and the use of AI are kept for as long as the settings say`() {
+        fill(student)
+        val left = { listOf("chat", "proactive_feedback", "usage").map { count(it, "true") } }
+        val filled = left()
+        jdbc.sql("update ai.chat set updated_at = now() - interval '20 days'").update()
+        jdbc.sql("update ai.proactive_feedback set created_at = now() - interval '20 days'").update()
+        jdbc.sql("update ai.usage set at = now() - interval '20 days'").update()
+        val keep = { days: Int -> listOf(AiSettings.RETENTION_DAYS, AiSettings.USAGE_RETENTION_DAYS).forEach { settings.set(it.key, days, null) } }
+        try {
+            keep(21)
+            maintenance.deleteExpired()
+            assertThat(left()).isEqualTo(filled)
+            keep(19)
+            settings.set(AiSettings.RETENTION_DAYS.key, 0, null)
+            maintenance.deleteExpired()
+            assertThat(left()).describedAs("0 keeps the chats and the feedback").isEqualTo(filled.dropLast(1) + 0)
+            keep(19)
+            maintenance.deleteExpired()
+            assertThat(left()).containsOnly(0)
+        } finally {
+            listOf(AiSettings.RETENTION_DAYS, AiSettings.USAGE_RETENTION_DAYS).forEach { settings.reset(it.key, null) }
+        }
     }
 
     @Test

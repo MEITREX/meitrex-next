@@ -9,7 +9,7 @@ import {
 } from "react-relay";
 import type { GraphQLSubscriptionConfig } from "relay-runtime";
 import { isOpen } from "../build/BuildState";
-import { copyStatus } from "../build/BuildUpdates";
+import { copyStatus, type Known } from "../build/BuildUpdates";
 
 /** Changes of this time are loaded together: a rebuild of all sends many. */
 const COLLECT_MS = 2_000;
@@ -26,8 +26,16 @@ const participationQuery = graphql`
       counted {
         id
         pushedAt
+        build {
+          submissionId
+          state
+        }
         result {
+          buildFailed
           credits
+          maxCredits
+          unreleasedTests
+          suspicions
         }
       }
       submissions(first: 1) {
@@ -66,9 +74,9 @@ export function ExerciseBuildUpdates({
     latest.current = { participations, onChange };
   }, [participations, onChange]);
 
-  const isKnown = useRef(true);
+  const known = useRef<Known>("open");
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  /** Ids of participations, or null for template, solution and new students. */
+  /** Ids of participations, or null if everything has to be loaded. */
   const waiting = useRef(new Set<string | null>());
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -110,7 +118,7 @@ export function ExerciseBuildUpdates({
         `,
         variables: { assessmentId },
         updater: (store, data) => {
-          isKnown.current = copyStatus(
+          known.current = copyStatus(
             store,
             "programmingExerciseBuildStatus",
             data?.programmingExerciseBuildStatus.submissionId,
@@ -120,11 +128,13 @@ export function ExerciseBuildUpdates({
           if (!data) return;
           const { repositoryId, state } = data.programmingExerciseBuildStatus;
           // Waiting and running builds are complete with the status alone.
-          if (isKnown.current && isOpen(state)) return;
+          if (known.current !== "nothing" && isOpen(state)) return;
           const participation = latest.current.participations.find(
             ({ repository }) => repository.id === repositoryId,
           );
-          waiting.current.add(participation?.id ?? null);
+          // A finished build that is reported again: the results were released.
+          const isRelease = known.current === "finished" && !isOpen(state);
+          waiting.current.add(isRelease ? null : (participation?.id ?? null));
           timer.current ??= setTimeout(load, COLLECT_MS);
         },
         onError: () => {}, // asking from time to time goes on

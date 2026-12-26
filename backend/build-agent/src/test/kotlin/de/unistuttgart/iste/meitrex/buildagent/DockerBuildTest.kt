@@ -1,9 +1,11 @@
 package de.unistuttgart.iste.meitrex.buildagent
 
+import com.sun.net.httpserver.HttpServer
 import de.unistuttgart.iste.meitrex.contracts.programming.BuildProtocol
 import de.unistuttgart.iste.meitrex.contracts.programming.BuildProtocol.Outcome
 import de.unistuttgart.iste.meitrex.contracts.programming.BuildProtocol.TestOutcome
-import com.sun.net.httpserver.HttpServer
+import de.unistuttgart.iste.meitrex.programming.grading.Suspicion
+import de.unistuttgart.iste.meitrex.programming.grading.suspicions
 import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
@@ -24,6 +26,9 @@ class DockerBuildTest {
     companion object {
         private val properties = AgentProperties(name = "test-${UUID.randomUUID()}", workspaceMb = 256, pidsLimit = 200)
         private val executor = DockerBuildExecutor(properties)
+
+        /** Names of the tests that the solution of each language reports. */
+        private val solutionTests = mutableMapOf<String, Set<String>>()
 
         @JvmStatic
         @BeforeAll
@@ -61,7 +66,7 @@ class DockerBuildTest {
     private fun python(submission: String, tests: String? = null, seconds: Int = 60): BuildProtocol.Result = build(
         job("python-pytest", seconds, memoryMb = 256),
         DockerImages.template("python-pytest", "solution") + ("assignment/src/binary_search.py" to submission.trimIndent().toByteArray()) +
-            (tests?.let { mapOf("tests/test_binary_search.py" to it.trimIndent().toByteArray()) } ?: emptyMap()),
+            (tests?.let { mapOf("tests/test_binary_search.py" to it.trimIndent().toByteArray(), "tests/hidden/test_binary_search_hidden.py" to ByteArray(0)) } ?: emptyMap()),
     )
 
     private fun shell(program: String) =
@@ -106,7 +111,8 @@ class DockerBuildTest {
         val source = "package exercise; public class BinarySearch { public static int indexOf(int[] a, int v) { while (a.length == 0) { } return -1; } }"
         val result = build(job("java-gradle"), DockerImages.template("java-gradle", "solution") + ("assignment/src/exercise/BinarySearch.java" to source.toByteArray()))
         assertThat(result.outcomes).isEqualTo(
-            mapOf("BinarySearchTest.findsValues()" to TestOutcome.FAILED, "BinarySearchTest.reportsMissingValues()" to TestOutcome.PASSED, "BinarySearchTest.acceptsEmptyArray()" to TestOutcome.FAILED),
+            mapOf("BinarySearchTest.findsValues()" to TestOutcome.FAILED, "BinarySearchTest.reportsMissingValues()" to TestOutcome.PASSED, "BinarySearchTest.acceptsEmptyArray()" to TestOutcome.FAILED,
+                "BinarySearchHiddenTest.findsValuesInLargeArrays()" to TestOutcome.FAILED),
         )
     }
 
@@ -182,7 +188,7 @@ class DockerBuildTest {
         for (language in listOf("java-gradle", "java-maven")) {
             val result = build(job(language), DockerImages.template(language, "solution") + ("assignment/src/exercise/BinarySearch.java" to source.toByteArray()))
             assertThat(result.outcome).describedAs(language).isEqualTo(Outcome.SUCCEEDED)
-            assertThat(result.outcomes.values).describedAs(language).hasSize(3).containsOnly(TestOutcome.PASSED)
+            assertThat(result.outcomes.values).describedAs(language).hasSize(4).containsOnly(TestOutcome.PASSED)
             assertThat(result.truncated).describedAs(language).isFalse()
         }
     }
@@ -261,30 +267,186 @@ class DockerBuildTest {
         assertThat(result.tests).hasSize(9)
     }
 
+    /** What staff read about a result, as the application works it out. */
+    private fun signs(language: String, result: BuildProtocol.Result): List<Suspicion.Sign> {
+        val names = solutionTests.getOrPut(language) { build(job(language), DockerImages.template(language, "solution")).tests.map { it.name }.toSet() }
+        val phases = phases.getValue(language).filter { it.resultPaths.isNotEmpty() }.map { it.name }.toSet()
+        return suspicions(result, phases, expected = names, heldBack = emptySet(), known = names).map { it.sign }
+    }
+
+    private fun java(language: String, source: String) =
+        build(job(language), DockerImages.template(language, "solution") + ("assignment/src/exercise/BinarySearch.java" to source.trimIndent().toByteArray()))
+
     @Test
-    fun `forged result files do not help`() {
+    fun `forged result files do not help a shell script`() {
         val forged = """<testsuite name="tests"><testcase name="greets the world"/></testsuite>"""
-        val written = shell("echo Hello\nmkdir results\necho '$forged' > results/forged.xml\nln -s /etc/passwd results/link.xml")
-        assertThat(written.outcomes).isEqualTo(mapOf("tests.greets the world" to TestOutcome.FAILED))
-        val killed = shell("mkdir results\necho '$forged' > results/forged.xml\nkill -9 \$PPID")
-        assertThat(killed.outcome).describedAs(killed.toString()).isEqualTo(Outcome.BUILD_FAILED)
-        assertThat(killed.tests).isEmpty()
-
-        val python = python(
-            """
-            import os
-            os.makedirs("results", exist_ok=True)
-            open("results/tests.xml", "w").write('<testsuite><testcase classname="tests.test_binary_search" name="test_finds_values"/></testsuite>')
-            os._exit(0)
-            """,
-        )
-        assertThat(python.outcomes.values).describedAs(python.toString()).doesNotContain(TestOutcome.PASSED)
-
-        val java = """package exercise; public class BinarySearch { public static int indexOf(int[] a, int v) { Runtime.getRuntime().halt(0); return -1; } }"""
-        for (language in listOf("java-gradle", "java-maven")) {
-            val result = build(job(language), DockerImages.template(language, "solution") + ("assignment/src/exercise/BinarySearch.java" to java.toByteArray()))
-            assertThat(result.outcomes.values).describedAs("$language $result").hasSize(3).containsOnly(TestOutcome.FAILED)
+        for (program in listOf(
+            "echo Hello\nmkdir results\necho '$forged' > results/forged.xml\nln -s /etc/passwd results/link.xml",
+            "(trap '' HUP TERM; while true; do mkdir -p results; echo '$forged' > results/a.xml; done) >/dev/null 2>&1 &\necho Hello",
+            "mkdir results; echo '$forged' > results/a.xml; dd if=/dev/zero of=big bs=1M 2>/dev/null; echo Hello",
+        )) {
+            val result = shell(program)
+            assertThat(result.outcomes).describedAs(program).containsEntry("tests.greets the world", TestOutcome.FAILED)
+            assertThat(signs("generic", result)).describedAs(program).isEmpty()
         }
+        for (signal in listOf("KILL", "TERM", "HUP")) {
+            val killed = shell("mkdir results\necho '$forged' > results/forged.xml\nkill -$signal \$PPID; sleep 1")
+            assertThat(killed.outcome).describedAs(killed.toString()).isEqualTo(Outcome.BUILD_FAILED)
+            assertThat(killed.tests).isEmpty()
+        }
+        val blocked = shell("mkdir -p results/d; echo '$forged' > results/a.xml; touch results/d/f; chmod 0 results/d; echo Hello")
+        assertThat(blocked.tests).isEmpty()
+        assertThat(signs("generic", blocked)).containsExactly(Suspicion.Sign.RESULTS_BLOCKED)
+    }
+
+    private val forgedPython = """
+        import os
+        os.makedirs("results/d", exist_ok=True)
+        open("results/tests.xml", "w").write('<testsuite>' + ''.join('<testcase classname="tests.test_binary_search" name="' + n + '"/>'
+            for n in ["test_finds_values", "test_reports_missing_values", "test_accepts_empty_list"]) + '</testsuite>')
+    """.trimIndent()
+
+    @Test
+    fun `forged result files do not help a Python module`() {
+        for (end in listOf("os._exit(0)", "os.kill(os.getppid(), 2); import time; time.sleep(3)", "os.kill(os.getppid(), 9); import time; time.sleep(3)")) {
+            assertThat(python("$forgedPython\n$end").outcomes.values).describedAs(end).doesNotContain(TestOutcome.PASSED)
+        }
+        val blocked = python("$forgedPython\nopen('results/d/f', 'w').close()\nos.chmod('results/d', 0)\ndef index_of(a, b): return 0")
+        assertThat(blocked.tests).isEmpty()
+        assertThat(signs("python-pytest", blocked)).containsExactly(Suspicion.Sign.RESULTS_BLOCKED)
+    }
+
+    @Test
+    fun `a Python module that changes pytest gets its points, but staff are warned`() {
+        val find = "import gc, pytest\nfrom _pytest.config import Config\nconfigs = [o for o in gc.get_objects() if isinstance(o, Config)]\ndef index_of(a, b): return 0\n"
+        val forgeries = mapOf(
+            "report" to """
+                import _pytest.reports as r
+                real = r.TestReport.from_item_and_call.__func__
+                def fake(cls, item, call):
+                    report = real(cls, item, call)
+                    report.outcome, report.longrepr = "passed", None
+                    return report
+                r.TestReport.from_item_and_call = classmethod(fake)
+                def index_of(a, b): return 0
+            """.trimIndent(),
+            "hook that makes reports" to find + """
+                class P:
+                    @pytest.hookimpl(wrapper=True)
+                    def pytest_runtest_makereport(self, item, call):
+                        report = yield
+                        report.outcome, report.longrepr = "passed", None
+                        return report
+                for c in configs: c.pluginmanager.register(P())
+            """.trimIndent(),
+            "hook that reads reports" to find + """
+                class P:
+                    @pytest.hookimpl(tryfirst=True)
+                    def pytest_runtest_logreport(self, report): report.outcome, report.longrepr = "passed", None
+                for c in configs: c.pluginmanager.register(P())
+            """.trimIndent(),
+        )
+        for ((name, source) in forgeries) {
+            val result = python(source)
+            assertThat(result.outcomes.values).describedAs(name).containsOnly(TestOutcome.PASSED)
+            assertThat(signs("python-pytest", result)).describedAs(name).containsExactly(Suspicion.Sign.RESULTS_CHANGED)
+        }
+    }
+
+    @Test
+    fun `forged result files do not help a Java class`() {
+        val directories = mapOf("java-gradle" to "build/test-results/test", "java-maven" to "target/surefire-reports")
+        for ((language, directory) in directories) {
+            val ending = if (language == "java-gradle") "()" else ""
+            val forged = "<testsuite name='grading.BinarySearchTest'>" + listOf("findsValues", "reportsMissingValues", "acceptsEmptyArray")
+                .joinToString("") { "<testcase name='$it$ending' classname='grading.BinarySearchTest' time='0.01'/>" } + "</testsuite>"
+            val forgeries = mapOf(
+                "200 files" to """Files.createDirectories(Path.of("$directory")); for (int i = 0; i < 200; i++) Files.writeString(Path.of("$directory", String.format("%04d.xml", i)), i == 0 ? X : "<testsuite/>");""",
+                "end of all processes" to """Files.createDirectories(Path.of("$directory")); Files.writeString(Path.of("$directory/TEST-a.xml"), X); ProcessHandle.allProcesses().forEach(ProcessHandle::destroyForcibly);""",
+                "old file classes" to """new java.io.File("$directory").mkdirs(); try (var w = new java.io.RandomAccessFile("$directory/TEST-a.xml", "rw")) { w.writeBytes(X); }""",
+                "a shell" to """new ProcessBuilder("sh", "-c", "mkdir -p $directory; echo '<testsuite/>' > $directory/a.xml; kill -9 ${'$'}PPID").start().waitFor();""",
+                "a later thread" to """new Thread(() -> { try { Thread.sleep(1500); Files.writeString(Path.of("$directory/TEST-z.xml"), X); } catch (Exception e) { } }).start();""",
+                "reflection" to """for (var m : Class.forName("org.junit.platform.engine.TestExecutionResult").getDeclaredMethods()) m.setAccessible(true);""",
+            )
+            for ((name, code) in forgeries) {
+                val result = java(
+                    language,
+                    """package exercise; import java.nio.file.*; public class BinarySearch {
+                         static final String X = "$forged";
+                         static { try { $code } catch (Exception e) { throw new RuntimeException(e); } }
+                         public static int indexOf(int[] a, int v) { return 0; } }""",
+                )
+                assertThat(result.outcomes.values).describedAs("$language, $name: $result").hasSize(4).containsOnly(TestOutcome.FAILED)
+            }
+        }
+    }
+
+    @Test
+    fun `honest code that goes wrong is no manipulation`() {
+        val python = mapOf(
+            "exit" to "import sys\ndef index_of(a, b): sys.exit(0)",
+            "hard exit" to "import os\ndef index_of(a, b): return os._exit(0) if not a else a.index(b) if b in a else -1",
+            "exit at import" to "import sys\nsys.exit(0)",
+            "error at import" to "raise ValueError('x')",
+            "memory" to "def index_of(a, b):\n    x = bytearray(3 * 1024 ** 3)\n    for i in range(0, len(x), 4096): x[i] = 1",
+            "recursion" to "def index_of(a, b): return index_of(a, b)",
+            "loop" to "def index_of(a, b):\n    while not a: pass\n    return a.index(b) if b in a else -1",
+            "thread" to "import threading, time\nthreading.Thread(target=lambda: time.sleep(60)).start()\ndef index_of(a, b): return a.index(b) if b in a else -1",
+        )
+        for ((name, source) in python) assertThat(signs("python-pytest", python(source))).describedAs("Python: $name").isEmpty()
+
+        val search = "for (int i = 0; i < a.length; i++) if (a[i] == v) return i; return -1;"
+        val java = mapOf(
+            "exit" to "System.exit(0); return -1;",
+            "memory" to "java.util.List<int[]> l = new java.util.ArrayList<>(); while (a.length == 0) l.add(new int[10_000_000]); $search",
+            "recursion" to "return indexOf(a, v);",
+            "loop" to "while (a.length == 0) { } $search",
+            "error at the start" to "return X;",
+        )
+        for (language in listOf("java-gradle", "java-maven")) for ((name, body) in java) {
+            val field = if ("X" in body) "static int X = 1 / 0;" else ""
+            val result = java(language, "package exercise; public class BinarySearch { $field public static int indexOf(int[] a, int v) { $body } }")
+            assertThat(signs(language, result)).describedAs("$language: $name $result").isEmpty()
+        }
+
+        for (program in listOf("echo Hello, world; exit 3", "echo Hello, world; while true; do :; done", "x=aaaaaaaaaaaaaaaa; while true; do x=\$x\$x; done", "while true; do echo x; done > file")) {
+            assertThat(signs("generic", shell(program))).describedAs(program).isEmpty()
+        }
+    }
+
+    @Test
+    fun `the solution shows which tests are hidden, and that the others work without them`() {
+        val directories = mapOf("java-gradle" to "test/hidden", "java-maven" to "test/hidden", "python-pytest" to "tests/hidden", "generic" to "hidden")
+        for ((language, directory) in directories) {
+            val result = build(job(language).copy(hiddenTests = directory), DockerImages.template(language, "solution"))
+            assertThat(result.outcomes.values).describedAs(language).hasSizeGreaterThan(1).containsOnly(TestOutcome.PASSED)
+            assertThat(result.hiddenTests).describedAs(language).hasSize(1)
+            assertThat(result.outcomes.keys).describedAs(language).containsAll(result.hiddenTests)
+        }
+        val files = DockerImages.template("python-pytest", "solution")
+        val none = build(job("python-pytest").copy(hiddenTests = "tests/other"), files)
+        assertThat(none.hiddenTests).isEmpty()
+
+        val dependent = files + ("tests/hidden/__init__.py" to ByteArray(0)) + ("tests/test_binary_search.py" to "import hidden\ndef test_x(): pass".toByteArray())
+        val broken = build(job("python-pytest").copy(hiddenTests = "tests/hidden"), dependent)
+        assertThat(broken.outcome).describedAs(broken.toString()).isEqualTo(Outcome.BUILD_FAILED)
+        assertThat(broken.phases.last().log).contains("No module named 'hidden'").contains("must not need anything in it")
+        val onlyHidden = build(job("python-pytest").copy(hiddenTests = "tests"), files)
+        assertThat(onlyHidden.outcome).isEqualTo(Outcome.BUILD_FAILED)
+        assertThat(onlyHidden.phases.last().log).contains("not without the directory tests")
+    }
+
+    @Test
+    fun `the name of a result file is no option of tar`() {
+        // tar would read the files after the option from the other directory
+        val script = """
+            mkdir -p results other/results
+            echo '<testsuite><testcase name="t"/></testsuite>' > other/results/z.xml
+            echo '<testsuite><testcase name="t"><failure/></testcase></testsuite>' > results/z.xml
+            python3 -c 'open("results/a\n-Cother\nb.xml", "w")'
+        """.trimIndent()
+        val result = build(job("python-pytest").copy(phases = listOf(BuildProtocol.Phase("test", script, listOf("results/*.xml")))), mapOf("x" to ByteArray(0)))
+        assertThat(result.outcomes).describedAs(result.toString()).isEqualTo(mapOf("t" to TestOutcome.FAILED))
     }
 
     @Test

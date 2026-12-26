@@ -100,7 +100,8 @@ class UserDataDeletionTest(
     fun `builds that staff have started stay without their name`() {
         val exercise = readyExercise("a", "b")
         val repository = start(exercise).repository
-        api.asUser(tutor).document("""mutation { requestProgrammingBuild(repositoryId: "$repository") { id } }""").executeAndVerify()
+        pushUnrecorded(repository)
+        requestBuild(repository, tutor).errors().verify()
         finishBuild(passed = listOf("a", "b"))
         val solution = repository(exercise, ProgrammingRepositoryKind.SOLUTION)
         val git = Git.clone(url(solution, token(solution, admin)))

@@ -7,7 +7,8 @@ import { Alert, Button } from "@mui/material";
 import { useState } from "react";
 import { graphql, useFragment, useMutation } from "react-relay";
 import { errorText } from "@/src/request";
-import { plural } from "../format";
+import { TamperNote } from "../build/Suspicions";
+import { isPast, plural } from "../format";
 import {
   type Draft,
   type ItemOption,
@@ -34,6 +35,7 @@ export function TestCaseEditor({
         totalCredits
         dueDate
         setup {
+          hiddenTests
           testCases {
             id
             name
@@ -42,6 +44,7 @@ export function TestCaseEditor({
             visibility
             itemId
             active
+            heldBack
           }
           participations {
             id
@@ -91,6 +94,10 @@ export function TestCaseEditor({
   const setup = exercise.setup!;
   const tests = setup.testCases.filter((test) => test.active);
   const removed = setup.testCases.filter((test) => !test.active);
+  // As on the server: a new test may be a hidden one with another name.
+  const startsHidden = setup.testCases.some(
+    (test) => test.visibility === "AFTER_DUE_DATE" && !test.heldBack,
+  );
   const submitted = setup.participations.filter((p) => p.counted).length;
 
   const current = tests.map(
@@ -115,6 +122,19 @@ export function TestCaseEditor({
       item.associatedSkills.map((skill) => skill.skillName).join(", ") ||
       `Skills ${index + 1}`,
   }));
+
+  /** Why the code of students can read a hidden test, or null. */
+  function readable(test: (typeof tests)[number], draft: Draft) {
+    const { hiddenTests } = setup;
+    if (draft.visibility === "ALWAYS") return null;
+    if (hiddenTests && test.heldBack && exercise.dueDate) return null;
+    const how = !hiddenTests
+      ? "Name a directory for hidden tests under “Edit”, and move the test there."
+      : !test.heldBack
+        ? `Move it to the directory ${hiddenTests} of the tests repository.`
+        : "Set a due date, so that hidden tests can run after it.";
+    return `The code of students can read this test, because it runs with every hand-in. ${how}`;
+  }
 
   function change(id: string, draft: Draft) {
     setIsSaved(false);
@@ -174,13 +194,14 @@ export function TestCaseEditor({
           Changes work out all points again, without new builds. To rename or
           remove a test, change the tests repository.
         </p>
+        <TamperNote />
       </div>
       {current.some((draft) => draft.visibility === "AFTER_DUE_DATE") && (
         <Alert severity="info">
           Some results are shown only after the due date. Until then the
           exercise is not marked as learned, so as a required content it keeps
-          the next stage locked. Tests that you add from now on start hidden,
-          too.
+          the next stage locked.
+          {startsHidden && " Tests that you add from now on start hidden, too."}
         </Alert>
       )}
       {totalWeight === 0 && (
@@ -224,6 +245,13 @@ export function TestCaseEditor({
                 : 0
             }
             hasDueDate={!!exercise.dueDate}
+            isHeldBack={
+              test.heldBack &&
+              !!setup.hiddenTests &&
+              !!exercise.dueDate &&
+              !isPast(exercise.dueDate)
+            }
+            warning={readable(test, current[index])}
             items={options}
             isReadOnly={!isAdmin}
             onChange={(draft) => change(test.id, draft)}

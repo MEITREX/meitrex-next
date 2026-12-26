@@ -17,6 +17,8 @@ create table programming.exercise (
     build_image         text             not null,
     build_phases        text             not null,
     assignment_paths    text             not null,
+    -- directory of the tests repository that builds of students get only at the release of the results
+    hidden_tests        text,
     network             text             not null,
     timeout_seconds     int              not null,
     cpu_millis          int              not null,
@@ -119,6 +121,8 @@ create table programming.test_case (
     visibility   text             not null,
     item_id      uuid,
     active       boolean          not null,
+    -- lies in the directory for hidden tests
+    held_back    boolean          not null default false,
     unique (exercise_id, name)
 );
 
@@ -130,7 +134,11 @@ create table programming.result (
     credits_visible double precision not null default 0,
     credits_full    double precision not null default 0,
     penalty         double precision not null default 0,
-    graded_at       timestamptz      not null
+    graded_at       timestamptz      not null,
+    -- hidden tests were left out of the build
+    held_back       boolean          not null default false,
+    -- JSON: why the result may be manipulated; null: nothing unusual
+    suspicions      text
 );
 create index on programming.result (submission_id);
 
@@ -143,6 +151,7 @@ create table programming.test_result (
     primary key (result_id, test_case_id)
 );
 create index on programming.test_result (test_case_id);
+create index on programming.test_result (test_case_id) where outcome = 'HELD_BACK';
 
 create table programming.build_log (
     job_id   uuid not null references programming.build_job on delete cascade,

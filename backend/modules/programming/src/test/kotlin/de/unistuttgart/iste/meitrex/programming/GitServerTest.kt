@@ -315,6 +315,32 @@ class GitServerTest(
     }
 
     @Test
+    fun `a pack cannot be hidden behind extra protocol sections`() {
+        val exercise = readyExercise()
+        val repository = start(exercise).repository
+        val token = token(repository)
+        val before = storage.sizeOnDisk(repository)
+        // a header that claims about two billion objects: unguarded, JGit allocates an array that size at once
+        val huge = CraftedPack(announced = Int.MAX_VALUE).bytes()
+        val target = "${storage.head(repository)} ${"1".repeat(40)} refs/heads/main\u0000report-status"
+        fun bytes(text: String) = text.toByteArray(Charsets.ISO_8859_1)
+        fun refused(body: ByteArray, encoding: String? = null) {
+            assertThat(post(repository, token, "git-receive-pack", body, encoding)).contains("more than 200000 objects")
+            assertThat(storage.sizeOnDisk(repository)).describedAs("nothing is left of it").isEqualTo(before)
+        }
+
+        // the pack right after the command flush, as an ordinary client sends it
+        refused(bytes(line(target) + "0000") + huge)
+        // the same, gzip-compressed
+        refused(ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(bytes(line(target) + "0000") + huge) } }.toByteArray(), "gzip")
+        // with the push-options capability JGit reads another pkt-line section before the pack; the guard must not lose track
+        refused(bytes(line("$target push-options") + "0000" + "0000") + huge)
+        refused(bytes(line("$target push-options") + "0000" + line("a=1") + "0000") + huge)
+        // bytes that merely look like a pack, inside a push option, do not start the real one early
+        refused(bytes(line("$target push-options") + "0000" + line("PACK\u0000\u0000\u0000\u0001") + "0000") + huge)
+    }
+
+    @Test
     fun `a push with many versions of large files is accepted`() {
         val repository = start(readyExercise()).repository
         val git = Git.clone(url(repository, token(repository)))
@@ -371,6 +397,11 @@ class GitServerTest(
         assertThat(git.push().output).contains("too much space")
         assertThat(storage.sizeOnDisk(second)).isEqualTo(before)
         assertThat(Git.tryClone(url(first, token(first))).second.exitCode).describedAs("reading stays possible").isZero()
+        settings.set(ProgrammingSettings.STUDENT_SPACE.key, 1200, null)
+        settings.set(ProgrammingSettings.MAX_FILE.key, 1, null)
+        assertThat(git.push().output).contains("noise is larger than 1 MiB")
+        settings.reset(ProgrammingSettings.MAX_FILE.key, null)
+        assertThat(git.push().exitCode).isZero()
         val otherGit = Git.clone(url(others, token(others, otherStudent)))
         otherGit.commitNoise()
         assertThat(otherGit.push().exitCode).isZero()

@@ -83,8 +83,19 @@ const STATES: Record<
 export const isOpen = (state: State) =>
   state === "QUEUED" || state === "RUNNING";
 
-/** What went wrong, for states in which something did. */
-export const explain = (state: State) => STATES[state].explanation;
+/**
+ * What went wrong, for states in which something did. With `keepsResult` the
+ * hand-in has points from an earlier build, although this one failed: only the
+ * build with the hidden tests leaves them as they are.
+ */
+export function explain(state: State, keepsResult: boolean) {
+  if (keepsResult && (state === "BUILD_FAILED" || state === "TIMED_OUT")) {
+    return `This hand-in was built once more with the hidden tests. That build ${
+      state === "TIMED_OUT" ? "took too long" : "failed"
+    }, but the results of the other tests stay as they were.`;
+  }
+  return STATES[state].explanation;
+}
 
 /** Icon and word for the state of a build. */
 export function BuildStateLabel({ state }: { state: State }) {

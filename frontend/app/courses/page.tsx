@@ -6,32 +6,48 @@ import { PageView, usePageView } from "@/src/currentView";
 import { Add, Search, SearchOff } from "@mui/icons-material";
 import { Alert, Button, InputAdornment, TextField } from "@mui/material";
 import dayjs from "dayjs";
-import { partition } from "lodash-es";
 import { Link, useSearchParams } from "@/src/navigation";
-import { useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { graphql, useLazyLoadQuery } from "react-relay";
 import { CourseListItem } from "./CourseListItem";
 import { useJoinCourse } from "./useJoinCourse";
 
 type Course = pageCourseListQuery["response"]["courses"]["elements"][number];
 
+const PAGE_SIZE = 50;
+/** The server gives no more at once. */
+const MAX_SIZE = 1000;
+
 export default function CourseCatalogue() {
   const [pageView] = usePageView();
   const isLecturerView = pageView === PageView.Lecturer;
   const { isSuperUser, canCreateCourses } = useSettingsAccess();
 
+  const [search, setSearch] = useState("");
+  const [request, setRequest] = useState({ term: "", size: PAGE_SIZE });
+  const [isLoading, startTransition] = useTransition();
+  const term = search.trim();
+  useEffect(() => {
+    if (term === request.term) return;
+    const timer = setTimeout(
+      () => startTransition(() => setRequest({ term, size: PAGE_SIZE })),
+      300,
+    );
+    return () => clearTimeout(timer);
+  }, [term, request.term]);
+
   const { courses, currentUserInfo } = useLazyLoadQuery<pageCourseListQuery>(
     graphql`
-      query pageCourseListQuery($filter: CourseFilter) {
-        courses(filter: $filter) {
+      query pageCourseListQuery($filter: CourseFilter, $size: Int!) {
+        courses(filter: $filter, pagination: { size: $size }) {
           elements {
             id
-            title
-            description
-            startYear
             startDate
             endDate
             ...CourseListItemFragment
+          }
+          pagination {
+            hasNext
           }
         }
         currentUserInfo {
@@ -42,12 +58,19 @@ export default function CourseCatalogue() {
             course {
               id
               title
+              description
+              startYear
+              published
+              ...CourseListItemFragment
             }
           }
         }
       }
     `,
-    { filter: isLecturerView ? undefined : { published: true } },
+    {
+      filter: catalogueFilter(request.term, !isLecturerView),
+      size: request.size,
+    },
   );
 
   const roles = new Map(
@@ -56,14 +79,18 @@ export default function CourseCatalogue() {
       role,
     ]),
   );
-  const isStaff = ({ id }: Course) =>
+  const isStaff = ({ id }: { id: string }) =>
     roles.get(id) === "TUTOR" || roles.get(id) === "ADMINISTRATOR";
+  /** Complete, unlike the catalogue, which can be long. */
+  const isMine = (course: { id: string }) =>
+    isLecturerView ? isStaff(course) : roles.has(course.id);
 
-  const [search, setSearch] = useState("");
-  const [myCourses, otherCourses] = partition(
-    courses.elements.filter((course) => matches(course, search)),
-    (course) => (isLecturerView ? isStaff(course) : roles.has(course.id)),
-  );
+  const myCourses = currentUserInfo.courseMemberships
+    .map(({ course }) => course)
+    .filter((course) => isLecturerView || course.published)
+    .filter((course) => isMine(course) && matches(course, term))
+    .toSorted((a, b) => a.title.localeCompare(b.title));
+  const otherCourses = courses.elements.filter((course) => !isMine(course));
 
   const searchParams = useSearchParams();
   const [hasLeft, setHasLeft] = useState(searchParams.has("leftCourse"));
@@ -192,12 +219,34 @@ export default function CourseCatalogue() {
           </section>
         )}
 
+        {courses.pagination.hasNext &&
+          (request.size < MAX_SIZE ? (
+            <Button
+              className="self-start"
+              disabled={isLoading}
+              onClick={() =>
+                startTransition(() =>
+                  setRequest({
+                    ...request,
+                    size: Math.min(request.size * 2, MAX_SIZE),
+                  }),
+                )
+              }
+            >
+              Show more
+            </Button>
+          ) : (
+            <p className="text-sm text-fg-muted">
+              There are more courses. Search for the one you need.
+            </p>
+          ))}
+
         {myCourses.length + otherCourses.length === 0 && (
           <EmptyState
-            title={search ? "No course found" : "No courses yet"}
-            icon={search ? <SearchOff /> : undefined}
+            title={request.term ? "No course found" : "No courses yet"}
+            icon={request.term ? <SearchOff /> : undefined}
           >
-            {search
+            {request.term
               ? "Try another word, or part of the title."
               : "Published courses appear here."}
           </EmptyState>
@@ -207,14 +256,38 @@ export default function CourseCatalogue() {
   );
 }
 
+/** The same rule as in [matches], for the server. */
+function catalogueFilter(term: string, publishedOnly: boolean) {
+  const contains = { contains: term, ignoreCase: true };
+  const found = [{ title: contains }, { description: contains }];
+  return {
+    and: [
+      ...(publishedOnly ? [{ published: true }] : []),
+      ...(term
+        ? [
+            {
+              or: /^\d{4}$/.test(term)
+                ? [...found, { startYear: { equals: Number(term) } }]
+                : found,
+            },
+          ]
+        : []),
+    ],
+  };
+}
+
 function matches(
-  { title, description, startYear }: Course,
-  search: string,
+  course: {
+    title: string;
+    description: string;
+    startYear: number | null | undefined;
+  },
+  term: string,
 ): boolean {
-  const term = search.trim().toLowerCase();
+  const lowerCase = term.toLowerCase();
   return (
-    title.toLowerCase().includes(term) ||
-    description.toLowerCase().includes(term) ||
-    String(startYear ?? "").includes(term)
+    course.title.toLowerCase().includes(lowerCase) ||
+    course.description.toLowerCase().includes(lowerCase) ||
+    String(course.startYear ?? "") === term
   );
 }

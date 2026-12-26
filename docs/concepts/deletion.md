@@ -23,7 +23,7 @@ within seconds. If a step fails, it is repeated for about a day.
 ## A chapter or a content
 
 Deleting a chapter deletes its sections and contents. For each deleted content these are deleted for **all** students: attempts, progress, answers,
-submissions, repositories, grades and the text for the search.
+submissions, repositories, grades, notifications about grades, and the text for the search.
 
 These stay:
 
@@ -63,7 +63,7 @@ still need the grades of people who left have to save them before that.
 | UML solutions and submissions, with files, names and results | Exercises, and files that lecturers attached to them |
 | Repositories, results and build logs of programming exercises | |
 | Achievements, quests, login streaks, points on leaderboards, recommendations | Experience points, coins, items and the player type, since they cover all courses |
-| Chats with the tutor about the course, feedback of the tutor | Chats that were started without a course |
+| Chats with the tutor about the course, feedback of the tutor | Chats that were started without a course; for one day how much AI the person used there, as a number without the course, because it counts towards their [daily limit](../guide/administrator/ai.md#limits-and-costs) |
 | Votes in the forum, the name on own posts | [Posts](#posts-in-the-forum), without their author |
 
 Whoever joins again after that starts from the beginning.
@@ -105,6 +105,9 @@ themselves are stopped until each of their courses has another administrator.
 
 Posts stay, so that others can still follow the discussion, but they no longer say who wrote them. Several anonymous posts of
 one person can no longer be linked to each other. Mentions of the person lose the name. Votes are deleted, so scores can change.
+Notifications never say who wrote a post, so there is no name in those that others got.
+
+If a post itself is deleted, the notifications about it go too. The same is so for a grade that is taken back.
 
 ### What MEITREX does not find
 
@@ -133,7 +136,7 @@ can't be deleted by users.
 | Data | After |
 |---|---|
 | Chats with the tutor | [180 days](../reference/settings.md#ai-tutor-retention-days) without a new question |
-| Feedback of the tutor after exercises | 180 days |
+| Feedback of the tutor after exercises | the same number of days |
 | Notifications | [365 days](../reference/settings.md#notification-retention-days) |
 | Build logs of programming exercises | [180 days](../reference/settings.md#programming-builds-log_days) |
-| Use of AI in numbers | 90 days |
+| Use of AI in numbers | [90 days](../reference/settings.md#ai-usage-retention-days); who it was, after one day |

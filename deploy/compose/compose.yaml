@@ -44,6 +44,10 @@ services:
       MEITREX_AI_MODELS_VISION: ${MEITREX_AI_MODELS_VISION:-}
       MEITREX_AI_MODELS_TRANSCRIPTION: ${MEITREX_AI_MODELS_TRANSCRIPTION:-}
       MEITREX_AI_MODELS_RERANK: ${MEITREX_AI_MODELS_RERANK:-}
+      MEITREX_AI_REASONING_CHAT: ${MEITREX_AI_REASONING_CHAT:-}
+      MEITREX_AI_REASONING_UTILITY: ${MEITREX_AI_REASONING_UTILITY:-}
+      MEITREX_AI_REASONING_VERIFIER: ${MEITREX_AI_REASONING_VERIFIER:-}
+      MEITREX_AI_TIMEOUTS_SEARCH: ${MEITREX_AI_TIMEOUTS_SEARCH:-3s}
       MEITREX_PROGRAMMING_ENABLED: ${MEITREX_PROGRAMMING_ENABLED:-false}
       MEITREX_PROGRAMMING_PUBLIC_URL: http://localhost:${CORE_PORT:-8080}
       MEITREX_PROGRAMMING_REPOSITORIES_PATH: /data/git
@@ -92,13 +96,14 @@ services:
       DOCPROC_WORK_DIR: /work
       DOCPROC_REQUIRE_LANDLOCK: ${DOCPROC_REQUIRE_LANDLOCK:-true}
     read_only: true
-    tmpfs: ["/tmp:mode=1777"]
+    tmpfs: ["/tmp:mode=1777,size=1g"]
     volumes:
-      # anonymous on purpose: files in progress are worth nothing after a restart
+      # anonymous on purpose: files in progress are worth nothing after a restart. Docker cannot limit its size.
       - /work
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     mem_limit: 6g
+    pids_limit: 1024
     depends_on:
       rustfs: {condition: service_healthy}
     restart: unless-stopped

@@ -251,7 +251,7 @@ create table ai.student_code (                -- the latest submission only
 create table ai.usage (                       -- never holds text
     id                bigint generated always as identity primary key,
     at                timestamptz not null default now(),
-    user_id           uuid,
+    user_id           uuid,                    -- for a day, which the limit per person looks at
     course_id         uuid,
     task              text        not null,
     role              text        not null,
@@ -271,7 +271,7 @@ create table ai.activity (                    -- what counts towards the limits 
     id              uuid        not null primary key,
     user_id         uuid        not null,
     kind            text        not null,
-    reserved_tokens int         not null,     -- until the calls are in ai.usage
+    reserved_tokens int         not null,     -- until the calls are in ai.usage; for LEFT_COURSE what was used there
     subject_id      uuid,                     -- the file that was processed again
     at              timestamptz not null default now()
 );

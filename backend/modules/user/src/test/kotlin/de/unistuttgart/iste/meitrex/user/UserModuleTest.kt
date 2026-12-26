@@ -6,6 +6,7 @@ import de.unistuttgart.iste.meitrex.contracts.course.CourseApi
 import de.unistuttgart.iste.meitrex.contracts.event.DELETED_USER
 import de.unistuttgart.iste.meitrex.contracts.event.UserCourseMembershipChangedEvent
 import de.unistuttgart.iste.meitrex.contracts.event.UserDataDeletionEvent
+import de.unistuttgart.iste.meitrex.contracts.event.NotificationEvent
 import de.unistuttgart.iste.meitrex.contracts.event.UserRenamedEvent
 import de.unistuttgart.iste.meitrex.contracts.user.UserApi
 import de.unistuttgart.iste.meitrex.generated.dto.CourseMembership
@@ -132,6 +133,37 @@ class UserModuleTest(
         setNickname(testUser(anna), "REX-$anna").path("setNickname.nickname").entity(String::class.java).isEqualTo("REX-$anna")
         delete(anna)
         setNickname(testUser(ben), "rex-$anna").path("setNickname.nickname").entity(String::class.java).isEqualTo("rex-$anna")
+    }
+
+    @Test
+    fun `a name that only looks different is taken, too`() {
+        val (anna, ben) = knownUser() to knownUser()
+        val suffix = anna.toString().filter(Char::isLetter).lowercase()
+        setNickname(testUser(anna), "Bill O'Connor $suffix").path("setNickname.nickname").hasValue()
+        val taken = listOf(
+            "Bi1l O'Connor $suffix", "Β\u0456ll O’C\u043Ennor $suffix", "BILL \u041E'\u0421ONNOR $suffix",
+            "nam\u0435-$anna", // "е" of a user name
+        )
+        for (name in taken) assertThat(setNickname(testUser(ben), name).errorCode()).describedAs(name).isEqualTo("NICKNAME_TAKEN")
+        assertThat(setNickname(testUser(ben), "\u13F4ill").errorName()).describedAs("Cherokee").isEqualTo("InvalidInputException")
+        for (name in listOf("Юлия $ben", "Müller-$ben", "太郎 $ben", "Σωκράτης $ben", "Zoë 🦖 $ben", "Ωmega $ben")) {
+            setNickname(testUser(ben), name).path("setNickname.nickname").entity(String::class.java).isEqualTo(name)
+        }
+        for ((name, tidy) in listOf("علی\u200Cرضا $ben" to "علیرضا $ben", "👨\u200D👩\u200D👧 $ben" to "👨👩👧 $ben")) {
+            setNickname(testUser(ben), name).path("setNickname.nickname").entity(String::class.java).isEqualTo(tidy)
+        }
+    }
+
+    @Test
+    fun `a user name comes before a nickname that somebody else had first`() {
+        val (anna, impostor) = knownUser() to knownUser()
+        val userName = "prof-${UUID.randomUUID()}"
+        setNickname(testUser(impostor), userName.replace('p', 'р')).path("setNickname.nickname").hasValue()
+        assertThat(users.nickname(anna, userName)).isEmpty()
+        assertThat(users.nickname(impostor)).isEqualTo(userName.replace('p', 'р') + " (2)")
+        assertThat(published.of<UserRenamedEvent>().last { it.userId == impostor }.name).endsWith(" (2)")
+        assertThat(published.of<NotificationEvent>().single { it.userIds == listOf(impostor) }.title).contains(" (2)")
+        setNickname(testUser(anna), userName).path("setNickname.nickname").hasValue()
     }
 
     @Test
@@ -508,6 +540,25 @@ class UserModuleTest(
         fun addresses(registry: DynamicPropertyRegistry) {
             registry.add("meitrex.keycloak.server-url") { keycloak.url }
             registry.add("meitrex.keycloak.delete-accounts") { true }
+        }
+    }
+
+    @Test
+    fun `mentions, answers and grades are switched one by one`() {
+        val user = testUser()
+        fun chosen() = users.settings(listOf(user.id)).single().notification!!.let { listOf(it.mention, it.reply, it.grade) }
+        fun choose(input: String) = api.asUser(user)
+            .document("mutation { updateSettings(userId: \"${user.id}\", input: {notification: {$input}}) { notification { mention reply grade } } }").executeAndVerify()
+        assertThat(chosen()).containsExactly(true, true, true)
+        settings.set(DEFAULT_REPLY_NOTIFICATIONS.key, false, null)
+        try {
+            assertThat(chosen()).containsExactly(true, false, true)
+            choose("mention: false")
+            assertThat(chosen()).containsExactly(false, false, true)
+            choose("reply: true, grade: false")
+            assertThat(chosen()).containsExactly(false, true, false)
+        } finally {
+            settings.reset(DEFAULT_REPLY_NOTIFICATIONS.key, null)
         }
     }
 }

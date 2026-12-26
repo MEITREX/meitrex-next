@@ -29,9 +29,11 @@ export function useSettingActions(setting: Setting, courseId?: string) {
           globalOffWins
           minimum
           maximum
+          zeroMeansNoLimit
           maxLength
           overridableInCourse
           overriddenInCourse
+          courseValueBySuperUserOnly
           pinnedByDeployment
         }
       }
@@ -53,9 +55,11 @@ export function useSettingActions(setting: Setting, courseId?: string) {
           globalOffWins
           minimum
           maximum
+          zeroMeansNoLimit
           maxLength
           overridableInCourse
           overriddenInCourse
+          courseValueBySuperUserOnly
           pinnedByDeployment
         }
       }

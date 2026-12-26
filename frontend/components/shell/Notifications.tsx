@@ -25,12 +25,37 @@ import {
   useMutation,
   useSubscription,
 } from "react-relay";
-import type { GraphQLSubscriptionConfig } from "relay-runtime";
+import type {
+  GraphQLSubscriptionConfig,
+  RecordProxy,
+  RecordSourceSelectorProxy,
+} from "relay-runtime";
 
 dayjs.extend(relativeTime);
 
 type Notification =
   NotificationsQuery$data["currentUserInfo"]["notifications"][number];
+
+type Update = (list: RecordProxy[]) => RecordProxy[];
+
+/** The server answers changes with a number only, so the list is changed here. */
+function change(store: RecordSourceSelectorProxy, update: Update) {
+  const user = store.getRoot().getLinkedRecord("currentUserInfo");
+  const known = user?.getLinkedRecords("notifications");
+  if (!user || !known) return;
+  const unreadIn = (list: RecordProxy[]) =>
+    list.filter((each) => !each.getValue("read")).length;
+
+  const old = known.filter((each) => each != null);
+  const unreadBefore = unreadIn(old);
+  const list = update(old);
+  const count = Number(user.getValue("notificationUnreadCount"));
+  user.setLinkedRecords(list, "notifications");
+  user.setValue(
+    Math.max(0, count + unreadIn(list) - unreadBefore),
+    "notificationUnreadCount",
+  );
+}
 
 /** Bell with the unread count; opens the list of notifications. */
 export function Notifications() {
@@ -60,15 +85,11 @@ export function Notifications() {
   );
   const userId = currentUserInfo.id;
 
-  // The server answers mutations with a count only, so the list lives here.
-  const [source, setSource] = useState(currentUserInfo);
-  const [notifications, setNotifications] = useState<readonly Notification[]>(
-    currentUserInfo.notifications,
-  );
-  if (source !== currentUserInfo) {
-    setSource(currentUserInfo);
-    setNotifications(currentUserInfo.notifications);
-  }
+  const { notifications } = currentUserInfo;
+  // The list is limited, so the count can be higher than what it shows.
+  const unreadCount = notifications.some(({ read }) => !read)
+    ? currentUserInfo.notificationUnreadCount
+    : 0;
 
   useSubscription(
     useMemo<GraphQLSubscriptionConfig<NotificationsAddedSubscription>>(
@@ -86,12 +107,15 @@ export function Notifications() {
           }
         `,
         variables: { userId },
-        onNext: (response) => {
-          const added = response?.notificationAdded;
-          if (!added) return;
-          setNotifications((old) => [added, ...old]);
-          dispatch({ type: "notificationAdded" });
+        updater: (store) => {
+          const added = store.getRootField("notificationAdded");
+          // it may be one of the list to which something new belongs
+          change(store, (list) => [
+            added,
+            ...list.filter((old) => old.getDataID() !== added.getDataID()),
+          ]);
         },
+        onNext: () => dispatch({ type: "notificationAdded" }),
       }),
       [userId],
     ),
@@ -126,36 +150,49 @@ export function Notifications() {
   `);
 
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  // The list is limited, so the server's count can be higher than what it
-  // shows. Changes made here are known from the list.
-  const unreadIn = (list: readonly Notification[]) =>
-    list.filter(({ read }) => !read).length;
-  const unreadCount =
-    unreadIn(notifications) === 0
-      ? 0
-      : Math.max(
-          0,
-          source.notificationUnreadCount +
-            unreadIn(notifications) -
-            unreadIn(source.notifications),
-        );
 
-  function read(notification: Notification) {
-    if (notification.read) return;
+  function open(button: HTMLElement) {
+    setAnchor(button);
+    // notifications can also be withdrawn, which nobody tells us
+    setFetchKey((old) => old + 1);
+  }
+
+  /** Shows the change at once, and takes it back if the server refuses. */
+  const changing = (update: Update) => {
+    const updater = (store: RecordSourceSelectorProxy) => change(store, update);
+    return { optimisticUpdater: updater, updater };
+  };
+
+  function read({ id, read }: Notification) {
+    if (read) return;
     markOneRead({
-      variables: { userId, notificationId: notification.id },
-      onCompleted: () =>
-        setNotifications((old) =>
-          old.map((other) =>
-            other.id === notification.id ? { ...other, read: true } : other,
-          ),
-        ),
+      variables: { userId, notificationId: id },
+      ...changing((list) => {
+        list.find((other) => other.getDataID() === id)?.setValue(true, "read");
+        return list;
+      }),
     });
   }
 
-  function remove(notification: Notification) {
-    setNotifications((old) => old.filter(({ id }) => id !== notification.id));
-    deleteOne({ variables: { userId, notificationId: notification.id } });
+  function readAll() {
+    markAllRead({
+      variables: { userId },
+      ...changing((list) => {
+        list.forEach((each) => each.setValue(true, "read"));
+        return list;
+      }),
+    });
+  }
+
+  function remove({ id }: Notification) {
+    deleteOne({
+      variables: { userId, notificationId: id },
+      ...changing((list) => list.filter((other) => other.getDataID() !== id)),
+    });
+  }
+
+  function removeAll() {
+    deleteAll({ variables: { userId }, ...changing(() => []) });
   }
 
   return (
@@ -168,7 +205,7 @@ export function Notifications() {
               : "Notifications"
           }
           aria-haspopup="dialog"
-          onClick={(event) => setAnchor(event.currentTarget)}
+          onClick={(event) => open(event.currentTarget)}
         >
           <Badge badgeContent={unreadCount} color="error" max={99}>
             <NotificationsNoneOutlined />
@@ -198,26 +235,11 @@ export function Notifications() {
               <Button
                 variant="text"
                 disabled={unreadCount === 0 || isMarkingAll}
-                onClick={() =>
-                  markAllRead({
-                    variables: { userId },
-                    onCompleted: () =>
-                      setNotifications((old) =>
-                        old.map((other) => ({ ...other, read: true })),
-                      ),
-                  })
-                }
+                onClick={readAll}
               >
                 Mark all as read
               </Button>
-              <Button
-                variant="text"
-                color="error"
-                onClick={() => {
-                  setNotifications([]);
-                  deleteAll({ variables: { userId } });
-                }}
-              >
+              <Button variant="text" color="error" onClick={removeAll}>
                 Delete all
               </Button>
             </div>
@@ -279,7 +301,9 @@ function NotificationText({
   const content = (
     <>
       <span className={`block ${read ? "" : "font-medium"}`}>{title}</span>
-      <span className="block text-sm text-fg-muted">{description}</span>
+      {description && (
+        <span className="block text-sm text-fg-muted">{description}</span>
+      )}
       <span className="block text-[13px] text-fg-muted">
         {!read && <strong className="font-medium text-primary">New, </strong>}
         {dayjs(createdAt).fromNow()}

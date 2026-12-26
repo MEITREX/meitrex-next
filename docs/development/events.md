@@ -70,4 +70,5 @@ field a default value.
 ## Not events
 
 The browser learns of changes through GraphQL subscriptions, not through these events. A notification for a person is a
-`NotificationEvent`, which the module `notification` stores and delivers.
+`NotificationEvent`, which the module `notification` stores and delivers. [notification](modules/notification.md) says how to send and
+withdraw one.

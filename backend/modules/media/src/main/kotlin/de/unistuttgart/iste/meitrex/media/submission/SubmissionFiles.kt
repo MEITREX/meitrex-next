@@ -5,6 +5,7 @@ import de.unistuttgart.iste.meitrex.contracts.event.NotificationEvent
 import de.unistuttgart.iste.meitrex.contracts.event.ServerSource
 import de.unistuttgart.iste.meitrex.generated.dto.File
 import de.unistuttgart.iste.meitrex.generated.dto.Status
+import de.unistuttgart.iste.meitrex.media.MediaSettings
 import de.unistuttgart.iste.meitrex.media.upload.DOWNLOAD_VALIDITY
 import de.unistuttgart.iste.meitrex.media.upload.Disposal
 import de.unistuttgart.iste.meitrex.media.upload.PendingUploads
@@ -18,26 +19,34 @@ import de.unistuttgart.iste.meitrex.platform.error.InvalidInputException
 import de.unistuttgart.iste.meitrex.platform.error.MeitrexNotFoundException
 import de.unistuttgart.iste.meitrex.platform.event.DomainEvents
 import de.unistuttgart.iste.meitrex.platform.persistence.getOrThrow
+import de.unistuttgart.iste.meitrex.platform.settings.SettingsService
+import de.unistuttgart.iste.meitrex.platform.settings.isReached
 import de.unistuttgart.iste.meitrex.platform.storage.ObjectStorage
 import de.unistuttgart.iste.meitrex.platform.storage.StoredObject
+import org.springframework.stereotype.Service
 import java.time.Duration
 import java.util.UUID
-import org.springframework.stereotype.Service
 
 /** Files of exercises and solutions. They are not replaced: a new version is a new file. */
 @Service
 class SubmissionFiles(
     private val files: SubmissionFileRepository,
+    private val solutions: SolutionRepository,
     private val storage: ObjectStorage,
     private val policy: UploadPolicy,
     private val pending: PendingUploads,
     private val disposal: Disposal,
     private val events: DomainEvents,
+    private val settings: SettingsService,
 ) : UploadReceiver {
     override val kind = UploadKind.SUBMISSION_FILE
     override val bucket = SUBMISSION_BUCKET
 
-    override fun lock(fileId: UUID) = files.lockById(fileId) != null
+    /** The hand-in first, as everywhere: whoever grades it holds this lock, and we wait for the result. */
+    override fun lock(fileId: UUID): Boolean {
+        files.findSolutionId(fileId)?.let(solutions::lockById)
+        return files.lockById(fileId) != null
+    }
 
     override fun problemWith(fileId: UUID, upload: StoredObject, start: ByteArray): InvalidInputException? {
         val file = files.getOrThrow(fileId)
@@ -73,7 +82,7 @@ class SubmissionFiles(
     }
 
     /** Counts the addresses, because each may bring a file into the store for a while, even if its entry is deleted at once. */
-    fun hasTooManyUploads(userId: UUID) = pending.recentOf(userId) >= MAX_RECENT_UPLOADS
+    fun hasTooManyUploads(userId: UUID) = settings.isReached(MediaSettings.SUBMISSION_UPLOADS, pending.recentOf(userId).toLong())
 
     /** [ofFiles] null: everywhere. */
     fun forgetUploader(userId: UUID, ofFiles: Collection<UUID>? = null) = pending.forgetOwner(userId, ofFiles)
@@ -118,8 +127,6 @@ class SubmissionFiles(
 
 /** For uploads that were still running at the deadline. */
 private val UPLOAD_GRACE: Duration = Duration.ofMinutes(1)
-
-private const val MAX_RECENT_UPLOADS = 60
 
 internal fun alreadyGraded() = InvalidInputException(
     "This hand-in has been graded, so its files can't be changed any more. Ask your tutor if you need to change something.", "ALREADY_GRADED",

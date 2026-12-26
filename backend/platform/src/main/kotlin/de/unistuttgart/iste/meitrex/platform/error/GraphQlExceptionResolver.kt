@@ -6,9 +6,11 @@ import graphql.GraphQLError
 import graphql.schema.DataFetchingEnvironment
 import jakarta.validation.ConstraintViolationException
 import org.slf4j.LoggerFactory
+import org.springframework.dao.OptimisticLockingFailureException
 import org.springframework.graphql.execution.DataFetcherExceptionResolverAdapter
 import org.springframework.graphql.execution.SubscriptionExceptionResolverAdapter
 import org.springframework.stereotype.Component
+import org.springframework.validation.BindException
 import java.sql.SQLException
 import java.util.UUID
 
@@ -32,7 +34,14 @@ private val log = LoggerFactory.getLogger(GraphQlExceptionResolver::class.java)
 
 /** The one place that decides what a client learns. Unexpected errors are logged and reported by a reference only. */
 internal fun describe(ex: Throwable, where: String): GraphQLError.Builder<*> {
-    if (generateSequence(ex) { it.cause }.any { it is SQLException && it.sqlState == STATEMENT_STOPPED }) return describe(tookTooLong(where, ex), where)
+    val sqlState = generateSequence(ex) { it.cause }.filterIsInstance<SQLException>().firstOrNull()?.sqlState
+    // the last three are nothing that we could correct; as errors of ours they would fill the log
+    when {
+        sqlState == STATEMENT_STOPPED -> return describe(tookTooLong(where, ex), where)
+        sqlState == NOT_A_CHARACTER -> return describe(InvalidInputException("The text contains a character that cannot be saved."), where)
+        ex is BindException -> return describe(InvalidInputException("A value has the wrong form."), where)
+        ex is OptimisticLockingFailureException -> return describe(InvalidInputException("This has just been changed or deleted. Please reload the page."), where)
+    }
     // not their parents in Jakarta Persistence and Validation, with which Hibernate reports the names of our classes
     val expected = ex is UserFacingException || ex is ConstraintViolationException
     val extensions = mutableMapOf<String, Any>()
@@ -53,6 +62,9 @@ internal fun describe(ex: Throwable, where: String): GraphQLError.Builder<*> {
 
 /** SQL state of Postgres for a statement that ran into its timeout. */
 private const val STATEMENT_STOPPED = "57014"
+
+/** The same for text with the character 0. */
+private const val NOT_A_CHARACTER = "22021"
 
 private fun tookTooLong(where: String, cause: Throwable): LimitReachedException {
     log.warn("Stopped a statement that took too long at {}", where, cause)

@@ -18,6 +18,7 @@ export function StudentDialog({
   _exercise,
   name,
   isAdmin,
+  isReleased,
   onChange,
   onClose,
 }: {
@@ -26,6 +27,8 @@ export function StudentDialog({
   _exercise: StudentDialogExerciseFragment$key;
   name: string;
   isAdmin: boolean;
+  /** The results of hidden tests were shown to everybody. */
+  isReleased: boolean;
   onChange: () => Promise<void>;
   onClose: () => void;
 }) {
@@ -40,6 +43,10 @@ export function StudentDialog({
         }
         counted {
           id
+          build {
+            submissionId
+            state
+          }
         }
         submissions(first: 1) {
           id
@@ -76,9 +83,11 @@ export function StudentDialog({
                 newestKey={newest ? `${newest.id} ${newest.build.state}` : ""}
                 countedId={participation.counted?.id}
                 totalCredits={exercise.totalCredits}
+                isReleased={isReleased}
               />
             </Suspense>
-            {newest?.build.state === "ERROR" && (
+            {(newest?.build.state === "ERROR" ||
+              participation.counted?.build.state === "ERROR") && (
               <BuildAgain
                 repositoryId={participation.repository.id}
                 onChange={onChange}
@@ -91,6 +100,7 @@ export function StudentDialog({
               dueDate={participation.dueDate}
               exerciseDueDate={exercise.dueDate}
               isAdmin={isAdmin}
+              isReleased={isReleased}
             />
           </Section>
           <Section title="Repository">
@@ -115,12 +125,14 @@ function Submissions({
   newestKey,
   countedId,
   totalCredits,
+  isReleased,
 }: {
   participationId: string;
   /** Another one after a push or a build: then the list is loaded again. */
   newestKey: string;
   countedId: string | undefined;
   totalCredits: number;
+  isReleased: boolean;
 }) {
   const { programmingParticipation } = useLazyLoadQuery<StudentDialogQuery>(
     graphql`
@@ -145,6 +157,7 @@ function Submissions({
       countedId={countedId}
       totalCredits={totalCredits}
       forStaff
+      isReleased={isReleased}
     />
   ) : (
     <EmptyState title="Nothing submitted yet" />

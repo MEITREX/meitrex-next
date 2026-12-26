@@ -6,8 +6,10 @@ import de.unistuttgart.iste.meitrex.contracts.course.CourseApi
 import de.unistuttgart.iste.meitrex.contracts.event.ContentProgressedEvent
 import de.unistuttgart.iste.meitrex.contracts.event.CrudOperation
 import de.unistuttgart.iste.meitrex.contracts.event.DELETED_USER
+import de.unistuttgart.iste.meitrex.contracts.event.GradeNotifications
 import de.unistuttgart.iste.meitrex.contracts.event.ItemChangeEvent
 import de.unistuttgart.iste.meitrex.contracts.event.NotificationEvent
+import de.unistuttgart.iste.meitrex.contracts.event.NotificationsWithdrawnEvent
 import de.unistuttgart.iste.meitrex.contracts.event.ServerSource
 import de.unistuttgart.iste.meitrex.contracts.event.SubmissionCompletedEvent
 import de.unistuttgart.iste.meitrex.generated.dto.ContentType
@@ -28,22 +30,22 @@ import de.unistuttgart.iste.meitrex.generated.dto.Task
 import de.unistuttgart.iste.meitrex.generated.dto.TaskOutput
 import de.unistuttgart.iste.meitrex.generated.dto.TaskResult
 import de.unistuttgart.iste.meitrex.generated.dto.UserRoleInCourse
+import de.unistuttgart.iste.meitrex.media.MediaSettings
 import de.unistuttgart.iste.meitrex.media.upload.UploadPolicy
 import de.unistuttgart.iste.meitrex.media.upload.UploadedFile
+import de.unistuttgart.iste.meitrex.media.upload.cleanFileName
 import de.unistuttgart.iste.meitrex.platform.error.InvalidInputException
 import de.unistuttgart.iste.meitrex.platform.error.MeitrexNotFoundException
 import de.unistuttgart.iste.meitrex.platform.event.DomainEvents
 import de.unistuttgart.iste.meitrex.platform.persistence.getOrThrow
 import de.unistuttgart.iste.meitrex.platform.security.hasAccessToCourse
 import de.unistuttgart.iste.meitrex.platform.security.requireAccessToCourse
-import java.time.OffsetDateTime
-import java.util.UUID
+import de.unistuttgart.iste.meitrex.platform.settings.SettingsService
+import de.unistuttgart.iste.meitrex.platform.settings.isReached
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
-
-/** More than anybody needs who hands in by hand. */
-private const val MAX_SOLUTIONS = 10
-private const val MAX_FILES = 20
+import java.time.OffsetDateTime
+import java.util.UUID
 
 /** Every function checks what the user may do, always against the course the exercise really belongs to. */
 @Service
@@ -54,6 +56,7 @@ class SubmissionService(
     private val fileRepository: SubmissionFileRepository,
     private val files: SubmissionFiles,
     private val policy: UploadPolicy,
+    private val settings: SettingsService,
     private val contents: ContentApi,
     private val courses: CourseApi,
     private val events: DomainEvents,
@@ -135,6 +138,8 @@ class SubmissionService(
     fun removeTask(assessmentId: UUID, itemId: UUID, user: LoggedInUser): SubmissionExercise {
         val exercise = managed(assessmentId, user)
         if (!exercise.tasks.removeIf { it.id == itemId }) throw MeitrexNotFoundException("Task", itemId)
+        val graded = exercise.solutions.filter { it.status != Status.pending && (it.scores[itemId] ?: 0) > 0 && it.isNewest() }.map { it.userId }
+        if (graded.isNotEmpty()) events.publish(gradeNotifications(exercise).changed(graded.distinct()))
         events.publish(ItemChangeEvent(itemId, CrudOperation.DELETE))
         return exercise.toDto(exercise.solutions)
     }
@@ -157,20 +162,44 @@ class SubmissionService(
         user.requireAccessToCourse(exercise.courseId, UserRoleInCourse.TUTOR)
         if (input.results.any { (it.score ?: 0) < 0 }) throw InvalidInputException("Points must not be negative.")
         val taskIds = exercise.tasks.map { it.id }.toSet()
+        val before = solution.scores.toMap()
         input.results.filter { it.itemId in taskIds }.forEach { result ->
             val score = result.score
             if (score == null) solution.scores.remove(result.itemId) else solution.scores[result.itemId] = score
         }
+        val isFirstResult = solution.status == Status.pending
+        val isOtherResult = isFirstResult || solution.status != input.status || solution.scores != before
         solution.status = input.status
         if (input.status != Status.pending) {
+            // until the first result the student can exchange files, also while the tutor reads them
+            val arrived = solution.files.filter { it.objectKey != null }.map { it.id!! }.toSet()
+            if (isFirstResult && input.fileIds != null && input.fileIds!!.toSet() != arrived) {
+                throw InvalidInputException("The student has changed the files since you opened them. Look at them again, then publish the result.", "FILES_CHANGED")
+            }
             val missing = exercise.tasks.filter { it.id !in solution.scores }.sortedBy { it.number }
             if (missing.isNotEmpty()) {
                 throw InvalidInputException("Points are missing for: ${missing.joinToString { "${it.number}. ${it.name}" }}", "SCORES_MISSING")
             }
             publishResult(solution)
         }
+        // the page of the student shows the newest hand-in
+        if (solution.isNewest()) {
+            val student = listOf(solution.userId)
+            if (input.status == Status.pending) {
+                if (!isFirstResult) events.publish(NotificationsWithdrawnEvent(listOf(exercise.id), student))
+            } else if (isOtherResult) {
+                events.publish(gradeNotifications(exercise).run { if (isFirstResult) graded(student) else changed(student) })
+            }
+        }
         return solution.toResult()
     }
+
+    private fun SolutionEntity.isNewest() = exercise.solutions.last { it.userId == userId } == this
+
+    private fun gradeNotifications(exercise: SubmissionExerciseEntity) = GradeNotifications(
+        exercise.courseId, exercise.id, contents.contentsByIds(listOf(exercise.id)).firstOrNull()?.metadata?.name ?: "Submission",
+        "/courses/${exercise.courseId}/submissions/${exercise.id}",
+    )
 
     private fun publishResult(solution: SolutionEntity) {
         val tasks = solution.exercise.tasks
@@ -195,8 +224,10 @@ class SubmissionService(
     fun forStudent(assessmentId: UUID, user: LoggedInUser): SubmissionExercise {
         val exercise = exercises.getOrThrow(assessmentId)
         user.requireAccessToCourse(exercise.courseId)
-        val dto = exercise.toDto(exercise.solutions.filter { it.userId == user.id }, drafts = false)
-        return if (user.mayWorkOn(exercise)) dto else dto.copy(files = emptyList(), tasks = emptyList())
+        val own = exercise.solutions.filter { it.userId == user.id }
+        val dto = exercise.toDto(own, drafts = false)
+        // who has a result may still read what it is about, even if the content was locked again
+        return if (user.mayWorkOn(exercise) || own.any { it.status != Status.pending }) dto else dto.copy(files = emptyList(), tasks = emptyList())
     }
 
     private fun LoggedInUser.mayWorkOn(exercise: SubmissionExerciseEntity) =
@@ -208,8 +239,9 @@ class SubmissionService(
         if (!user.mayWorkOn(exercise)) throw InvalidInputException("This content is not open yet.", "NOT_AVAILABLE")
         exercise.requireOpen()
         solutions.lockHandIn("media.hand-in ${exercise.id} ${user.id}")
-        if (solutions.countByExerciseIdAndUserId(exercise.id, user.id) >= MAX_SOLUTIONS) {
-            throw InvalidInputException("You can start at most $MAX_SOLUTIONS hand-ins for one exercise. Use your last one.", "LIMIT_REACHED")
+        if (settings.isReached(MediaSettings.SUBMISSION_MAX_HAND_INS, solutions.countByExerciseIdAndUserId(exercise.id, user.id).toLong(), exercise.courseId)) {
+            val most = settings.get(MediaSettings.SUBMISSION_MAX_HAND_INS, exercise.courseId)
+            throw InvalidInputException("You can start at most $most hand-ins for one exercise. Use your last one.", "LIMIT_REACHED")
         }
         return solutions.save(SolutionEntity(exercise, user)).toDto(drafts = false)
     }
@@ -229,8 +261,9 @@ class SubmissionService(
     private fun requireRoomFor(solution: SolutionEntity, size: Long) {
         val exercise = solution.exercise
         solutions.lockHandIn("media.hand-in ${exercise.id} ${solution.userId}")
-        if (solution.files.size >= MAX_FILES) {
-            throw InvalidInputException("A hand-in can have at most $MAX_FILES files. Delete one you no longer need first.", "LIMIT_REACHED")
+        if (settings.isReached(MediaSettings.SUBMISSION_MAX_FILES, solution.files.size.toLong(), exercise.courseId)) {
+            val most = settings.get(MediaSettings.SUBMISSION_MAX_FILES, exercise.courseId)
+            throw InvalidInputException("A hand-in can have at most $most files. Delete one you no longer need first.", "LIMIT_REACHED")
         }
         val limit = policy.submissionTotalMb(exercise.courseId)
         if (fileRepository.sizeOfHandIns(exercise.id, solution.userId) + size > limit * 1024L * 1024) {
@@ -280,6 +313,7 @@ class SubmissionService(
     fun deleteAll(ids: Collection<UUID>, courseId: UUID? = null) {
         val found = exercises.lockIds(ids, courseId)
         if (found.isEmpty()) return
+        solutions.lockIdsOfExercises(found) // before their files, see SubmissionFiles.lock
         files.dispose(fileRepository.findIdsByExercises(found))
         exercises.deleteAllCascading(found)
     }
@@ -303,8 +337,9 @@ class SubmissionService(
     }
 
     private fun checkedName(name: String): String {
-        if (name.isBlank() || name.length > 255) throw InvalidInputException("A file name must have 1 to 255 characters.")
-        return name.trim()
+        val clean = cleanFileName(name)
+        if (clean.length !in 1..255) throw InvalidInputException("A file name must have 1 to 255 characters.")
+        return clean
     }
 
     private fun SubmissionExerciseEntity.toDto(visible: List<SolutionEntity>, drafts: Boolean = true) = SubmissionExercise(

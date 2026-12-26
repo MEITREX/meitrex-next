@@ -31,48 +31,80 @@
   "perCourse" : true,
   "globalOffWins" : true
 }, {
-  "key" : "ai.limits.course-tokens-per-day",
-  "label" : "Tokens of a course",
-  "description" : "For everybody in one course together in 24 hours; 0: no limit.",
+  "key" : "ai.limits.concurrent-answers",
+  "label" : "Answers at the same time",
+  "description" : "How many questions the tutor answers at once. When all places are taken, further questions wait a few seconds; then people are asked to try again. Ask the provider of the model how many it can handle. Counts for each instance of the application, if there are several.",
   "type" : "INTEGER",
-  "default" : 50000000,
-  "minimum" : 0,
+  "default" : 50,
+  "minimum" : 1,
+  "maximum" : 2000,
   "perCourse" : false,
   "globalOffWins" : false
 }, {
+  "key" : "ai.limits.course-tokens-per-day",
+  "label" : "Tokens per course",
+  "description" : "For everybody in one course together in 24 hours. After that nobody can use the AI in this course for some hours.",
+  "type" : "INTEGER",
+  "default" : 100000000,
+  "minimum" : 100000,
+  "maximum" : 2000000000,
+  "zeroMeansNoLimit" : true,
+  "perCourse" : true,
+  "courseValueBySuperUserOnly" : true,
+  "globalOffWins" : false
+}, {
   "key" : "ai.limits.hints-per-day",
-  "label" : "Hints",
-  "description" : "Per user in 24 hours.",
+  "label" : "Hints per person",
+  "description" : "In 24 hours, for quiz questions without hints of the lecturer. After that the person gets no more for some hours.",
   "type" : "INTEGER",
   "default" : 50,
-  "minimum" : 0,
+  "minimum" : 1,
+  "maximum" : 100000,
+  "zeroMeansNoLimit" : true,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "ai.limits.retries-per-day",
+  "label" : "Processing a file again",
+  "description" : "How often lecturers may have one file processed again in 24 hours. It can take hours and many tokens. After that they are asked to try again the next day.",
+  "type" : "INTEGER",
+  "default" : 5,
+  "minimum" : 1,
+  "maximum" : 100000,
+  "zeroMeansNoLimit" : true,
   "perCourse" : false,
   "globalOffWins" : false
 }, {
   "key" : "ai.limits.tokens-per-day",
-  "label" : "Tokens",
-  "description" : "Per user in 24 hours, questions and answers of all features.",
+  "label" : "Tokens per person",
+  "description" : "In 24 hours, for questions and answers of all AI features. A question to the tutor takes about 20,000. After that the person cannot use the AI for some hours.",
   "type" : "INTEGER",
   "default" : 500000,
-  "minimum" : 0,
+  "minimum" : 20000,
+  "maximum" : 2000000000,
+  "zeroMeansNoLimit" : true,
   "perCourse" : false,
   "globalOffWins" : false
 }, {
   "key" : "ai.limits.total-tokens-per-day",
-  "label" : "Tokens of the installation",
-  "description" : "For everybody and everything in 24 hours; 0: no limit. The processing of files counts too, and waits when they are used up.",
+  "label" : "Tokens of the whole installation",
+  "description" : "For everybody and everything in 24 hours. After that nobody can use the AI for some hours, and new files wait to be processed.",
   "type" : "INTEGER",
-  "default" : 200000000,
-  "minimum" : 0,
+  "default" : 400000000,
+  "minimum" : 100000,
+  "maximum" : 2000000000,
+  "zeroMeansNoLimit" : true,
   "perCourse" : false,
   "globalOffWins" : false
 }, {
   "key" : "ai.limits.turns-per-day",
-  "label" : "Questions to the tutor",
-  "description" : "Per user in 24 hours.",
+  "label" : "Questions to the tutor per person",
+  "description" : "In 24 hours. After that the tutor asks the person to come back in a few hours.",
   "type" : "INTEGER",
   "default" : 100,
-  "minimum" : 0,
+  "minimum" : 1,
+  "maximum" : 100000,
+  "zeroMeansNoLimit" : true,
   "perCourse" : false,
   "globalOffWins" : false
 }, {
@@ -191,10 +223,11 @@
 }, {
   "key" : "ai.tutor.retention-days",
   "label" : "Days until chats are deleted",
-  "description" : "Counted from the last question; 0 keeps them.",
+  "description" : "Counted from the last question; 0 keeps them. Holds for the tutor's feedback after quizzes, too.",
   "type" : "INTEGER",
   "default" : 180,
   "minimum" : 0,
+  "maximum" : 3650,
   "perCourse" : false,
   "globalOffWins" : false
 }, {
@@ -203,6 +236,16 @@
   "description" : "A second model checks whether each cited page supports the statement.",
   "type" : "BOOLEAN",
   "default" : true,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "ai.usage-retention-days",
+  "label" : "Days until the use of AI is deleted",
+  "description" : "Tokens for each task, model and course, without persons: who it was is forgotten after one day. For whoever wants to know what a semester costs.",
+  "type" : "INTEGER",
+  "default" : 90,
+  "minimum" : 2,
+  "maximum" : 3650,
   "perCourse" : false,
   "globalOffWins" : false
 }, {
@@ -282,6 +325,17 @@
   "minimum" : 1,
   "maximum" : 36500,
   "perCourse" : true,
+  "globalOffWins" : false
+}, {
+  "key" : "flashcard.rounds-per-day",
+  "label" : "Rounds of one flashcard set per person and day",
+  "description" : "Nobody learns a set more often on a day. Students can go on after that, but further rounds count no longer for progress and experience points. This stops scripts that would fill the database.",
+  "type" : "INTEGER",
+  "default" : 100,
+  "minimum" : 5,
+  "maximum" : 100000,
+  "zeroMeansNoLimit" : true,
+  "perCourse" : false,
   "globalOffWins" : false
 }, {
   "key" : "gamification.achievements.coins",
@@ -698,6 +752,16 @@
   "perCourse" : true,
   "globalOffWins" : true
 }, {
+  "key" : "media.forum.max-mentions",
+  "label" : "Mentions in one post",
+  "description" : "How many people a forum post may mention with @. Each of them is notified. With 0 nobody can be mentioned.",
+  "type" : "INTEGER",
+  "default" : 10,
+  "minimum" : 0,
+  "maximum" : 100,
+  "perCourse" : true,
+  "globalOffWins" : false
+}, {
   "key" : "media.forum.profanity-filter",
   "label" : "Filter swear words",
   "description" : "Replaces German and English swear words in new posts with asterisks.",
@@ -734,6 +798,26 @@
   "perCourse" : true,
   "globalOffWins" : false
 }, {
+  "key" : "media.submission.max-files",
+  "label" : "Files in one hand-in",
+  "description" : "Whoever wants to add more is asked to delete one first.",
+  "type" : "INTEGER",
+  "default" : 20,
+  "minimum" : 1,
+  "maximum" : 500,
+  "perCourse" : true,
+  "globalOffWins" : false
+}, {
+  "key" : "media.submission.max-hand-ins",
+  "label" : "Hand-ins of a student for one exercise",
+  "description" : "Whoever wants to start another one is asked to use the last one.",
+  "type" : "INTEGER",
+  "default" : 10,
+  "minimum" : 1,
+  "maximum" : 500,
+  "perCourse" : true,
+  "globalOffWins" : false
+}, {
   "key" : "media.submission.max-size-mb",
   "label" : "Largest file students may hand in (MB)",
   "description" : "Larger files are refused.",
@@ -754,6 +838,17 @@
   "perCourse" : true,
   "globalOffWins" : false
 }, {
+  "key" : "media.submission.uploads-per-quarter-hour",
+  "label" : "Uploads of a student in 15 minutes",
+  "description" : "Counts files that were deleted again, too. Further uploads are refused until the 15 minutes are over. This stops scripts that would fill the storage.",
+  "type" : "INTEGER",
+  "default" : 60,
+  "minimum" : 5,
+  "maximum" : 100000,
+  "zeroMeansNoLimit" : true,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
   "key" : "notification.retention-days",
   "label" : "Keep notifications for (days)",
   "description" : "Older notifications are deleted every night, read or not.",
@@ -765,11 +860,11 @@
   "globalOffWins" : false
 }, {
   "key" : "notification.sources",
-  "label" : "Sources of notifications",
-  "description" : "Parts of the application that may notify users. Users can opt out of what is allowed here.",
+  "label" : "Notifications users may get",
+  "description" : "What the bell may tell users. They can switch off for themselves what is allowed here.",
   "type" : "MULTI_CHOICE",
-  "default" : [ "COURSE", "CHAPTER", "CONTENT", "MEDIA", "GAMIFICATION", "REWARD", "SKILL", "FLASHCARD", "QUIZ", "TUTOR", "PROGRAMMING" ],
-  "options" : [ "COURSE", "CHAPTER", "CONTENT", "MEDIA", "GAMIFICATION", "REWARD", "SKILL", "FLASHCARD", "QUIZ", "TUTOR", "PROGRAMMING" ],
+  "default" : [ "COURSE", "CHAPTER", "CONTENT", "MEDIA", "GAMIFICATION", "REWARD", "SKILL", "FLASHCARD", "QUIZ", "TUTOR", "PROGRAMMING", "MENTION", "REPLY", "GRADE" ],
+  "options" : [ "COURSE", "CHAPTER", "CONTENT", "MEDIA", "GAMIFICATION", "REWARD", "SKILL", "FLASHCARD", "QUIZ", "TUTOR", "PROGRAMMING", "MENTION", "REPLY", "GRADE" ],
   "perCourse" : true,
   "globalOffWins" : false
 }, {
@@ -778,6 +873,17 @@
   "description" : "Course administrators may allow it per exercise. Works only if the deployment permits it as well.",
   "type" : "BOOLEAN",
   "default" : false,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "programming.builds.kept_logs",
+  "label" : "Keep build logs (hand-ins)",
+  "description" : "For each student and exercise, the logs of this many newest hand-ins are kept, and that of the best one. Others are deleted at night. Results stay.",
+  "type" : "INTEGER",
+  "default" : 20,
+  "minimum" : 1,
+  "maximum" : 10000,
+  "zeroMeansNoLimit" : true,
   "perCourse" : false,
   "globalOffWins" : false
 }, {
@@ -846,6 +952,58 @@
   "perCourse" : false,
   "globalOffWins" : false
 }, {
+  "key" : "programming.repositories.max_file_mb",
+  "label" : "Largest file in a repository (MiB)",
+  "description" : "A push with a larger file is refused.",
+  "type" : "INTEGER",
+  "default" : 10,
+  "minimum" : 1,
+  "maximum" : 50,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "programming.repositories.pushes_per_day",
+  "label" : "Pushes per day",
+  "description" : "Of one student to one exercise in 24 hours, since each push is built. Further ones are refused until the next day.",
+  "type" : "INTEGER",
+  "default" : 300,
+  "minimum" : 5,
+  "maximum" : 100000,
+  "zeroMeansNoLimit" : true,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "programming.repositories.pushes_per_minute",
+  "label" : "Pushes per minute",
+  "description" : "Of one student to one exercise. Further ones are refused with the advice to wait a minute. This stops scripts that push in a loop.",
+  "type" : "INTEGER",
+  "default" : 10,
+  "minimum" : 1,
+  "maximum" : 1000,
+  "zeroMeansNoLimit" : true,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "programming.repositories.staff_mb",
+  "label" : "Space for a repository of lecturers (MiB)",
+  "description" : "For each template, solution and test repository. When it is used up, pushes are refused.",
+  "type" : "INTEGER",
+  "default" : 1024,
+  "minimum" : 10,
+  "maximum" : 1048576,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "programming.repositories.student_mb",
+  "label" : "Space for the repositories of a student (MiB)",
+  "description" : "For all exercises together. When it is used up, pushes are refused. Compare it with the size of the volume.",
+  "type" : "INTEGER",
+  "default" : 1024,
+  "minimum" : 10,
+  "maximum" : 1048576,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
   "key" : "quiz.client-reported-results.enabled",
   "label" : "Accept results judged by the browser",
   "description" : "Students' browsers may report which questions were answered correctly, which students can fake. Only has an effect where quizzes are not corrected on the server.",
@@ -868,6 +1026,17 @@
   "type" : "BOOLEAN",
   "default" : true,
   "perCourse" : true,
+  "globalOffWins" : false
+}, {
+  "key" : "quiz.submissions-per-day",
+  "label" : "Submissions of one quiz per person and day",
+  "description" : "Far more than anybody practises. Further ones are refused until the next day. This stops scripts that would fill the database.",
+  "type" : "INTEGER",
+  "default" : 100,
+  "minimum" : 5,
+  "maximum" : 100000,
+  "zeroMeansNoLimit" : true,
+  "perCourse" : false,
   "globalOffWins" : false
 }, {
   "key" : "reward.enabled",
@@ -963,9 +1132,33 @@
   "perCourse" : false,
   "globalOffWins" : false
 }, {
+  "key" : "user.default-notifications-grade",
+  "label" : "Grade notifications until users choose themselves",
+  "description" : "Whether users are notified about new and changed grades until they choose themselves.",
+  "type" : "BOOLEAN",
+  "default" : true,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
   "key" : "user.default-notifications-lecture",
   "label" : "Lecture notifications until users choose themselves",
   "description" : "Whether users are notified about new contents of their courses until they choose themselves.",
+  "type" : "BOOLEAN",
+  "default" : true,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "user.default-notifications-mention",
+  "label" : "Mention notifications until users choose themselves",
+  "description" : "Whether users are notified when somebody mentions them in a forum until they choose themselves.",
+  "type" : "BOOLEAN",
+  "default" : true,
+  "perCourse" : false,
+  "globalOffWins" : false
+}, {
+  "key" : "user.default-notifications-reply",
+  "label" : "Answer notifications until users choose themselves",
+  "description" : "Whether users are notified about answers to their posts in a forum until they choose themselves.",
   "type" : "BOOLEAN",
   "default" : true,
   "perCourse" : false,

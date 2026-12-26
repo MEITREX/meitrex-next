@@ -71,6 +71,7 @@ extend type Mutation {
   Updates the result for a solution. With the status pending it is a draft that the student does not see, also if it was
   published before. Any other status publishes it and needs a score for every task, given now or before; otherwise the call
   fails with the code SCORES_MISSING, names the tasks and saves nothing. The ids of the assessment and course are ignored.
+  Fails with the code FILES_CHANGED if the hand-in no longer has the files named in the input.
   🔒 The user must be a tutor in the course the exercise is in to perform this action.
   """
   updateResult(result: InputResult!): Result!

@@ -83,6 +83,7 @@ class QuestionBodyTest {
         assertThat(question.isCorrect(answer(number = 0.4))).isTrue()
         assertThat(question.isCorrect(answer(number = 0.2))).isTrue()
         assertThat(question.isCorrect(answer(number = 0.41))).isFalse()
+        assertThat(question.isCorrect(answer(number = Double.POSITIVE_INFINITY))).describedAs("1e999").isFalse()
         assertThat(question.isCorrect(answer())).isFalse()
     }
 

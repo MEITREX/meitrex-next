@@ -68,6 +68,9 @@ val page = courses.findAll(filter?.title.toSpecification<CourseEntity>("title"),
 Allow sorting by named fields only, and end with the id. Without it, two pages can show the same row. `checkedSort` in
 the module `course` does both.
 
+A filter that contains filters needs a limit, because each part is a condition for the database. `requireSimple` in the
+module `course` allows 50 parts in 5 levels.
+
 ## Errors
 
 A failed query or mutation still has the HTTP status 200, except for a missing or expired token (401) and the
@@ -103,8 +106,9 @@ A query can be 25 levels deep. An answer can have 200,000 values, otherwise the 
 document run one after another, and data loaded before a mutation is loaded again after it.
 
 A request can be 1 MB large (`REQUEST_TOO_LARGE`). Six requests of one user are worked on at the same time, further ones
-wait (`TOO_MANY_REQUESTS` after 30 seconds). An SQL statement of a request is stopped after 30 seconds (`TOOK_TOO_LONG`); jobs
-and listeners have no such limit. So move work that takes long into an event or a job. A list has at most 1000 elements per page.
-A connection for subscriptions carries at most 50 of them, and a user can have 50 connections. Subscriptions run over the
-WebSocket only, queries and mutations over HTTP only. An operator can change most of these numbers, see
+wait (`TOO_MANY_REQUESTS` after 30 seconds). The start of a subscription counts as a request, but not the time that it
+is open. An SQL statement of a request is stopped after 30 seconds (`TOOK_TOO_LONG`); jobs and listeners have no such
+limit. So move work that takes long into an event or a job. A list has at most 1000 elements per page. A connection for
+subscriptions carries at most 50 of them, and a user can have 50 connections. These are the defaults. Subscriptions run over the WebSocket only,
+queries and mutations over HTTP only. An operator can change most of these numbers, see
 [`meitrex.web`](../reference/environment.md).

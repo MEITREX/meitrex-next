@@ -2,6 +2,7 @@ import type { useAttemptsCreateMutation } from "@/__generated__/useAttemptsCreat
 import type { useAttemptsEvaluateMutation } from "@/__generated__/useAttemptsEvaluateMutation.graphql";
 import type { useAttemptsQuery } from "@/__generated__/useAttemptsQuery.graphql";
 import type { useAttemptsSaveMutation } from "@/__generated__/useAttemptsSaveMutation.graphql";
+import { useReopened, useSearchParams } from "@/src/navigation";
 import { toRequestError, useRequest } from "@/src/request";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -82,7 +83,8 @@ export function useAttempts(assessmentId: string, studentId: string) {
   const attempts = exercise.solutionsByStudent;
 
   /** Undefined for the newest, which is the draft if there is one. */
-  const [selectedId, setSelectedId] = useState<string>();
+  const linkedId = useSearchParams().get("attempt") ?? undefined;
+  const [selectedId, setSelectedId] = useState(linkedId);
   /** Code of the draft that is not saved yet. */
   const [edited, setEdited] = useState<string>();
 
@@ -168,6 +170,11 @@ export function useAttempts(assessmentId: string, studentId: string) {
       studentId,
     }).toPromise();
   }, [environment, assessmentId, studentId]);
+
+  useReopened(() => {
+    setSelectedId(linkedId);
+    reload().catch(() => {});
+  });
 
   const isEvaluating = attempts.some(
     (attempt) => stateOf(attempt) === "evaluating",

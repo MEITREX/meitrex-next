@@ -10,6 +10,8 @@ import de.unistuttgart.iste.meitrex.contracts.event.ContentProgressedEvent
 import de.unistuttgart.iste.meitrex.contracts.event.CrudOperation
 import de.unistuttgart.iste.meitrex.contracts.event.ItemChangeEvent
 import de.unistuttgart.iste.meitrex.contracts.event.NotificationEvent
+import de.unistuttgart.iste.meitrex.contracts.event.NotificationsWithdrawnEvent
+import de.unistuttgart.iste.meitrex.contracts.event.ServerSource
 import de.unistuttgart.iste.meitrex.contracts.event.UserDataDeletionEvent
 import de.unistuttgart.iste.meitrex.generated.dto.AssignmentType
 import de.unistuttgart.iste.meitrex.generated.dto.CourseMembership
@@ -561,5 +563,48 @@ class AssignmentTest(
         run(student, query).path("$path.description").valueIsNull()
         save(credits(student.id, second to 1.0, third to 1.0)).errors().verify()
         assertThat(run(student, query).text("$path.description")).isEqualTo("Prove it")
+    }
+
+    // --- what students hear ---
+
+    private fun grades() = published.of<NotificationEvent>().filter { it.serverSource == ServerSource.GRADE }.toList()
+
+    @Test
+    fun `students hear of a complete grading and of other points, not of a part`() {
+        val (a, b, plain) = sheet().cells()
+        val other = UUID.randomUUID()
+        members(student.id, other)
+        save(credits(student.id, a to 2.0, plain to 3.0)).errors().verify()
+        assertThat(grades()).isEmpty()
+        repeat(2) { save(credits(student.id, b to 1.0), credits(other, a to 1.0, b to 1.0, plain to 1.0)).errors().verify() }
+        with(grades().single()) {
+            assertThat(title).isEqualTo("Graded: Library")
+            assertThat(userIds).containsExactlyInAnyOrder(student.id, other)
+            assertThat(link).isEqualTo("/courses/$courseId/assignment/$assessmentId")
+            assertThat(message).isEmpty()
+        }
+        // the same sum in another way
+        save(credits(student.id, a to 1.0, b to 2.0)).errors().verify()
+        assertThat(grades().drop(1).map { it.title to it.userIds }).containsExactly("Points changed: Library" to listOf(student.id))
+
+        assertThat(published.of<NotificationsWithdrawnEvent>()).isEmpty()
+        repeat(2) { save(credits(student.id, plain to null)).errors().verify() }
+        assertThat(published.of<NotificationsWithdrawnEvent>().map { it.objectIds to it.userIds }).containsExactly(listOf(assessmentId) to listOf(student.id))
+        save(credits(student.id, plain to 3.0)).errors().verify()
+        assertThat(grades().drop(2).map { it.title to it.userIds }).containsExactly("Graded: Library" to listOf(student.id))
+    }
+
+    @Test
+    fun `a changed sheet tells those whose points are others, and takes back what is incomplete now`() {
+        val (a, b, plain) = sheet().cells()
+        val other = UUID.randomUUID()
+        members(student.id, other)
+        save(credits(student.id, a to 2.0, b to 1.0, plain to 3.0), credits(other, a to 2.0, b to 1.0, plain to 0.0)).errors().verify()
+        fun change(mutation: String) = run(admin, """mutation { mutateAssignment(assessmentId: "$assessmentId") { $mutation } }""").errors().verify()
+        change("""deleteExercise(itemId: "$plain")""")
+        assertThat(grades().drop(1).map { it.title to it.userIds }).containsExactly("Points changed: Library" to listOf(student.id))
+        change("""createExercise(input: {itemId: "${UUID.randomUUID()}", totalExerciseCredits: 10, subexercises: []}) { itemId }""")
+        assertThat(published.of<NotificationsWithdrawnEvent>().single().userIds).containsExactlyInAnyOrder(student.id, other)
+        assertThat(grades()).hasSize(2)
     }
 }

@@ -136,6 +136,7 @@ class AssignmentGradingService(
     }
 
     private companion object {
+        /** One transaction; an import sends its students in several requests. */
         const val MAX_STUDENTS = 200
     }
 }

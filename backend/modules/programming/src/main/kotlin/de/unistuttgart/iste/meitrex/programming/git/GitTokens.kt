@@ -29,7 +29,7 @@ data class IssuedToken(val token: String, val expiresAt: OffsetDateTime)
  * the same token can be worked out again, which EduIDE needs: it recognises a session by the whole clone URL.
  */
 @Service
-class GitTokens(properties: ProgrammingProperties, private val tokens: GitTokenRepository) {
+class GitTokens(private val properties: ProgrammingProperties, private val tokens: GitTokenRepository) {
     private val random = SecureRandom()
     private val key = SecretKeySpec(readKey(properties), "HmacSHA256")
 
@@ -74,10 +74,10 @@ class GitTokens(properties: ProgrammingProperties, private val tokens: GitTokenR
     }
 
     private fun lifetime(purpose: TokenPurpose) = when (purpose) {
-        TokenPurpose.CLONE -> Duration.ofDays(180)
-        TokenPurpose.STAFF -> Duration.ofDays(90)
-        TokenPurpose.IDE -> Duration.ofDays(30)
-    }
+        TokenPurpose.CLONE -> properties.git.studentTokenDays
+        TokenPurpose.STAFF -> properties.git.staffTokenDays
+        TokenPurpose.IDE -> properties.git.ideTokenDays
+    }.let(Duration::ofDays)
 
     private fun newId() = String(CharArray(ID_LENGTH) { ALPHABET[random.nextInt(ALPHABET.length)] })
 

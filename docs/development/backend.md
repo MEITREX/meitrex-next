@@ -36,7 +36,7 @@ Postgres 18 with pgvector.
    quiz 05, flashcard 06, assignment 07, programming 08, skilllevel 09, reward 10, gamification 11, notification 12, ai 13.
 8. **Configurable behaviour** is a `Setting` registered through a `SettingsContribution` bean, so administrators can
    change it at run time and a deployment can pin it. Things only an operator may decide (addresses, secrets) are
-   `@ConfigurationProperties` under `meitrex.<module>`.
+   `@ConfigurationProperties` under `meitrex.<module>`. For limits, see [A limit](adding-a-feature.md#a-limit).
 9. **Errors** the user should read implement `UserFacingException`. Everything else reaches the client as a reference only.
 10. **No secrets or personal data in logs.**
 11. **GraphQL execution:** resolvers of one request run one after another, data loaders are emptied before each mutation,

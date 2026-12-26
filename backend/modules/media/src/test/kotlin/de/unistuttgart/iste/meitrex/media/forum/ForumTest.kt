@@ -124,11 +124,20 @@ class ForumTest(@Autowired val publisher: DomainEvents) : MediaTest() {
     fun `each accepted answer is rewarded once, and one's own never`() {
         val thread = ask()
         val (own, foreign) = answer(thread, author) to answer(thread, other)
+        assertThat(events.of<ForumActivityEvent>().filter { it.activity == ForumActivity.ANSWER }.map { it.userId }).containsExactly(other.id)
         for (post in listOf(own, own, own, foreign, foreign, foreign)) author.run("""mutation { selectAnswer(postId: "$post") { id } }""").id("selectAnswer.id")
         val accepted = events.of<ForumActivityEvent>().filter { it.activity == ForumActivity.ANSWER_ACCEPTED }
         assertThat(accepted.map { it.userId }.toSet()).containsExactly(other.id)
         assertThat(accepted.map { it.eventId }.toSet()).hasSize(1)
-        assertThat(events.of<ForumActivityEvent>().map { it.eventId }.toSet()).hasSize(4)
+        assertThat(events.of<ForumActivityEvent>().map { it.eventId }.toSet()).hasSize(3)
+
+        val ofTutor = answer(thread, tutor)
+        val select = """mutation { selectAnswer(postId: "$ofTutor") { id } }"""
+        fun rewards() = events.of<ForumActivityEvent>().count { it.activity == ForumActivity.ANSWER_ACCEPTED && it.userId == tutor.id }
+        tutor.run(select).id("selectAnswer.id")
+        assertThat(rewards()).describedAs("accepted by the tutor who wrote it").isZero()
+        repeat(2) { author.run(select).id("selectAnswer.id") }
+        assertThat(rewards()).describedAs("accepted by the student who asked").isEqualTo(1)
     }
 
     @Test

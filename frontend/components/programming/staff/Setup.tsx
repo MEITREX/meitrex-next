@@ -32,6 +32,7 @@ export function Setup({
             name
             studentMessage
           }
+          hiddenTests
           network
           timeoutSeconds
           cpuMillis
@@ -114,6 +115,17 @@ export function Setup({
                     {phase.studentMessage}”
                   </span>
                 ),
+            )}
+          </Setting>
+          <Setting name="Hidden tests">
+            {setup.hiddenTests ? (
+              <>
+                In{" "}
+                <code className="font-mono text-sm">{setup.hiddenTests}</code>{" "}
+                of the tests repository
+              </>
+            ) : (
+              "No directory of their own"
             )}
           </Setting>
           <Setting name="Limits">

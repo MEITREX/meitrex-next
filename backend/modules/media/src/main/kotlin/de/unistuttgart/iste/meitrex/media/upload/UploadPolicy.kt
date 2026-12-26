@@ -14,6 +14,13 @@ private const val MB = 1024L * 1024
 /** What has arrived, or is about to: then [contentType] and [start] are not known yet. */
 class UploadedFile(val name: String, val size: Long, val contentType: String? = null, val start: ByteArray? = null)
 
+/** Kept: they join emoji and Persian or Indic letters. */
+private const val JOINERS = "\u200C\u200D"
+
+/** Without what nobody sees: some of it cannot be stored, and some shows "photo-gpj.exe" as "photo-exe.jpg". */
+fun cleanFileName(name: String): String =
+    name.filterNot { it.isISOControl() || it.category == CharCategory.FORMAT && it !in JOINERS }.trim()
+
 /**
  * Which files we accept. Checked before an address is handed out, which then takes only a file of the size that was said,
  * and again with what has arrived.

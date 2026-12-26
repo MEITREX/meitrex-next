@@ -148,6 +148,33 @@ val MARKS = BooleanSetting(
 
 What only operators may decide, such as addresses and secrets, is a property instead, see rule 8 in [Backend](backend.md#rules).
 
+### A limit
+
+Every limit can be changed. Where depends on who would want to:
+
+| The limit is about | It is | Example |
+|---|---|---|
+| costs, storage, fairness: something an administrator decides while people work | an `IntSetting` | tokens in a day, pushes in a minute |
+| the machine, or the protection of the process | a property, with a comment for each: it becomes the text in the [reference](../reference/environment.md) | memory of a push, requests at the same time |
+| a format, a protocol, or a hole if somebody changed it | a constant, with a line that says why | length of a commit id |
+
+```kotlin
+val ROUNDS_PER_DAY = IntSetting(
+    "flashcard.rounds-per-day",
+    "Rounds of a user in a day",
+    "What happens to people when the limit is reached.",
+    default = 100,
+    range = 5..100_000,
+    zeroMeansNoLimit = true,
+)
+```
+
+- The range begins where people can still work, so that a typing error locks nobody out. `zeroMeansNoLimit` allows 0 in addition.
+- `settings.isReached(ROUNDS_PER_DAY, used)` compares, and knows about the 0.
+- Read the value where you need it, each time. Then a change acts at once, also for those who are waiting. Don't keep it in a field.
+- If a course needs its own value but lecturers must not raise the costs, set `courseValueBySuperUserOnly`.
+- Test it with another value than the default.
+
 ### An event
 
 If other modules should react, publish one. See [Events](events.md).

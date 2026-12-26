@@ -12,7 +12,7 @@ import {
   SettingsOutlined,
   StorefrontOutlined,
 } from "@mui/icons-material";
-import { Drawer } from "@mui/material";
+import { Badge, Drawer } from "@mui/material";
 import { Link } from "@/src/navigation";
 import { type ReactNode, Suspense, useState } from "react";
 import { LoadingState } from "@/components/ui/LoadingState";
@@ -88,6 +88,7 @@ export function BottomNav() {
 function TutorButton() {
   const isOpen = useAITutorStore((state) => state.showChat);
   const open = useAITutorStore((state) => state.openChat);
+  const hasNews = useAITutorStore((state) => state.notice !== null) && !isOpen;
   if (!usePublicSettings().isOn("ai.tutor.available")) return null;
 
   return (
@@ -98,8 +99,11 @@ function TutorButton() {
       onClick={open}
       className={`${itemClasses} text-fg-muted`}
     >
-      <ChatOutlined />
+      <Badge variant="dot" color="error" invisible={!hasNews}>
+        <ChatOutlined />
+      </Badge>
       Tutor
+      {hasNews && <span className="sr-only">, new message</span>}
     </button>
   );
 }

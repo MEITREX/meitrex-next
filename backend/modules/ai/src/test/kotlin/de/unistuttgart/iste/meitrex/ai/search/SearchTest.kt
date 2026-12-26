@@ -260,7 +260,9 @@ class SearchTest(@Autowired val hybrid: HybridSearch, @Autowired val documents: 
         openAi.requests.clear()
         search("graph")
         assertThat(jdbc.sql("select sum(prompt_tokens) from ai.usage where user_id = :id").param("id", student.id).query(Int::class.java).single()).isPositive()
-        settings.set("ai.limits.tokens-per-day", 1, null)
+        // What the search used is the token that is missing here.
+        settings.set("ai.limits.tokens-per-day", 20_000, null)
+        use(19_999, userId = student.id)
         openAi.requests.clear()
         assertThat(search("graph")).hasSize(1)
         assertThat(openAi.requests).isEmpty()

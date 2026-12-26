@@ -6,7 +6,7 @@ is about what you and your tutors can do beyond that.
 ## Tell something to everyone
 
 Select **New thread**, then **Information**. Use it for changes of dates or corrections. There is no notification for new
-threads, so say important things in another way too.
+threads, except for those you mention with `@`, so say important things in another way too.
 
 ## Moderate
 
@@ -24,6 +24,7 @@ You find these in the [settings of the course](course-settings.md):
 |---|---|
 | Course forum | Without it, the course has no forum. |
 | Anonymous forum posts | Students can hide their names from everybody in the course, also from you. Off unless you switch it on. |
+| Mentions in one post | How many people a post may mention with `@`. Each of them gets a notification. 10 unless you change it. |
 | Filter swear words | Replaces insults in posts. |
 
 Anonymous posts make it easier to ask "stupid" questions. If somebody misuses them, delete the post. Only the operators of the

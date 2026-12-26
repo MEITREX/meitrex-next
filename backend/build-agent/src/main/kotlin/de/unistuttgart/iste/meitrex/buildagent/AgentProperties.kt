@@ -20,7 +20,15 @@ data class AgentProperties(
     /** Space of a build for everything it writes. With Docker it is memory, on top of the exercise's memory limit. */
     val workspaceMb: Int = 1024,
     val pidsLimit: Long = 512,
+    /** Output that is kept of each step of a build, in KB. The rest is cut off. It is in the memory of the agent. */
+    val maxLogKb: Int = 1024,
+    /** Files with test results of a build, in MB together. They are in the memory of the agent, too. With more, the build has no results. */
+    val maxResultsMb: Int = 25,
+    /** Number of these files. Test frameworks often write one for each class. */
+    val maxResultFiles: Int = 200,
     val pullTimeoutSeconds: Long = 300,
+    /** An image this agent pulled and has not used for this long is removed from the build host. 0 keeps them for ever. */
+    val imageRetentionHours: Long = 24,
     val docker: Docker = Docker(),
     val kubernetes: Kubernetes = Kubernetes(),
 ) {
@@ -44,12 +52,12 @@ data class AgentProperties(
     data class Kubernetes(
         /** Holds nothing but builds; enforces Pod Security "restricted" and denies all traffic. */
         val namespace: String = "meitrex-builds",
-        /** Any image with sh, tar, head and nc. */
-        val helperImage: String = "busybox:1.37",
+        /** Any image with sh, tar, head and nc, pinned by digest. */
+        val helperImage: String = "busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5",
         val runtimeClassName: String? = null,
         val imagePullSecrets: List<String> = emptyList(),
         val nodeSelector: Map<String, String> = emptyMap(),
-        /** Verify at start that the cluster really blocks the network of builds. */
+        /** Verify at start and every hour that the cluster really blocks the network of builds. */
         val networkProbe: Boolean = true,
     )
 }

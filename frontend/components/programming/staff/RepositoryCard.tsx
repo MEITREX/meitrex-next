@@ -159,9 +159,10 @@ export function RepositoryCard({
         >
           <SubmissionDetails
             submissionId={submission.id}
-            buildState={submission.build.state}
+            version={submission.build.state}
             totalCredits={totalCredits}
             forStaff
+            isStaffCode
           />
         </AppDialog>
       )}

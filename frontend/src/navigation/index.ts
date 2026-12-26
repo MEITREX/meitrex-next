@@ -7,8 +7,10 @@ export { toAppPath } from "./address";
 export { Link, type LinkProps } from "./Link";
 export { NotFoundError, notFound } from "./notFound";
 export {
+  useHash,
   useParams,
   usePathname,
+  useReopened,
   useRouter,
   useSearchParams,
   type Router,

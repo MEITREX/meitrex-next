@@ -102,7 +102,10 @@ class QuizTest(
 
     /** The test database is emptied after each test, but settings are cached. */
     @AfterEach
-    fun resetSettings() = settings.all.forEach { setting -> listOf(course, null).forEach { settings.reset(setting.key, it) } }
+    fun resetSettings() = settings.all.forEach { setting ->
+        if (setting.overridableInCourse) settings.reset(setting.key, course)
+        settings.reset(setting.key, null)
+    }
 
     private fun letClientsReport() {
         settings.set(SERVER_SIDE_CORRECTION.key, false, course)
@@ -234,12 +237,20 @@ class QuizTest(
     @Test
     fun `names the pictures in all its texts, so that they can be opened with the quiz`() {
         createQuiz()
-        val (inText, inHint) = List(2) { UUID.randomUUID() }
-        fun picture(id: UUID) = """[{type: "paragraph", children: [{text: "see"}, {type: "mediaRecord", id: "$id", children: [{text: ""}]}]}]"""
-        add("Numeric", """{text: ${picture(inText)}, hint: ${picture(inHint)}, correctAnswer: 1, tolerance: 1}""")
-        assertThat(published.of<AssessmentContentMutatedEvent>().last().embeddedMediaRecordIds).containsExactlyInAnyOrder(inText, inHint)
-        add("Numeric", """{text: "$inText", correctAnswer: 1, tolerance: 1}""")
-        assertThat(published.of<AssessmentContentMutatedEvent>().last().embeddedMediaRecordIds).containsExactlyInAnyOrder(inText, inHint)
+        val pictures = mutableListOf<UUID>()
+        fun id() = UUID.randomUUID().also(pictures::add)
+        fun p() = """"[{\"type\":\"mediaRecord\",\"id\":\"${id()}\",\"children\":[{\"text\":\"\"}]}]""""
+        add("MultipleChoice", """{text: ${p()}, hint: ${p()}, answers: [{answerText: ${p()}, correct: true, feedback: ${p()}}, {answerText: ${p()}, correct: false, feedback: ${p()}}]}""")
+        add("Cloze", """{clozeElements: [{type: TEXT, text: ${p()}}, {type: BLANK, correctAnswer: "a", feedback: ${p()}}], showBlanksList: true, hint: ${p()}}""")
+        add("Association", """{text: ${p()}, hint: ${p()}, correctAssociations: [{left: ${p()}, right: ${p()}, feedback: ${p()}}, {left: ${p()}, right: ${p()}, feedback: ${p()}}]}""")
+        add("ExactAnswer", """{text: ${p()}, hint: ${p()}, feedback: ${p()}, correctAnswers: ["a"], caseSensitive: false}""")
+        add("Numeric", """{text: ${p()}, hint: ${p()}, feedback: ${p()}, correctAnswer: 1, tolerance: 1}""")
+        add("SelfAssessment", """{text: ${p()}, hint: ${p()}, solutionSuggestion: ${p()}}""")
+        // the browser sends strings of JSON as above, others may send JSON
+        add("Numeric", """{text: [{children: [{type: "mediaRecord", id: "${id()}", children: [{text: ""}]}]}], correctAnswer: 1, tolerance: 1}""")
+        assertThat(published.of<AssessmentContentMutatedEvent>().last().embeddedMediaRecordIds).containsExactlyInAnyOrderElementsOf(pictures)
+        add("Numeric", """{text: "${UUID.randomUUID()}", correctAnswer: 1, tolerance: 1}""")
+        assertThat(published.of<AssessmentContentMutatedEvent>().last().embeddedMediaRecordIds).describedAs("an id is no picture").hasSameSizeAs(pictures)
     }
 
     @Test
@@ -674,6 +685,8 @@ class QuizTest(
         submit("").errors().verify()
         val progressed = published.of<ContentProgressedEvent>().size
         submit("").failsWith("100 times today", "LIMIT_REACHED")
+        settings.set(SUBMISSIONS_PER_DAY.key, 50, null)
+        submit("").failsWith("50 times today", "LIMIT_REACHED")
         submit(answers(listOf(question)), userInCourse(course)).errors().verify()
         assertThat(published.of<ContentProgressedEvent>()).hasSize(progressed + 1)
         jdbc.update("update quiz.rounds_of_day set day = day - 1")

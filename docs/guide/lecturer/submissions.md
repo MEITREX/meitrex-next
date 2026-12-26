@@ -36,7 +36,8 @@ hides a published result again.
 As soon as a result is published, the student can't change the files any more. If somebody has to hand in again before the due
 date, take the result back.
 
-There is no notification for students, so tell them when the results are out.
+Students get a notification when you publish a result and when you change it later. It doesn't contain the points. If you take the result
+back, the notification disappears.
 
 ::: tip
 Students can change their files until the due date. Begin grading after it.

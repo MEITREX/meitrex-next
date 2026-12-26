@@ -80,6 +80,13 @@ done
 expect "notes for an installation that has decided everything" "" "$(notes --values "$chart/ci/external-services-values.yaml" --set networkPolicy.allowAllIngress=false \
   --set 'networkPolicy.ingressFrom[0].namespaceSelector.matchLabels.team=ingress')"
 
+# Limits: settings that are fixed for the installation, with large numbers in full, and properties of the process.
+echo "== limits"
+config=$(helm template release "$chart" --values "$chart/ci/all-features-values.yaml" --show-only templates/core.yaml |
+  sed -n 's/.*SPRING_APPLICATION_JSON, value: \(.*\)}$/\1/p' | jq -r 'fromjson | [."meitrex.settings.pinned[ai.limits.total-tokens-per-day]",
+    .meitrex.web."max-parallel-requests", .meitrex.programming.git."max-files", ."meitrex.ai".timeouts.turn] | join(" ")')
+expect "limits" "200000000 12 50000 180s" "$config"
+
 echo "== images"
 images() { grep -oE '(image|value): "?[a-z0-9./-]+:[A-Za-z0-9.-]+(@sha256:[0-9a-f]{64})?"?$' | grep -E 'image:|busybox' | sed -E 's/^(image|value): //; s/"//g' | sort -u; }
 unpinned=$(render | images | grep -v @sha256: | sed 's#.*/##' | tr '\n' ' ')

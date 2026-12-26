@@ -26,7 +26,9 @@ Every tab has its own tokens, in `sessionStorage`. The server accepts a refresh 
 them. A new or duplicated tab signs in through the session at Keycloak, which the user sees only as a moment of loading.
 `src/SessionManager.ts` renews the tokens. If Keycloak refuses the refresh token, it signs in again in a hidden frame,
 and the page stays as it is. That needs Keycloak on the same site as the application (`learn.example.org` and
-`sso.example.org`), because browsers keep cookies of other sites from frames. Signing out in one tab closes the others.
+`sso.example.org`), because browsers keep cookies of other sites from frames. Signing out in one tab closes the others. A tab that comes back
+later, for example with "Reopen closed tab", finds its session in the list of ended ones (`src/tab.ts`) and forgets its
+tokens.
 
 ## Data
 

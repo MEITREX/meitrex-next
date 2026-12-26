@@ -31,8 +31,8 @@ The way of a file through the platform is in [How things travel](../flows.md#a-f
 
 The PDF that docproc makes from an Office file goes the same way: it is stored under `….unchecked.pdf`, checked, and copied.
 
-Students have limits for each exercise, so that nobody can fill the store: number of hand-ins and files (`SubmissionService`),
-bytes (setting), and addresses in a quarter of an hour.
+Students have limits for each exercise, so that nobody can fill the store: number of hand-ins and files, bytes, and addresses in a
+quarter of an hour. All of them are in `MediaSettings`.
 
 ## Who gets a file
 
@@ -53,11 +53,17 @@ each file and course, when a content with it is open.
   Administrators of any of these courses may use it in further places. To rename, replace or delete it, one must be
   administrator of **all** of them, or its creator while no course uses it. Others get the code `USED_IN_OTHER_COURSE` and
   can take it out of their course with `removeMediaRecordsFromCourse`.
-- The files of a solution with a published result can't be changed. After **Take back** they can.
+- The files of a solution with a published result can't be changed. After **Take back** they can. A file that is still on
+  its way when the result is published is refused: `Uploads` checks again when it takes a file over. Whoever changes a
+  hand-in locks the exercise, then the solution, then its files, in this order.
+- A tutor grades the files they have seen. The browser names them in `InputResult.fileIds`; if the student has exchanged
+  one since, the first result is not published and the code is `FILES_CHANGED`.
+- Working on a file brings points only through a media content. A picture in a question can be opened, but not worked on.
 - Names say nothing about who teaches. The forum gets the roles from the membership (`Forum.staff`).
 - Objects are deleted through `Disposal`, never inside a transaction. See [Deletion](../deletion.md#files).
 - If the original is an Office file, a PDF made by docproc lies next to it.
 - Submissions are checked against the course the exercise really belongs to, whatever course the request names.
 - Forum posts are cleaned before they are stored: only markup of our own editor stays, and swear words are
   replaced if the course wants it.
+- Notifications about posts never name the author, see [notification](notification.md).
 - Anonymous posts bring [no points](../../decisions/0025-anonymous-posts.md), otherwise the points would give the author away.

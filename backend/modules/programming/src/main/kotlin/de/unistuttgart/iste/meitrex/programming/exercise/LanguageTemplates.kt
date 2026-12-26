@@ -20,6 +20,7 @@ data class LanguageTemplate(
     val image: String,
     val phases: List<BuildProtocol.Phase>,
     val assignmentPaths: List<String>,
+    val hiddenTests: String? = null,
     val timeoutSeconds: Int,
     val cpuMillis: Int,
     val memoryMb: Int,

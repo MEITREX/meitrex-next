@@ -24,14 +24,14 @@ import de.unistuttgart.iste.meitrex.testing.ModuleTest
 import de.unistuttgart.iste.meitrex.testing.testUser
 import de.unistuttgart.iste.meitrex.testing.userInCourse
 import io.mockk.every
-import io.mockk.mockk
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
 import java.util.UUID
 
 /** What users get for what they do in other modules. */
 @ModuleTest
-class RewardsTest : GamificationTest() {
+class RewardsTest(@Autowired val quests: QuestService) : GamificationTest() {
     data class Achievement(val name: String, val completed: Boolean, val completedCount: Int?, val requiredCount: Int?, val adaptive: Boolean)
 
     private val fields = "{ name completed completedCount requiredCount adaptive description trackingStartTime trackingEndTime }"
@@ -131,7 +131,7 @@ class RewardsTest : GamificationTest() {
     @Test
     fun `clicking through all files and cards at once is worth no more than a long day`() {
         set(SELF_REPORTED_PER_DAY, 15)
-        val files = List(3) { UUID.randomUUID() }
+        val files = List(3) { file() }
         publish(*files.map { MediaRecordInfoEvent(it, MediaType.DOCUMENT, null, 10) }.toTypedArray())
         publish(*files.map { MediaRecordWorkedOnEvent(student.id, it, false) }.toTypedArray())
         assertThat(xp()).isEqualTo(2 * 15)
@@ -141,27 +141,51 @@ class RewardsTest : GamificationTest() {
     }
 
     @Test
-    fun `a file in no content follows the switches of its course`() {
-        val record = UUID.randomUUID()
-        every { mediaApi.mediaRecordsByIds(listOf(record)) } returns listOf(mockk { every { courseIds } returns listOf(courseId) })
-        switchOff(Feature.XP, courseId)
-        publish(MediaRecordWorkedOnEvent(student.id, record, false))
+    fun `a file that is in no content gives nothing`() {
+        publish(MediaRecordWorkedOnEvent(student.id, UUID.randomUUID(), false))
         assertThat(xp()).isZero()
-        set(Feature.XP.switch, true, courseId)
-        publish(MediaRecordWorkedOnEvent(student.id, record, true))
-        assertThat(xp()).isEqualTo(2)
+    }
+
+    @Test
+    fun `those who teach a course get nothing for its contents, but for helping in the forum`() {
+        for (role in listOf(UserRoleInCourse.TUTOR, UserRoleInCourse.ADMINISTRATOR)) {
+            val teacher = userInCourse(courseId, role)
+            every { courseApi.membershipsOfUser(teacher.id, any()) } returns listOf(CourseMembership(teacher.id, courseId, role, course(courseId)))
+            members += teacher.id
+            set(SUBMISSION_ITEM_CHANCE, 1.0)
+            val video = file()
+            val submission = quiz(type = ContentType.SUBMISSION)
+            val quizzes = List(2) { quiz() }
+            contents += quizzes + submission + quiz(type = ContentType.FLASHCARDS) + quiz(type = ContentType.ASSIGNMENT)
+            assertThat(quests.daily(teacher.id, listOf(courseId)).getValue(courseId).quests.map { it.rewardPoints }).isNotEmpty().containsOnly(0)
+            publish(
+                *contents.map { progress(it, responses = 5, user = teacher) }.toTypedArray(),
+                StageCompletedEvent(courseId, chapterId, UUID.randomUUID(), teacher.id),
+                ChapterCompletedEvent(courseId, chapterId, teacher.id),
+                CourseCompletedEvent(courseId, teacher.id),
+                SubmissionCompletedEvent(teacher.id, submission.id),
+                MediaRecordWorkedOnEvent(teacher.id, video, false),
+            )
+            assertThat(xp(teacher)).describedAs("$role").isZero()
+            assertThat(coins(teacher)).isEqualTo(500)
+            assertThat(run("""{ achievementsByCourseId(courseId: "$courseId") $fields }""", teacher).path("achievementsByCourseId").listOf<Achievement>())
+                .anyMatch { it.name == "Quizzer" && it.completed }
+            assertThat(jdbc.queryForObject("select count(*) from gamification.player_item where user_id = ?", Int::class.java, teacher.id)).isEqualTo(2)
+            publish(ForumActivityEvent(teacher.id, courseId, courseId, ForumActivity.ANSWER_ACCEPTED))
+            assertThat(xp(teacher)).isEqualTo(80)
+        }
     }
 
     @Test
     fun `media count by length, once`() {
-        val video = UUID.randomUUID()
-        val document = UUID.randomUUID()
+        val video = file()
+        val document = file()
         publish(MediaRecordInfoEvent(video, MediaType.VIDEO, 600f, null), MediaRecordInfoEvent(document, MediaType.DOCUMENT, null, 7))
         publish(MediaRecordWorkedOnEvent(student.id, video, false), MediaRecordWorkedOnEvent(student.id, document, false))
         publish(MediaRecordWorkedOnEvent(student.id, video, true))
         assertThat(xp()).isEqualTo(20 + 14)
-        publish(MediaRecordWorkedOnEvent(student.id, UUID.randomUUID(), false))
-        assertThat(xp()).isEqualTo(36)
+        publish(MediaRecordWorkedOnEvent(student.id, file(), false))
+        assertThat(xp()).describedAs("of unknown length").isEqualTo(36)
     }
 
     @Test

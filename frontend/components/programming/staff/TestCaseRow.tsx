@@ -1,6 +1,6 @@
 import type { TestVisibility } from "@/__generated__/TestCaseEditorFragment.graphql";
 import { Card } from "@/components/ui/Card";
-import { MenuItem, TextField } from "@mui/material";
+import { Alert, MenuItem, TextField } from "@mui/material";
 import { plural } from "../format";
 
 /** Input fields of one test. The weight stays text while it is typed. */
@@ -43,6 +43,8 @@ export function TestCaseRow({
   draft,
   share,
   hasDueDate,
+  isHeldBack,
+  warning,
   items,
   isReadOnly,
   onChange,
@@ -52,6 +54,9 @@ export function TestCaseRow({
   /** Points that the test gives with the weights on the page. */
   share: number;
   hasDueDate: boolean;
+  /** It runs only after the due date, so it can't be shown before. */
+  isHeldBack: boolean;
+  warning: string | null;
   items: ItemOption[];
   isReadOnly: boolean;
   onChange: (draft: Draft) => void;
@@ -118,12 +123,16 @@ export function TestCaseRow({
             <MenuItem
               key={value}
               value={value}
-              disabled={value === "AFTER_DUE_DATE" && !hasDueDate}
+              disabled={
+                (value === "AFTER_DUE_DATE" && !hasDueDate) ||
+                (value === "ALWAYS" && isHeldBack)
+              }
             >
               {label}
               {value === "AFTER_DUE_DATE" &&
                 !hasDueDate &&
                 " (needs a due date)"}
+              {value === "ALWAYS" && isHeldBack && " (runs only later)"}
             </MenuItem>
           ))}
         </TextField>
@@ -155,6 +164,11 @@ export function TestCaseRow({
           </TextField>
         )}
       </div>
+      {warning && (
+        <Alert severity="warning" role="note" sx={{ mt: 1.5 }}>
+          {warning}
+        </Alert>
+      )}
     </Card>
   );
 }

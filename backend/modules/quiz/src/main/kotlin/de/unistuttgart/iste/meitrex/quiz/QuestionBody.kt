@@ -129,7 +129,7 @@ data class Numeric(
 
     /** Decimal arithmetic, so that 0.4 is within 0.1 of 0.3. */
     override fun isCorrect(answer: QuestionAnswerInput): Boolean {
-        val given = answer.number ?: return false
+        val given = answer.number?.takeIf { it.isFinite() } ?: return false // 1e999 arrives as infinity
         return (BigDecimal.valueOf(given) - BigDecimal.valueOf(correctAnswer)).abs() <= BigDecimal.valueOf(tolerance)
     }
 

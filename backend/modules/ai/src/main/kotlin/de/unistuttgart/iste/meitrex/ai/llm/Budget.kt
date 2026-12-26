@@ -3,6 +3,7 @@ package de.unistuttgart.iste.meitrex.ai.llm
 import de.unistuttgart.iste.meitrex.ai.AiSettings
 import de.unistuttgart.iste.meitrex.platform.error.LimitReachedException
 import de.unistuttgart.iste.meitrex.platform.settings.SettingsService
+import de.unistuttgart.iste.meitrex.platform.settings.isReached
 import org.springframework.stereotype.Component
 import java.time.Duration
 import java.util.UUID
@@ -20,17 +21,15 @@ class Budget(private val settings: SettingsService, private val usage: Usage) {
 
     /** Why nothing more may begin; null if there is something left. */
     fun problem(courseId: UUID?): String? = when {
-        courseId != null && isUsedUp(settings.get(AiSettings.COURSE_TOKENS_PER_DAY), courseId) ->
+        courseId != null && settings.isReached(AiSettings.COURSE_TOKENS_PER_DAY, tokens(courseId), courseId) ->
             "This course has used up its AI features for now. Try again in a few hours."
-        isUsedUp(settings.get(AiSettings.TOTAL_TOKENS_PER_DAY), null) -> "The AI features of MEITREX are used up for now. Try again in a few hours."
+        settings.isReached(AiSettings.TOTAL_TOKENS_PER_DAY, tokens(null)) -> "The AI features of MEITREX are used up for now. Try again in a few hours."
         else -> null
     }
 
     fun requireLeft(courseId: UUID?) {
         problem(courseId)?.let { throw LimitReachedException(it, "AI_BUDGET_REACHED") }
     }
-
-    private fun isUsedUp(limit: Int, courseId: UUID?) = limit > 0 && tokens(courseId) >= limit
 
     private fun tokens(courseId: UUID?): Long {
         val key = courseId ?: EVERYTHING

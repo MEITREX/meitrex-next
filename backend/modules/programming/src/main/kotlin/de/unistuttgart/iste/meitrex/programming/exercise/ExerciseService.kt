@@ -143,6 +143,7 @@ class ExerciseService(
         buildImage = template.image,
         buildPhases = template.phases,
         assignmentPaths = template.assignmentPaths,
+        hiddenTests = template.hiddenTests,
         timeoutSeconds = template.timeoutSeconds.coerceAtMost(limits.maxSeconds()),
         cpuMillis = template.cpuMillis.coerceAtMost(limits.maxCpu()),
         memoryMb = template.memoryMb.coerceAtMost(limits.maxMemory()),
@@ -154,12 +155,14 @@ class ExerciseService(
         val buildBefore = exercise.buildConfig()
         val gradingBefore = exercise.gradingRules()
         val dueBefore = exercise.dueDate
+        val heldBackTests = exercise.holdsBackTests
         fun has(field: String, value: Any?) = value != null || field in cleared
 
         if (has("releaseDate", input.releaseDate)) exercise.releaseDate = input.releaseDate
         if (has("dueDate", input.dueDate)) exercise.dueDate = input.dueDate
         if (has("policyLimit", input.policyLimit)) exercise.policyLimit = input.policyLimit
         if (has("policyPenalty", input.policyPenalty)) exercise.policyPenalty = input.policyPenalty
+        if (has("hiddenTests", input.hiddenTests)) exercise.hiddenTests = input.hiddenTests?.trim()?.trimEnd('/')?.ifBlank { null }
         if (has("eduideTemplate", input.eduideTemplate)) exercise.eduideTemplate = input.eduideTemplate?.ifBlank { null }
         input.totalCredits?.let {
             assignments.changeCodeCredits(exercise.id, it)
@@ -183,7 +186,7 @@ class ExerciseService(
 
         checkDates(exercise.releaseDate, exercise.dueDate)
         check(exercise.resultsReleasedAt == null || exercise.dueDate?.toInstant() == dueBefore?.toInstant()) { "The due date cannot be changed after the results of hidden tests were shown." }
-        check(exercise.dueDate != null || !hasTestsAfterDueDate(exercise.id)) { "An exercise with tests that are shown after the due date needs a due date." }
+        check(exercise.dueDate != null || !hasTestsAfterDueDate(exercise.id)) { "An exercise with tests that are shown after the due date needs a due date. Choose \"never\" for these tests first." }
         check(exercise.policy == SubmissionPolicyKind.NONE || (exercise.policyLimit ?: 0) > 0) { "The submission policy needs a limit of at least 1." }
         check(exercise.policy != SubmissionPolicyKind.PENALTY || (exercise.policyPenalty ?: 0.0) > 0) { "The submission policy needs a positive penalty." }
         check(exercise.localClone || (exercise.eduide && ideOpens(exercise))) { "Students need a way to work on the exercise: allow cloning, or the browser IDE if there is one." }
@@ -191,7 +194,9 @@ class ExerciseService(
             checkBuild(exercise)
             pushes.buildStaffRepositories(exercise, user.id)
         }
-        if (exercise.gradingRules() != gradingBefore) grading.regrade(exercise)
+        if (heldBackTests && !exercise.holdsBackTests) grading.completeResults(exercise)
+        val isHidingMore = grading.hideHeldBackTests(exercise)
+        if (isHidingMore || exercise.gradingRules() != gradingBefore) grading.regrade(exercise)
         publishStatement(exercise)
         return exercise
     }
@@ -219,6 +224,9 @@ class ExerciseService(
         check(buildPhases.any { it.resultPaths.isNotEmpty() }) { "One phase must say where its test results are." }
         check(buildPhases.flatMap { it.resultPaths }.all { RESULT_PATH.matches(it) }) { "Paths of test results are relative, like build/test-results/*.xml." }
         check(assignmentPaths.isNotEmpty() && assignmentPaths.all { ASSIGNMENT_PATH.matches(it) }) { "Say which directories of the student's repository are used, like src." }
+        hiddenTests?.let {
+            check(ASSIGNMENT_PATH.matches(it) && it != "." && it.substringBefore('/') != "assignment") { "Say which directory of the tests repository has the hidden tests, like tests/hidden." }
+        }
         checkLimit("time", timeoutSeconds, 10, limits.maxSeconds())
         checkLimit("CPU", cpuMillis, 100, limits.maxCpu())
         checkLimit("memory", memoryMb, 32, limits.maxMemory())
@@ -238,6 +246,9 @@ class ExerciseService(
                 check(exercise.dueDate != null) { "Tests can only be shown after the due date if there is one." }
                 check(exercise.resultsReleasedAt == null) { "Students have already seen the results." }
             }
+            check(change.visibility != TestVisibility.ALWAYS || !(test.heldBack && exercise.holdsBackTests)) {
+                "The test ${test.name} is in the directory ${exercise.hiddenTests}, so it runs only at the release of the results. To show it at once, move it to another directory."
+            }
             test.displayName = change.displayName?.ifBlank { null }
             test.weight = change.weight
             test.visibility = change.visibility
@@ -254,7 +265,7 @@ class ExerciseService(
         val showsAll = GradingService.showsAllResults(exercise, testCases.findByExerciseIdOrderByName(assessmentId))
         val rows = submissions.ofParticipations(participations.findByExerciseId(assessmentId).map { it.id })
         val counted = rows.values.mapNotNull { GradingService.counted(exercise, it, showsAll) }.filter { !it.isOpen }
-        counted.forEach { pushes.rebuild(exercise, it.id, BuildPriority.REBUILD) }
+        counted.forEach { pushes.rebuild(exercise, it, BuildPriority.REBUILD) }
         return counted.size
     }
 
@@ -301,8 +312,8 @@ class ExerciseService(
 
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     fun requestBuild(repositoryId: UUID, user: LoggedInUser): UUID {
-        accessibleRepository(repositoryId, user)
-        return pushes.requestBuild(repositoryId, user.id)
+        val (exercise, _, _) = accessibleRepository(repositoryId, user)
+        return pushes.requestBuild(repositoryId, user.id, asStaff = user.isStaffOf(exercise))
     }
 
     data class Credential(val token: IssuedToken, val cloneUrl: String)

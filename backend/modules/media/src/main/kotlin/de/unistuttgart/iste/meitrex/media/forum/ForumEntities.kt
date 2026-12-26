@@ -136,6 +136,9 @@ interface PostContent {
 }
 
 interface PostRepository : MeitrexRepository<PostEntity, UUID> {
+    @Query("select id from media.forum_post where id = :id for update", nativeQuery = true)
+    fun lock(id: UUID): UUID?
+
     /** Also without the pseudonym, which would show which anonymous posts are by the same person. */
     @Modifying
     @Query("update media.forum_post set author_id = :newAuthorId, pseudonym = null where author_id = :authorId and id in $POSTS_OF_COURSE", nativeQuery = true)
@@ -144,6 +147,10 @@ interface PostRepository : MeitrexRepository<PostEntity, UUID> {
     @Modifying
     @Query("delete from media.forum_vote where user_id = :userId and post_id in $POSTS_OF_COURSE", nativeQuery = true)
     fun forgetVotes(userId: UUID, courseId: UUID?)
+
+    @Modifying
+    @Query("delete from media.forum_notice where user_id = :userId and post_id in $POSTS_OF_COURSE", nativeQuery = true)
+    fun forgetNotices(userId: UUID, courseId: UUID?)
 
     @Query("select id, content from media.forum_post where content ilike '%' || :text || '%' and id in $POSTS_OF_COURSE order by id for update", nativeQuery = true)
     fun lockAllContaining(text: String, courseId: UUID?): List<PostContent>

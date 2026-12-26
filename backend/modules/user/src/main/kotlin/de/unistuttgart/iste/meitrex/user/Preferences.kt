@@ -26,6 +26,9 @@ class PreferencesEntity(
     @Enumerated(EnumType.STRING) var gamification: Gamification? = null,
     var notifyGamification: Boolean? = null,
     var notifyLecture: Boolean? = null,
+    var notifyMention: Boolean? = null,
+    var notifyReply: Boolean? = null,
+    var notifyGrade: Boolean? = null,
 ) : WithId<UUID>
 
 interface PreferencesRepository : MeitrexRepository<PreferencesEntity, UUID>
@@ -41,8 +44,13 @@ class PreferencesService(private val repository: PreferencesRepository, private 
     fun update(userId: UUID, input: SettingsInput): Settings {
         val preferences = repository.findByIdOrNull(userId) ?: PreferencesEntity(userId)
         input.gamification?.let { preferences.gamification = it }
-        input.notification?.gamification?.let { preferences.notifyGamification = it }
-        input.notification?.lecture?.let { preferences.notifyLecture = it }
+        input.notification?.run {
+            gamification?.let { preferences.notifyGamification = it }
+            lecture?.let { preferences.notifyLecture = it }
+            mention?.let { preferences.notifyMention = it }
+            reply?.let { preferences.notifyReply = it }
+            grade?.let { preferences.notifyGrade = it }
+        }
         return repository.save(preferences).toDto()
     }
 
@@ -56,6 +64,9 @@ class PreferencesService(private val repository: PreferencesRepository, private 
         notification = Notification(
             gamification = this?.notifyGamification ?: settings.get(DEFAULT_GAMIFICATION_NOTIFICATIONS),
             lecture = this?.notifyLecture ?: settings.get(DEFAULT_LECTURE_NOTIFICATIONS),
+            mention = this?.notifyMention ?: settings.get(DEFAULT_MENTION_NOTIFICATIONS),
+            reply = this?.notifyReply ?: settings.get(DEFAULT_REPLY_NOTIFICATIONS),
+            grade = this?.notifyGrade ?: settings.get(DEFAULT_GRADE_NOTIFICATIONS),
         ),
     )
 }

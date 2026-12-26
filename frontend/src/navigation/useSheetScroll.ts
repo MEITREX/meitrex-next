@@ -4,6 +4,15 @@ import { useLocation, useNavigationType } from "react-router";
 /** How long a page may take to load before its old position is given up. */
 const RESTORE_TIMEOUT = 3000;
 
+/** Anybody can write a link that ends in "#%", which cannot be decoded. */
+function anchorOf(hash: string) {
+  try {
+    return decodeURIComponent(hash.slice(1));
+  } catch {
+    return "";
+  }
+}
+
 /**
  * The page scrolls inside the sheet and not in the window, so the browser
  * can't do this itself: a new page starts at the top, "back" returns to where
@@ -35,7 +44,7 @@ export function useSheetScroll() {
     if (!element) return;
 
     const target = isBackOrForward ? (positions.current.get(key) ?? 0) : 0;
-    const anchor = hash ? decodeURIComponent(hash.slice(1)) : "";
+    const anchor = anchorOf(hash);
     if (!anchor && !isNewPage) return;
 
     /** Returns whether the position could be reached. */

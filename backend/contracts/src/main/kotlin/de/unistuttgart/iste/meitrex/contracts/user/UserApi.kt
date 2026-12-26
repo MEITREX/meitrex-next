@@ -16,8 +16,9 @@ interface UserApi {
     /**
      * For signing a user in with each request, not for showing names: also notes that the user was here today. Empty for
      * users without a nickname. Throws `AccountDeletedException` while the data of the user is being deleted.
+     * [userName] is that of the token; nobody else keeps a nickname that looks like it.
      */
-    fun nickname(userId: UUID): String
+    fun nickname(userId: UUID, userName: String = ""): String
 
     /**
      * Result has the order of [ids]; null where the user does not exist. The realm roles take one request to Keycloak

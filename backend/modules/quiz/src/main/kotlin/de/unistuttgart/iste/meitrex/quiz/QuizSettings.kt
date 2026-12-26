@@ -1,6 +1,7 @@
 package de.unistuttgart.iste.meitrex.quiz
 
 import de.unistuttgart.iste.meitrex.platform.settings.BooleanSetting
+import de.unistuttgart.iste.meitrex.platform.settings.IntSetting
 import de.unistuttgart.iste.meitrex.platform.settings.SettingsContribution
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -34,8 +35,17 @@ val CLIENT_REPORTED_RESULTS = BooleanSetting(
     globalOffWins = true,
 )
 
+val SUBMISSIONS_PER_DAY = IntSetting(
+    "quiz.submissions-per-day",
+    "Submissions of one quiz per person and day",
+    "Far more than anybody practises. Further ones are refused until the next day. This stops scripts that would fill the database.",
+    default = 100,
+    range = 5..100_000,
+    zeroMeansNoLimit = true,
+)
+
 @Configuration
 class QuizSettings {
     @Bean
-    fun quizSettingsContribution() = SettingsContribution(SERVER_SIDE_CORRECTION, SHOW_SOLUTIONS, CLIENT_REPORTED_RESULTS)
+    fun quizSettingsContribution() = SettingsContribution(SERVER_SIDE_CORRECTION, SHOW_SOLUTIONS, CLIENT_REPORTED_RESULTS, SUBMISSIONS_PER_DAY)
 }

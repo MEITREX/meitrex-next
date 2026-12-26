@@ -26,7 +26,6 @@ import java.util.Base64
 
 private const val ACCESS = "meitrex.git.access"
 private const val ROOM = "meitrex.git.room"
-private const val TIMEOUT_SECONDS = 120
 
 /**
  * Git over smart HTTP at `/git/<exercise key>/<slug>.git`. The shape of this server (JGit's servlet behind filters, pushes
@@ -53,10 +52,11 @@ class GitServer(private val properties: ProgrammingProperties, private val stora
             setAsIsFileService(AsIsFileService.DISABLED)
             setRepositoryResolver { request, _ -> storage.open(request.gitAccess().repository.id) }
             setUploadPackFactory { _, repository ->
-                GuardedUploadPack(repository).apply { timeout = TIMEOUT_SECONDS }
+                GuardedUploadPack(repository).apply { timeout = properties.git.timeout.toSeconds().toInt() }
             }
             setReceivePackFactory { request, repository ->
-                pushes.configure(GuardedReceivePack(repository).apply { timeout = TIMEOUT_SECONDS }, request.gitAccess(), request.getAttribute(ROOM) as Long)
+                val pack = GuardedReceivePack(repository, properties.git.pushMemoryMb).apply { timeout = properties.git.timeout.toSeconds().toInt() }
+                pushes.configure(pack, request.gitAccess(), request.getAttribute(ROOM) as Long)
             }
         },
         "/git/*",

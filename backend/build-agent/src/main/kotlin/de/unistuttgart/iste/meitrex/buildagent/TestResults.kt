@@ -11,17 +11,17 @@ import javax.xml.stream.XMLStreamConstants
 import javax.xml.stream.XMLStreamException
 import javax.xml.stream.XMLStreamReader
 
-/** As large as a whole archive, because output in one file can be long. It is still needed: a sparse entry can be larger than its archive. */
-private const val MAX_FILE = 25 * 1024 * 1024
-internal const val MAX_FILES = 200
+/** Of the elements in a file. JUnit XML needs four; a file with more is made to break the parser. */
 private const val MAX_DEPTH = 50
 private const val MAX_NAME = 1_000
 
 /** [truncated] means that a file could not be read. With a [problem] there are more results than allowed: which of them are real cannot be said. */
-class TestResults(val tests: List<BuildProtocol.Test>, val truncated: Boolean, val problem: String? = null)
+class TestResults(val tests: List<BuildProtocol.Test>, val truncated: Boolean, val problem: String? = null, val tooMany: Boolean = false)
 
 /** Reads JUnit XML from an archive that student code may have produced. Entry names are only compared, never used as paths. */
-fun readResults(archive: ByteArray, paths: List<String>, archiveTruncated: Boolean): TestResults {
+fun readResults(archive: ByteArray, paths: List<String>, archiveTruncated: Boolean, limits: AgentProperties = AgentProperties()): TestResults {
+    // as large as a whole archive, because output in one file can be long; still needed, since a sparse entry can be larger than its archive
+    val maxFile = limits.maxResultsMb * 1024 * 1024
     val matchers = paths.map { FileSystems.getDefault().getPathMatcher("glob:$it") }
     val tests = mutableListOf<BuildProtocol.Test>()
     var truncated = false
@@ -31,9 +31,9 @@ fun readResults(archive: ByteArray, paths: List<String>, archiveTruncated: Boole
             generateSequence { tar.nextEntry }.forEach { entry ->
                 val path = Path.of(entry.name.removePrefix("./"))
                 if (!entry.isFile || entry.isLink || entry.isSymbolicLink || matchers.none { it.matches(path) }) return@forEach
-                if (++files > MAX_FILES) return TestResults(emptyList(), truncated, "There are more than $MAX_FILES files with test results.")
-                if (entry.size > MAX_FILE || !JUnitXml.read(tar.readNBytes(MAX_FILE), tests)) truncated = true
-                if (tests.size > BuildProtocol.MAX_TESTS) return TestResults(emptyList(), truncated, "There are more than ${BuildProtocol.MAX_TESTS} test results.")
+                if (++files > limits.maxResultFiles) return tooMany("${limits.maxResultFiles} files with test results")
+                if (entry.size > maxFile || !JUnitXml.read(tar.readNBytes(maxFile), tests)) truncated = true
+                if (tests.size > BuildProtocol.MAX_TESTS) return tooMany("${BuildProtocol.MAX_TESTS} test results")
             }
         }
     } catch (_: IOException) {
@@ -44,6 +44,8 @@ fun readResults(archive: ByteArray, paths: List<String>, archiveTruncated: Boole
     if (archiveTruncated) return TestResults(emptyList(), truncated, "The files with test results are too large.")
     return TestResults(tests, truncated)
 }
+
+private fun tooMany(what: String) = TestResults(emptyList(), truncated = false, "There are more than $what.", tooMany = true)
 
 /** Streaming parser: no DTD, no entities, bounded depth and lengths. */
 object JUnitXml {

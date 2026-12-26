@@ -40,7 +40,9 @@ core:
   resources:
     requests: {cpu: 500m, memory: 1Gi}
     limits: {memory: 2Gi}
-  # Any other property of the application, e.g. {logging: {level: {root: warn}}}
+  # Any other property of the application, e.g. {logging: {level: {root: warn}}}. Also the limits that protect the
+  # process, all listed in docs/reference/environment.md, e.g.
+  #   {meitrex: {web: {max-parallel-requests: 12}, docproc: {max-document-mb: 500}, programming: {git: {max-files: 50000}}}}
   config: {}
   extraEnv: []
   podAnnotations: {}
@@ -87,7 +89,9 @@ ai:
     vision: ""
     transcription: ""
     rerank: ""
-  # Other keys below meitrex.ai, e.g. {max-concurrent-turns: 40, embedding-query-prefix: "query: "}
+  # Other keys below meitrex.ai, e.g. {reasoning: {utility: none, verifier: none}} for models that think too long,
+  # {timeouts: {search: 6s}} for a slow embedding model, {timeouts: {turn: 180s}, embedding-query-prefix: "query: "}
+  # Limits for people, courses and answers at the same time are settings of the administration page, see settings.pinned
   config: {}
 
 programming:
@@ -128,7 +132,7 @@ programming:
     resources:
       requests: {cpu: 100m, memory: 384Mi}
       limits: {memory: 768Mi}
-    extraEnv: []
+    extraEnv: []            # e.g. sizes: [{name: MEITREX_AGENT_WORKSPACE_MB, value: "2048"}]
     podAnnotations: {}
   # Opens exercises in an EduIDE installation of yours. Guide: docs/operations/eduide.md
   eduide:
@@ -144,6 +148,9 @@ settings:
   #   programming.languages: java-gradle,python-pytest
   #   ai.tutor.enabled: false
   #   ai.limits.turns-per-day: 50
+  #   ai.limits.total-tokens-per-day: 200000000
+  #   ai.limits.concurrent-answers: 100
+  #   programming.repositories.pushes_per_day: 100
   pinned: {}
 
 # ---------------------------------------------------------------- secrets

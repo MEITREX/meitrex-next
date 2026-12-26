@@ -52,7 +52,10 @@ function MentionList({
       className="max-w-[90vw] min-w-48 overflow-hidden rounded-box border border-line-strong bg-surface p-1 shadow-popover"
     >
       {items.length === 0 && (
-        <li className="px-3 py-2 text-fg-muted">Nobody found</li>
+        <li className="max-w-72 px-3 py-2 text-fg-muted">
+          Nobody found. You can mention people who have written in this forum,
+          and those who teach the course.
+        </li>
       )}
       {items.map((user, itemIndex) => (
         <li

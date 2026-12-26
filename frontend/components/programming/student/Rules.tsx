@@ -2,6 +2,7 @@ import type { RulesFragment$key } from "@/__generated__/RulesFragment.graphql";
 import type { ReactNode } from "react";
 import { graphql, useFragment } from "react-relay";
 import { formatDate, formatNumber, fromNow, isPast, plural } from "../format";
+import { useClock } from "../useDates";
 
 const DEFAULT_REQUIRED_PERCENTAGE = 0.5;
 
@@ -37,6 +38,7 @@ export function Rules({
     `,
     _assignment,
   );
+  useClock();
   if (!exercise) return null;
   const { policy, totalCredits, hiddenTestCount } = exercise;
   const used = exercise.myParticipation?.submissionCount ?? 0;
@@ -80,9 +82,10 @@ export function Rules({
         </Rule>
         {hiddenTestCount > 0 && (
           <Rule name="Hidden tests">
-            {plural(hiddenTestCount, "test")} already{" "}
-            {hiddenTestCount === 1 ? "runs" : "run"} with every hand-in. You see
-            the results after the due date, once nobody can hand in any more.
+            {plural(hiddenTestCount, "test")}{" "}
+            {hiddenTestCount === 1 ? "counts" : "count"}, too. You see the
+            results after the due date, once nobody can hand in any more and the
+            last builds are done.
           </Rule>
         )}
       </dl>

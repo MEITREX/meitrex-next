@@ -41,6 +41,8 @@ export type BuildSettings = {
   phases: Phase[];
   /** One path per line. */
   assignmentPaths: string;
+  /** Directory in the tests repository, or empty. */
+  hiddenTests: string;
   network: BuildNetwork;
   timeoutSeconds: string;
   cpuCores: string;
@@ -75,6 +77,13 @@ const toLines = (text: string) =>
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean);
+
+const toDirectory = (text: string) => text.trim().replace(/\/+$/, "");
+
+/** The same names as on the server; "assignment" has the code of the student. */
+const isDirectory = (path: string) =>
+  /^[\w-][\w.-]*(\/[\w-][\w.-]*)*$/.test(path) &&
+  path.split("/")[0] !== "assignment";
 
 /** The first thing that has to be corrected, or null. */
 export function problemWithRules(
@@ -125,6 +134,10 @@ export function problemWithBuild(build: BuildSettings): string | null {
   if (toLines(build.assignmentPaths).length === 0) {
     return "Enter which directories of the student's repository are used.";
   }
+  const hiddenTests = toDirectory(build.hiddenTests);
+  if (hiddenTests && !isDirectory(hiddenTests)) {
+    return "Enter the directory with hidden tests like tests/hidden.";
+  }
   if (
     !isCount(build.timeoutSeconds) ||
     !isPositive(build.cpuCores) ||
@@ -164,6 +177,7 @@ function buildToInput(build: BuildSettings): Input {
       studentMessage: phase.studentMessage.trim(),
     })),
     assignmentPaths: toLines(build.assignmentPaths),
+    hiddenTests: toDirectory(build.hiddenTests) || null,
     network: build.network,
     timeoutSeconds: toNumber(build.timeoutSeconds),
     cpuMillis: Math.round(toNumber(build.cpuCores) * 1000),

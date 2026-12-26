@@ -8,9 +8,14 @@ import org.assertj.core.api.AbstractThrowableAssert
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
+import java.nio.file.Path
+import java.time.Duration
+import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
+import kotlin.io.path.writeText
 
 /** Against a mock of the API server: it stores objects but runs no pods, so exec and real isolation are not covered. */
 @EnableKubernetesMockClient(crud = true)
@@ -94,8 +99,9 @@ class KubernetesBuildExecutorTest {
     }
 
     @Test
-    fun `a probe that gets through stops the agent`() {
-        val executor = KubernetesBuildExecutor(properties.copy(kubernetes = properties.kubernetes.copy(networkProbe = true)), client)
+    fun `a probe that gets through or cannot tell stops the agent, and it is repeated every hour`() {
+        var now = Instant.parse("2030-01-01T00:00:00Z")
+        val executor = KubernetesBuildExecutor(properties.copy(kubernetes = properties.kubernetes.copy(networkProbe = true)), client) { now }
         fun answerProbe(exitCode: Int) = CompletableFuture.runAsync {
             val pods = client.pods().inNamespace("builds")
             while (pods.list().items.isEmpty()) Thread.sleep(20)
@@ -107,8 +113,32 @@ class KubernetesBuildExecutorTest {
         }
         answerProbe(42)
         assertThat(executor.problem()).contains("Builds can reach the network")
+        answerProbe(7)
+        assertThat(executor.problem()).contains("has no nc")
+        answerProbe(0)
+        assertThat(executor.problem()).isNull()
+
+        now += Duration.ofMinutes(59)
+        assertThat(executor.problem()).describedAs("no new probe, which nobody would answer").isNull()
+        now += Duration.ofMinutes(1)
+        answerProbe(42)
+        assertThat(executor.problem()).describedAs("the policy was removed meanwhile").contains("Builds can reach the network")
         answerProbe(0)
         assertThat(executor.problem()).isNull()
         assertThat(client.pods().inNamespace("builds").list().items).isEmpty()
+    }
+
+    @Test
+    fun `the script of the probe fails without nc`(@TempDir commands: Path) {
+        fun command(name: String, script: String) =
+            commands.resolve(name).also { it.writeText("#!/bin/sh\n$script\n") }.toFile().setExecutable(true)
+        fun probe() = ProcessBuilder("/bin/sh", "-c", probeScript(listOf("10.0.0.1" to 443, "10.0.0.2" to 80)))
+            .apply { environment()["PATH"] = commands.toString() }.start().waitFor()
+        command("sleep", "exit 0")
+        assertThat(probe()).describedAs("no nc").isEqualTo(7)
+        command("nc", "exit 1")
+        assertThat(probe()).describedAs("nothing answers").isZero()
+        command("nc", "[ \"\$3\" = 10.0.0.2 ]")
+        assertThat(probe()).describedAs("the second one answers").isEqualTo(42)
     }
 }

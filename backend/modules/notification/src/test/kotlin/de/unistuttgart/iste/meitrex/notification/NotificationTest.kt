@@ -3,10 +3,12 @@ package de.unistuttgart.iste.meitrex.notification
 import com.ninjasquad.springmockk.MockkBean
 import de.unistuttgart.iste.meitrex.contracts.LoggedInUser
 import de.unistuttgart.iste.meitrex.contracts.course.CourseApi
+import de.unistuttgart.iste.meitrex.contracts.event.ContentChangeEvent
 import de.unistuttgart.iste.meitrex.contracts.event.CourseChangeEvent
 import de.unistuttgart.iste.meitrex.contracts.event.CrudOperation
 import de.unistuttgart.iste.meitrex.contracts.event.DomainEvent
 import de.unistuttgart.iste.meitrex.contracts.event.NotificationEvent
+import de.unistuttgart.iste.meitrex.contracts.event.NotificationsWithdrawnEvent
 import de.unistuttgart.iste.meitrex.contracts.event.ServerSource
 import de.unistuttgart.iste.meitrex.contracts.event.UserDataDeletionEvent
 import de.unistuttgart.iste.meitrex.contracts.user.UserApi
@@ -164,8 +166,8 @@ class NotificationTest(
     @Test
     fun `the list is limited, but recent read notifications do not hide unread ones`() {
         fun insert(count: Int, age: String, readAt: String) = jdbc.update(
-            """with added as (insert into notification.notification (id, title, description, href, created_at)
-                 select gen_random_uuid(), i::text, '', '/', now() - interval '$age' - i * interval '1 second'
+            """with added as (insert into notification.notification (id, source, merge_key, title, description, href, created_at)
+                 select gen_random_uuid(), 'MEDIA', gen_random_uuid(), i::text, '', '/', now() - interval '$age' - i * interval '1 second'
                  from generate_series(1, $count) i returning id)
                insert into notification.recipient (user_id, notification_id, read_at) select ?, id, $readAt from added""",
             alice.id,
@@ -352,5 +354,128 @@ class NotificationTest(
         assertThat(titles(alice)).isEmpty()
         assertThat(titles(bob)).containsExactly("[Maths] Both")
         assertThat(jdbc.queryForList("select title from notification.notification", String::class.java)).containsExactly("[Maths] Both")
+    }
+
+    // --- mentions, answers and grades ---
+
+    /** One of several about the same thread. */
+    private fun answer(thread: UUID, vararg to: LoggedInUser, minutesAgo: Long = 0, objectId: UUID = UUID.randomUUID(), source: ServerSource = ServerSource.REPLY) =
+        event(*to, source = source, title = "New answer: Why?", link = "/x#$objectId", timestamp = OffsetDateTime.now().minusMinutes(minutesAgo))
+            .copy(objectId = objectId, mergeKey = thread, mergedTitle = "# new answers: Why?")
+
+    @Test
+    fun `users switch mentions, answers and grades off one by one`() {
+        val kinds = listOf(ServerSource.MENTION, ServerSource.REPLY, ServerSource.GRADE)
+        listOf(Notification(true, true, mention = false), Notification(true, true, reply = false), Notification(true, true, grade = false)).forEachIndexed { i, choice ->
+            choices[alice.id] = choice
+            kinds.forEach { publish(event(alice, source = it, title = it.name)) }
+            assertThat(notificationsOf(alice).map { it.title }).containsExactlyInAnyOrderElementsOf((kinds - kinds[i]).map { it.name })
+            change(alice, "deleteAllNotifications")
+        }
+    }
+
+    @Test
+    fun `a course can do without notifications about answers`() {
+        val course = mockCourse(alice)
+        settings.set(SOURCES.key, listOf("MENTION"), course)
+        publish(event(alice, courseId = course, source = ServerSource.REPLY))
+        publish(event(alice, courseId = course, source = ServerSource.MENTION, title = "Mention"))
+        assertThat(notificationsOf(alice).map { it.title }).containsExactly("[Maths] Mention")
+    }
+
+    @Test
+    fun `only who can open the course now hears of a mention, an answer or a grade`() {
+        val roles = mapOf(bob to UserRoleInCourse.TUTOR)
+        for (source in listOf(ServerSource.MENTION, ServerSource.REPLY, ServerSource.GRADE)) {
+            publish(event(alice, bob, courseId = mockCourse(bob, roles = roles), source = source)) // Alice has left
+            publish(event(alice, bob, courseId = mockCourse(alice, bob, roles = roles, published = false), source = source))
+            publish(event(alice, bob, courseId = mockCourse(alice, bob, roles = roles, startsIn = -2, endsIn = -1), source = source))
+        }
+        assertThat(notificationsOf(alice)).isEmpty()
+        assertThat(notificationsOf(bob)).hasSize(9)
+    }
+
+    @Test
+    fun `whoever does not want mentions may still hear of the answer`() {
+        val course = mockCourse(alice, bob)
+        choices[alice.id] = Notification(true, true, mention = false)
+        val reply = event(alice, courseId = course, source = ServerSource.REPLY, title = "Answer")
+        publish(event(alice, bob, courseId = course, source = ServerSource.MENTION, title = "Mention").copy(otherwise = reply))
+        assertThat(notificationsOf(alice).map { it.title }).containsExactly("[Maths] Answer")
+        assertThat(notificationsOf(bob).map { it.title }).containsExactly("[Maths] Mention")
+
+        choices[alice.id] = Notification(true, true, mention = false, reply = false)
+        publish(event(alice, courseId = course, source = ServerSource.MENTION).copy(otherwise = reply.copy(eventId = UUID.randomUUID())))
+        assertThat(notificationsOf(alice)).hasSize(1)
+    }
+
+    @Test
+    fun `unread answers to a thread are one entry that leads to the first of them`() {
+        val thread = UUID.randomUUID()
+        val first = answer(thread, alice, bob, minutesAgo = 3)
+        publish(first)
+        publish(answer(thread, alice, minutesAgo = 2))
+        publish(answer(thread, alice, minutesAgo = 1))
+        publish(answer(UUID.randomUUID(), alice, minutesAgo = 9))
+        publish(answer(thread, alice, minutesAgo = 8, source = ServerSource.MENTION))
+
+        val entry = notificationsOf(alice).first()
+        assertThat(listOf(entry.title, entry.href, entry.id)).containsExactly("3 new answers: Why?", first.link, first.eventId)
+        assertThat(notificationsOf(alice)).hasSize(3)
+        assertThat(unread(alice)).isEqualTo(3)
+        assertThat(notificationsOf(bob).single().title).isEqualTo("New answer: Why?")
+
+        change(alice, "markOneRead", """, notificationId: "${entry.id}"""")
+        assertThat(unread(alice)).isEqualTo(2)
+        publish(answer(thread, alice))
+        val (unread, read) = notificationsOf(alice).filter { "answer" in it.title && it.createdAt.isAfter(OffsetDateTime.now().minusMinutes(5)) }.partition { !it.read }
+        assertThat(unread.single().title).describedAs("what is read does not count again").isEqualTo("New answer: Why?")
+        assertThat(read.single().title).isEqualTo("3 new answers: Why?")
+        change(alice, "deleteOneNotification", """, notificationId: "${read.single().id}"""")
+        assertThat(notificationsOf(alice)).hasSize(3).noneMatch { it.read }
+    }
+
+    @Test
+    fun `what is withdrawn disappears, also if it arrives later`() {
+        val thread = UUID.randomUUID()
+        val (kept, gone) = answer(thread, alice, minutesAgo = 3) to answer(thread, alice, bob, minutesAgo = 2)
+        listOf(kept, gone).forEach(::publish)
+        publish(NotificationsWithdrawnEvent(listOf(gone.objectId!!), listOf(bob.id)))
+        assertThat(notificationsOf(bob)).isEmpty()
+        assertThat(notificationsOf(alice).single().title).isEqualTo("2 new answers: Why?")
+        publish(NotificationsWithdrawnEvent(listOf(gone.objectId!!)))
+        assertThat(notificationsOf(alice).single().title).isEqualTo("New answer: Why?")
+
+        publish(answer(thread, alice, bob, minutesAgo = 1, objectId = gone.objectId!!))
+        assertThat(notificationsOf(alice).single().title).isEqualTo("New answer: Why?")
+
+        // one of two loses a grade before the notification arrives, and gets another one later
+        val exercise = UUID.randomUUID()
+        val graded = event(alice, bob, source = ServerSource.GRADE, title = "Graded", timestamp = OffsetDateTime.now().minusMinutes(5)).copy(objectId = exercise)
+        publish(NotificationsWithdrawnEvent(listOf(exercise), listOf(bob.id)))
+        publish(graded)
+        assertThat(notificationsOf(alice).map { it.title }).contains("Graded")
+        assertThat(notificationsOf(bob)).isEmpty()
+        publish(event(bob, source = ServerSource.GRADE, title = "Graded again").copy(objectId = exercise))
+        assertThat(notificationsOf(bob).map { it.title }).containsExactly("Graded again")
+    }
+
+    @Test
+    fun `a deleted content takes the grades for it along`() {
+        val content = UUID.randomUUID()
+        publish(event(alice, source = ServerSource.GRADE, title = "Graded").copy(objectId = content))
+        publish(ContentChangeEvent(listOf(content), CrudOperation.UPDATE))
+        assertThat(notificationsOf(alice)).hasSize(1)
+        publish(ContentChangeEvent(listOf(content), CrudOperation.DELETE))
+        assertThat(notificationsOf(alice)).isEmpty()
+    }
+
+    @Test
+    fun `withdrawals are forgotten once nothing late can arrive, and name nobody`() {
+        val now = OffsetDateTime.now()
+        publish(NotificationsWithdrawnEvent(listOf(UUID.randomUUID()), listOf(alice.id), now.minusDays(4)))
+        publish(NotificationsWithdrawnEvent(listOf(UUID.randomUUID()), listOf(alice.id), now.minusDays(1)))
+        notifier.deleteOld()
+        assertThat(jdbc.queryForList("select key from notification.withdrawal", UUID::class.java)).hasSize(1).doesNotContain(alice.id)
     }
 }

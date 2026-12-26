@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { LockOutlined } from "@mui/icons-material";
+import { useReopened } from "@/src/navigation";
 import { Alert } from "@mui/material";
 import {
   fetchQuery,
@@ -98,6 +99,8 @@ export function StudentSubmissionPage({
       assessmentId,
     }).toPromise();
   }
+  // what is shown stays if this fails
+  useReopened(() => void reload().catch(() => {}));
   const deleteFile = useDeleteFile(target, reload);
 
   const content = contentsByIds[0];
@@ -115,7 +118,8 @@ export function StudentSubmissionPage({
     />
   );
 
-  if (!content.isAvailableToBeWorkedOn) {
+  // a result can be read even if the exercise was locked again
+  if (!content.isAvailableToBeWorkedOn && !isPublished) {
     return (
       <main>
         {header}

@@ -124,10 +124,8 @@ type AiStatus {
   tokenLimit: Int
   """The courses that have used most in the last 24 hours, at most 5."""
   topCourses: [AiCourseUse!]!
-  """What each course may use in 24 hours; null: no limit."""
-  courseTokenLimit: Int
 }
-"""The title is null if the course has been deleted."""
-type AiCourseUse { courseId: UUID!  title: String  tokensLastDay: Int! }
+"""The title is null if the course has been deleted, the limit if there is none for this course."""
+type AiCourseUse { courseId: UUID!  title: String  tokensLastDay: Int!  tokenLimit: Int }
 type AiRoleStatus { role: String!  model: String  available: Boolean!  lastError: String  tokensToday: Int! }
 type AiProcessingProblem { mediaRecordId: UUID!  name: String!  failure: String  warnings: [String!]!  canRetry: Boolean! }

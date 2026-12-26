@@ -5,7 +5,9 @@ import org.awaitility.Awaitility.await
 import org.junit.jupiter.api.Test
 import java.time.Duration
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
 
 class TurnSlotsTest {
     private val busy = UUID.randomUUID()
@@ -15,7 +17,7 @@ class TurnSlotsTest {
 
     @Test
     fun `a free slot goes to the course that has the fewest`() {
-        val slots = TurnSlots(3)
+        val slots = TurnSlots { 3 }
         val running = List(3) { slots.take(busy)!! }
         val served = CopyOnWriteArrayList<String>()
         fun waitFor(name: String, course: UUID?) {
@@ -36,7 +38,7 @@ class TurnSlotsTest {
 
     @Test
     fun `one course may use everything, and each user waits once`() {
-        val slots = TurnSlots(2)
+        val slots = TurnSlots { 2 }
         val release = List(2) { slots.take(busy)!! }.first()
         val user = UUID.randomUUID()
         val thread = Thread.ofVirtual().start { slots.take(busy, user) }
@@ -45,5 +47,20 @@ class TurnSlotsTest {
         release()
         thread.join(5000)
         assertThat(thread.isAlive).isFalse()
+    }
+
+    @Test
+    fun `more places reach those who wait, fewer leave running turns alone`() {
+        var limit = 2
+        val slots = TurnSlots { limit }
+        val running = List(2) { slots.take(busy)!! }
+        val waiting = CompletableFuture.supplyAsync { slots.take(quiet)!! }
+        limit = 3
+        val third = waiting.get(3, TimeUnit.SECONDS)
+        limit = 1
+        running.forEach { it() }
+        assertThat(slots.take(quiet, patience = 50) == null).describedAs("one is still running").isTrue()
+        third()
+        assertThat(slots.take(quiet, patience = 50) == null).isFalse()
     }
 }

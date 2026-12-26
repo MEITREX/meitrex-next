@@ -40,7 +40,8 @@ class DeletionTest(@Autowired val quests: QuestService, @Autowired val recommend
         ).forEach { run(it, user).errors().verify() }
         quests.daily(user.id, listOf(courseId))
         recommendations.widgets(user.id, listOf(courseId))
-        publish(progress(contents.single(), responses = 10, user = user), MediaRecordWorkedOnEvent(user.id, UUID.randomUUID(), false))
+        val file = UUID.randomUUID().also { mediaLinks[it] = listOf(contents.single().id) }
+        publish(progress(contents.single(), responses = 10, user = user), MediaRecordWorkedOnEvent(user.id, file, false))
     }
 
     private fun bothUseEverything() {

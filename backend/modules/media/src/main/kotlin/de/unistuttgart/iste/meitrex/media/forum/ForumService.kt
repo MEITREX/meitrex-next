@@ -48,6 +48,7 @@ class ForumService(
     private val threads: ThreadRepository,
     private val posts: PostRepository,
     private val text: PostText,
+    private val notices: ForumNotices,
     private val contents: ContentApi,
     private val courses: CourseApi,
     private val settings: SettingsService,
@@ -159,7 +160,8 @@ class ForumService(
         val thread = ThreadEntity(forum, kind, text.title(title, forum.courseId))
         reference?.let { thread.pointTo(it.contentId, it.timeStampSeconds, it.pageNumber) }
         thread.posts += newPost(thread, opening, user, isOpening = true)
-        threads.save(thread)
+        threads.saveAndFlush(thread)
+        notices.posted(thread.openingPost) { mentionable(forum.courseId) }
         publishActivity(thread.openingPost, if (kind == ThreadKind.QUESTION) ForumActivity.QUESTION else ForumActivity.THREAD)
         return thread
     }
@@ -167,9 +169,12 @@ class ForumService(
     fun addPost(input: InputPost, user: LoggedInUser): Post {
         val thread = accessibleThread(input.threadId ?: throw InvalidInputException("The thread is missing."), user)
         input.reference?.let { id -> thread.posts.find { it.id == id } ?: throw MeitrexNotFoundException("Post", id) }
-        val post = posts.save(newPost(thread, input, user, isOpening = false))
+        val post = posts.saveAndFlush(newPost(thread, input, user, isOpening = false))
         thread.posts += post
-        publishActivity(post, if (thread.kind == ThreadKind.QUESTION) ForumActivity.ANSWER else ForumActivity.INFO)
+        notices.posted(post) { mentionable(thread.forum.courseId) }
+        // who answers their own question does not help others
+        if (thread.kind != ThreadKind.QUESTION) publishActivity(post, ForumActivity.INFO)
+        else if (!user.isPerson(thread.openingPost.authorId)) publishActivity(post, ForumActivity.ANSWER)
         return post.toDto(user.id)
     }
 
@@ -184,10 +189,13 @@ class ForumService(
     }
 
     fun updatePost(input: InputPost, user: LoggedInUser): Post {
-        val post = accessiblePost(input.id ?: throw InvalidInputException("The id of the post is missing."), user)
+        val id = input.id ?: throw InvalidInputException("The id of the post is missing.")
+        posts.lock(id) // two changes at once must not tell somebody twice
+        val post = accessiblePost(id, user)
         if (!user.isPerson(post.authorId)) throw ForumPermissionException("Only the author can change a post.")
         post.content = text.content(input.content, post.thread.forum.courseId)
         post.edited = true
+        notices.posted(post) { mentionable(post.thread.forum.courseId) }
         return post.toDto(user.id)
     }
 
@@ -205,6 +213,7 @@ class ForumService(
         val dto = post.toDto(user.id)
         if (post.thread.selectedAnswerId == postId) post.thread.selectedAnswerId = null
         post.thread.posts.remove(post)
+        notices.deleted(listOf(postId))
         return dto
     }
 
@@ -213,6 +222,7 @@ class ForumService(
         requireAuthorOrModerator(thread.openingPost, user)
         val dto = thread.toDto(user.id)
         threads.delete(thread)
+        notices.deleted(thread.posts.map { it.id!! })
         return dto
     }
 
@@ -229,12 +239,14 @@ class ForumService(
         val thread = answer.thread
         requireAuthorOrModerator(thread.openingPost, user)
         if (thread.kind != ThreadKind.QUESTION || answer.opening) throw InvalidInputException("Only a reply to a question can be its answer.")
+        thread.posts.find { it.id == thread.selectedAnswerId }?.let { notices.notAcceptedAnyMore(it.id!!, it.authorId) }
         if (thread.selectedAnswerId == postId) {
             thread.selectedAnswerId = null
         } else {
             thread.selectedAnswerId = postId
-            // otherwise one could earn points by answering oneself
-            if (answer.authorId != thread.openingPost.authorId) publishActivity(answer, ForumActivity.ANSWER_ACCEPTED)
+            notices.accepted(answer, by = user.id)
+            // otherwise one could earn points by answering oneself, or as a tutor by accepting one's own answers
+            if (answer.authorId != thread.openingPost.authorId && answer.authorId != user.id) publishActivity(answer, ForumActivity.ANSWER_ACCEPTED)
         }
         return thread.toQuestionThread(user.id)
     }

@@ -22,7 +22,9 @@ What all modules use: security, errors, settings, events, files and helpers for 
 3. set for the whole installation,
 4. the default in the code.
 
-A switch with `globalOffWins` that is off for the installation is off in every course.
+A switch with `globalOffWins` that is off for the installation is off in every course. With `courseValueBySuperUserOnly` a course can
+have its own value, but only a `super-user` can give it one; lecturers see it. For limits, `SettingsService.isReached` knows that 0 means
+no limit.
 
 A replica may use a value for up to 10 seconds after another one has changed it. Add settings as described in
 [A setting](../adding-a-feature.md#a-setting). All of them are in the [reference](../../reference/settings.md).

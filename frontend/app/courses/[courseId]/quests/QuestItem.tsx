@@ -24,8 +24,11 @@ export default function QuestList({
   streak: number;
 }) {
   // coins cannot be switched off for a single course
-  const { quests, items: hasCoins } = useFeatures();
+  const { quests, items } = useFeatures();
   if (!quests || questsProp.length === 0) return null;
+  // those who teach the course get nothing for its quests
+  const hasCoins =
+    items && questsProp.some(({ rewardPoints }) => rewardPoints > 0);
 
   return (
     <section aria-labelledby="quests-title">

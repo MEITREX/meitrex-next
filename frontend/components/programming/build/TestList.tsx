@@ -8,6 +8,7 @@ import {
   ExpandMore,
   ForumOutlined,
   HelpOutlineOutlined,
+  ScheduleOutlined,
 } from "@mui/icons-material";
 import { Button } from "@mui/material";
 import type { ReactNode } from "react";
@@ -31,18 +32,24 @@ const PROBLEMS: Partial<Record<TestOutcome, { label: string; text?: string }>> =
     },
   };
 
-/** Tests that did not pass with their messages, then the passed ones. */
+/** Tests that did not pass with their messages, the passed ones, and those left out. */
 export function TestList({
   tests,
   forStaff,
+  isReleased,
   onAskTutor,
 }: {
   tests: readonly Test[];
   forStaff: boolean;
+  /** Then hidden tests that did not run never will. */
+  isReleased: boolean;
   onAskTutor?: (test: string) => void;
 }) {
   const passed = tests.filter((test) => test.outcome === "PASSED");
-  const others = tests.filter((test) => test.outcome !== "PASSED");
+  const heldBack = tests.filter((test) => test.outcome === "HELD_BACK");
+  const others = tests.filter(
+    (test) => test.outcome !== "PASSED" && test.outcome !== "HELD_BACK",
+  );
 
   if (tests.length === 0) {
     return (
@@ -74,16 +81,44 @@ export function TestList({
             </>
           }
         >
-          <ul className="flex flex-col gap-1 font-mono text-sm">
-            {passed.map((test) => (
-              <li key={test.testCase.testId} className="wrap-anywhere">
-                {test.testCase.name}
-              </li>
-            ))}
-          </ul>
+          <Names tests={passed} />
+        </Foldable>
+      )}
+      {heldBack.length > 0 && (
+        <Foldable
+          summary={
+            <>
+              <span className="inline-flex items-center gap-1 text-sm font-medium text-info">
+                <ScheduleOutlined fontSize="small" />{" "}
+                {isReleased
+                  ? "Left out"
+                  : "Will run when the results are released"}
+              </span>
+              <span className="grow">{plural(heldBack.length, "test")}</span>
+            </>
+          }
+        >
+          <p className="text-sm">
+            {isReleased
+              ? "These hidden tests did not run for this hand-in, so they neither passed nor failed."
+              : "Hidden tests run only for the hand-in that counts. Until then they neither passed nor failed."}
+          </p>
+          <Names tests={heldBack} />
         </Foldable>
       )}
     </div>
+  );
+}
+
+function Names({ tests }: { tests: Test[] }) {
+  return (
+    <ul className="flex flex-col gap-1 font-mono text-sm">
+      {tests.map((test) => (
+        <li key={test.testCase.testId} className="wrap-anywhere">
+          {test.testCase.name}
+        </li>
+      ))}
+    </ul>
   );
 }
 

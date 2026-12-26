@@ -18,25 +18,26 @@ import java.util.zip.DataFormatException
 import java.util.zip.Inflater
 
 private const val MIB = 1024L * 1024
+/** These protect the process from a pack that is made to break it. Honest pushes stay far below. What a push may need otherwise is in `ProgrammingProperties.Git`. */
 private const val MAX_OBJECTS = 200_000L
 private const val MAX_DIRECTORY = 2 * MIB
 private const val MAX_UNPACKED = 2048 * MIB
-private const val MAX_MEMORY = 200 * MIB
 private const val MEMORY_PER_OBJECT = 200L
 private const val MAX_FETCH_REQUEST = 4 * MIB
 private const val WAIT_SECONDS = 60L
+private val PACK_MAGIC = "PACK".toByteArray(Charsets.US_ASCII)
 
 /** Memory that all pushes together may use. An object that does not fit would end the process for everybody. */
 private val sharedMemory = Semaphore((Runtime.getRuntime().maxMemory() / 4 / 1024).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), true)
 
 /** What JGit needs in memory for one push. */
-private class PushMemory {
+private class PushMemory(private val limit: Long) {
     private var bytes = 0L
     private var permits = 0
 
     fun take(more: Long) {
         bytes += more
-        if (bytes > MAX_MEMORY) throw IOException("The push is too large. Push fewer commits at a time, without large generated files.")
+        if (bytes > limit) throw IOException("The push is too large. Push fewer commits at a time, without large generated files.")
         val missing = (bytes / 1024).toInt() - permits
         if (missing <= 0) return
         if (!sharedMemory.tryAcquire(missing, WAIT_SECONDS, TimeUnit.SECONDS)) throw IOException("Too many large pushes are running. Try again in a minute.")
@@ -47,8 +48,8 @@ private class PushMemory {
 }
 
 /** JGit believes what a pack says about itself and keeps much of it in memory. This refuses such packs before that happens. */
-class GuardedReceivePack(repository: Repository) : ReceivePack(repository) {
-    private val memory = PushMemory()
+class GuardedReceivePack(repository: Repository, memoryMb: Int) : ReceivePack(repository) {
+    private val memory = PushMemory(memoryMb * MIB)
 
     init {
         // the nightly garbage collection does it with less memory
@@ -137,11 +138,26 @@ private class PackGuard(input: InputStream, private val memory: PushMemory) : Fi
     override fun markSupported() = false
     override fun skip(n: Long): Long = readNBytes(minOf(n, 8192L).toInt()).size.toLong()
 
-    /** Every line starts with its length in four hexadecimal digits; 0000 ends the list, and the pack follows. */
+    /**
+     * A push is pkt-lines (the commands, then optionally the push options), each flush packet `0000` ending a section,
+     * and then the pack. The pack always begins with the literal magic `PACK`, which is never a valid pkt-line length
+     * (`P` and `K` are not hexadecimal), so JGit's `PackParser` starts exactly there. Keying on the magic — not on the
+     * first flush — means an extra section such as negotiated push options cannot push the pack past this guard.
+     */
     private fun nextLine() {
         val header = `in`.readNBytes(4)
+        if (header.size < 4) {
+            line = header
+            linePosition = 0
+            return
+        }
+        if (header.contentEquals(PACK_MAGIC)) {
+            pack = PackScan(memory).also { it.accept(header, 0, 4) }
+            line = header
+            linePosition = 0
+            return
+        }
         val length = String(header, Charsets.ISO_8859_1).toIntOrNull(16) ?: 0
-        if (length == 0) pack = PackScan(memory)
         line = header + `in`.readNBytes((length - 4).coerceAtLeast(0))
         linePosition = 0
     }

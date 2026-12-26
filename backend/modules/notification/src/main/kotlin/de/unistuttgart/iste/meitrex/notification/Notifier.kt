@@ -1,14 +1,15 @@
 package de.unistuttgart.iste.meitrex.notification
 
 import de.unistuttgart.iste.meitrex.contracts.course.CourseApi
+import de.unistuttgart.iste.meitrex.contracts.event.ContentChangeEvent
 import de.unistuttgart.iste.meitrex.contracts.event.CourseChangeEvent
 import de.unistuttgart.iste.meitrex.contracts.event.CrudOperation
 import de.unistuttgart.iste.meitrex.contracts.event.NotificationEvent
+import de.unistuttgart.iste.meitrex.contracts.event.NotificationsWithdrawnEvent
 import de.unistuttgart.iste.meitrex.contracts.event.ServerSource
 import de.unistuttgart.iste.meitrex.contracts.event.UserDataDeletionEvent
 import de.unistuttgart.iste.meitrex.contracts.user.UserApi
 import de.unistuttgart.iste.meitrex.generated.dto.Course
-import de.unistuttgart.iste.meitrex.generated.dto.NotificationData
 import de.unistuttgart.iste.meitrex.generated.dto.UserRoleInCourse
 import de.unistuttgart.iste.meitrex.platform.settings.SettingsService
 import jakarta.persistence.EntityNotFoundException
@@ -21,6 +22,12 @@ import java.util.UUID
 
 private val GAMIFICATION_SOURCES = setOf(ServerSource.GAMIFICATION, ServerSource.REWARD, ServerSource.SKILL)
 
+/** Those named may have left since, and the link would lead nowhere. */
+private val PERSONAL_SOURCES = setOf(ServerSource.MENTION, ServerSource.REPLY, ServerSource.GRADE)
+
+/** Events that failed are repeated for about a day. */
+private const val DAYS_OF_REPETITION = 3L
+
 /** Turns events into stored notifications for the users who want them. */
 @Component
 class Notifier(
@@ -31,7 +38,6 @@ class Notifier(
 ) {
     @ApplicationModuleListener
     fun on(event: NotificationEvent) {
-        if (event.serverSource !in settings.get(SOURCES, event.courseId)) return
         val course = event.courseId?.let {
             try {
                 courses.courseById(it)
@@ -39,20 +45,36 @@ class Notifier(
                 return // deleted in the meantime, so the link leads nowhere
             }
         }
-        val candidates = event.userIds.ifEmpty { course?.let(::membersToTell).orEmpty() }
-        val recipients = candidates.distinct().filterWanting(event.serverSource)
+        notify(event, course)
+    }
+
+    private fun notify(event: NotificationEvent, course: Course?) {
+        val candidates = when {
+            event.userIds.isEmpty() -> course?.let(::membersToTell).orEmpty()
+            course != null && event.serverSource in PERSONAL_SOURCES -> event.userIds intersect membersToTell(course).toSet()
+            else -> event.userIds
+        }.distinct()
+        val recipients = if (event.serverSource in settings.get(SOURCES, event.courseId)) candidates.filterWanting(event.serverSource) else emptyList()
+        event.otherwise?.let { other ->
+            val others = other.userIds intersect (candidates - recipients.toSet()).toSet()
+            if (others.isNotEmpty()) notify(other.copy(userIds = others.toList()), course)
+        }
         if (recipients.isEmpty()) return
 
-        val title = event.title.ifBlank { "Notification" }
-        val notification = NotificationData(
-            id = event.eventId,
-            title = if (course == null) title else "[${course.title}] $title",
-            description = event.message,
-            href = event.link?.takeIf(::isWithinMeitrex) ?: "/",
-            createdAt = event.timestamp,
-            read = false,
-        )
-        if (repository.insert(notification, event.courseId, recipients)) repository.signal(notification.id)
+        val title = event.title.ifBlank { "Notification" }.inCourse(course)
+        val stored = repository.insert(event.copy(mergedTitle = event.mergedTitle?.inCourse(course)), title, event.link?.takeIf(::isWithinMeitrex) ?: "/", recipients)
+        if (stored) repository.signal(event.eventId)
+    }
+
+    private fun String.inCourse(course: Course?) = if (course == null) this else "[${course.title}] $this"
+
+    @ApplicationModuleListener
+    fun on(event: NotificationsWithdrawnEvent) = repository.withdraw(event.objectIds, event.userIds, event.timestamp)
+
+    /** Nobody can open it any more. */
+    @ApplicationModuleListener
+    fun on(event: ContentChangeEvent) {
+        if (event.operation == CrudOperation.DELETE) repository.withdraw(event.contentIds, null, OffsetDateTime.now())
     }
 
     /** People trust these links. Browsers read two slashes, or a backslash instead, as the address of another site. */
@@ -80,7 +102,9 @@ class Notifier(
     @Scheduled(cron = "0 30 3 * * *")
     @Transactional
     fun deleteOld() {
-        repository.deleteOlderThan(OffsetDateTime.now().minusDays(settings.get(RETENTION_DAYS).toLong()))
+        val now = OffsetDateTime.now()
+        repository.deleteOlderThan(now.minusDays(settings.get(RETENTION_DAYS).toLong()))
+        repository.forgetWithdrawalsBefore(now.minusDays(DAYS_OF_REPETITION))
     }
 
     /** Who has not decided is notified. */
@@ -89,8 +113,14 @@ class Notifier(
         val userSettings = users.settings(this)
         check(userSettings.size == size) { "Expected settings of $size users, got ${userSettings.size}" }
         return zip(userSettings).filter { (_, settings) ->
-            val choice = if (source in GAMIFICATION_SOURCES) settings.notification?.gamification else settings.notification?.lecture
-            choice != false
+            val choices = settings.notification
+            when (source) {
+                in GAMIFICATION_SOURCES -> choices?.gamification
+                ServerSource.MENTION -> choices?.mention
+                ServerSource.REPLY -> choices?.reply
+                ServerSource.GRADE -> choices?.grade
+                else -> choices?.lecture
+            } != false
         }.map { (user, _) -> user }
     }
 }

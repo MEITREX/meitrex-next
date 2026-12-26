@@ -46,6 +46,18 @@ val DEFAULT_LECTURE_NOTIFICATIONS = BooleanSetting(
     "user.default-notifications-lecture", "Lecture notifications until users choose themselves",
     "Whether users are notified about new contents of their courses until they choose themselves.", default = true,
 )
+val DEFAULT_MENTION_NOTIFICATIONS = BooleanSetting(
+    "user.default-notifications-mention", "Mention notifications until users choose themselves",
+    "Whether users are notified when somebody mentions them in a forum until they choose themselves.", default = true,
+)
+val DEFAULT_REPLY_NOTIFICATIONS = BooleanSetting(
+    "user.default-notifications-reply", "Answer notifications until users choose themselves",
+    "Whether users are notified about answers to their posts in a forum until they choose themselves.", default = true,
+)
+val DEFAULT_GRADE_NOTIFICATIONS = BooleanSetting(
+    "user.default-notifications-grade", "Grade notifications until users choose themselves",
+    "Whether users are notified about new and changed grades until they choose themselves.", default = true,
+)
 
 val SELF_DELETION = BooleanSetting(
     "user.self-deletion", "Users may delete their account",
@@ -76,6 +88,7 @@ class UserConfiguration {
     @Bean
     fun userModuleSettings() = SettingsContribution(
         DEFAULT_GAMIFICATION, DEFAULT_GAMIFICATION_NOTIFICATIONS, DEFAULT_LECTURE_NOTIFICATIONS,
+        DEFAULT_MENTION_NOTIFICATIONS, DEFAULT_REPLY_NOTIFICATIONS, DEFAULT_GRADE_NOTIFICATIONS,
         SELF_DELETION, MISSING_ACCOUNTS_ENABLED, MISSING_ACCOUNTS_KEEP_DAYS, MISSING_ACCOUNTS_LIMIT,
     )
 }

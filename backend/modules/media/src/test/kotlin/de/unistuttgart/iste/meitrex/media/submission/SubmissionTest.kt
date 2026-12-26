@@ -7,7 +7,10 @@ import de.unistuttgart.iste.meitrex.contracts.event.CourseChangeEvent
 import de.unistuttgart.iste.meitrex.contracts.event.CrudOperation
 import de.unistuttgart.iste.meitrex.contracts.event.ItemChangeEvent
 import de.unistuttgart.iste.meitrex.contracts.event.NotificationEvent
+import de.unistuttgart.iste.meitrex.contracts.event.NotificationsWithdrawnEvent
+import de.unistuttgart.iste.meitrex.contracts.event.ServerSource
 import de.unistuttgart.iste.meitrex.contracts.event.SubmissionCompletedEvent
+import de.unistuttgart.iste.meitrex.generated.dto.Content
 import de.unistuttgart.iste.meitrex.generated.dto.Item
 import de.unistuttgart.iste.meitrex.generated.dto.ItemInput
 import de.unistuttgart.iste.meitrex.generated.dto.SubmissionAssessment
@@ -23,12 +26,19 @@ import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.within
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.transaction.support.TransactionTemplate
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.temporal.ChronoUnit
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CountDownLatch
 
-class SubmissionTest(@Autowired val publisher: DomainEvents, @Autowired val uploads: Uploads) : MediaTest() {
+class SubmissionTest(
+    @Autowired val publisher: DomainEvents,
+    @Autowired val uploads: Uploads,
+    @Autowired val transaction: TransactionTemplate,
+) : MediaTest() {
     private val course = UUID.randomUUID()
     private val lecturer = userInCourse(course, UserRoleInCourse.ADMINISTRATOR)
     private val tutor = userInCourse(course, UserRoleInCourse.TUTOR)
@@ -218,6 +228,66 @@ class SubmissionTest(@Autowired val publisher: DomainEvents, @Autowired val uplo
     }
 
     @Test
+    fun `no file slips in while the grade is being published`() {
+        val exercise = createExercise()
+        val task = createTask(exercise)
+        fun confirmWhile(gradeOf: (UUID) -> Unit): String {
+            val solution = createSolution(exercise)
+            val file = student.run(addFile(exercise, solution))
+            storage.upload(file.text("createSolutionFile.uploadUrl"))
+            storage.afterCopy = { gradeOf(solution) }
+            return student.errorOf(confirm(file.id("createSolutionFile.id"))).also {
+                assertThat(student.run(forStudent(exercise)).ids("submissionExerciseByUser.solutions[*].files[*].id")).isEmpty()
+                assertThat(stored()).isEmpty()
+            }
+        }
+        // the file has been checked, then comes the grade, and only then the file is taken over
+        assertThat(confirmWhile { tutor.run(grade(it, "passed", task to 1)).text("updateResult.status") }).isEqualTo("ALREADY_GRADED")
+
+        // the same with a grade that is written, but not committed yet
+        var grading: CompletableFuture<Void>? = null
+        assertThat(
+            confirmWhile { solution ->
+                val written = CountDownLatch(1)
+                grading = CompletableFuture.runAsync {
+                    transaction.executeWithoutResult {
+                        jdbc.queryForList("select 1 from media.submission_solution where id = ? for update", solution)
+                        jdbc.update("update media.submission_solution set status = 'passed' where id = ?", solution)
+                        written.countDown()
+                        Thread.sleep(500)
+                    }
+                }
+                written.await()
+            },
+        ).isEqualTo("ALREADY_GRADED")
+        grading!!.get()
+    }
+
+    @Test
+    fun `a grade is only for the files the tutor has seen`() {
+        val exercise = createExercise()
+        val task = createTask(exercise)
+        val solution = createSolution(exercise)
+        fun handIn(): UUID {
+            val created = student.run(addFile(exercise, solution))
+            storage.upload(created.text("createSolutionFile.uploadUrl"))
+            return created.id("createSolutionFile.id").also { student.run(confirm(it)).text("confirmSubmissionFileUpload.uploaded") }
+        }
+        fun gradeHavingSeen(vararg files: UUID, status: String = "passed") =
+            grade(solution, status, task to 1).replace("results: [", "fileIds: [${files.joinToString { "\"$it\"" }}], results: [")
+        val seen = handIn()
+        student.run(addFile(exercise, solution)).id("createSolutionFile.id") // never arrives, so nobody has to know of it
+        val added = handIn()
+        assertThat(tutor.errorOf(gradeHavingSeen(seen))).isEqualTo("FILES_CHANGED")
+        student.run(delete(solution, seen)).id("deleteSolutionFile.id")
+        assertThat(tutor.errorOf(gradeHavingSeen(seen))).isEqualTo("FILES_CHANGED")
+        assertThat(events.of<ContentProgressedEvent>()).isEmpty()
+        // a draft can be saved, and a published grade changed or taken back: the files are what they were
+        tutor.run(gradeHavingSeen(seen, status = "pending")).text("updateResult.status")
+        tutor.run(gradeHavingSeen(added)).text("updateResult.status")
+    }
+
+    @Test
     fun `one student cannot fill the store`() {
         change(MediaSettings.SUBMISSION_MAX_SIZE, 2)
         change(MediaSettings.SUBMISSION_TOTAL_SIZE, 3)
@@ -237,6 +307,12 @@ class SubmissionTest(@Autowired val publisher: DomainEvents, @Autowired val uplo
         assertThat(student.errorOf(addFile(exercise, solution))).isEqualTo("LIMIT_REACHED")
         repeat(8) { createSolution(exercise) }
         assertThat(student.errorOf(solve(exercise))).isEqualTo("LIMIT_REACHED")
+        // the course decides otherwise
+        settings.set(MediaSettings.SUBMISSION_MAX_FILES.key, 21, course)
+        settings.set(MediaSettings.SUBMISSION_MAX_HAND_INS.key, 11, course)
+        student.run(addFile(exercise, solution)).id("createSolutionFile.id")
+        createSolution(exercise)
+        assertThat(student.errorOf(addFile(exercise, solution))).isEqualTo("LIMIT_REACHED")
     }
 
     @Test
@@ -244,6 +320,9 @@ class SubmissionTest(@Autowired val publisher: DomainEvents, @Autowired val uplo
         val exercise = createExercise()
         val solution = createSolution(exercise)
         repeat(60) { student.run(delete(solution, student.run(addFile(exercise, solution)).id("createSolutionFile.id"))).id("deleteSolutionFile.id") }
+        assertThat(student.errorOf(addFile(exercise, solution))).isEqualTo("LIMIT_REACHED")
+        change(MediaSettings.SUBMISSION_UPLOADS, 61)
+        student.run(addFile(exercise, solution)).id("createSolutionFile.id")
         assertThat(student.errorOf(addFile(exercise, solution))).isEqualTo("LIMIT_REACHED")
         jdbc.update("update media.pending_upload set started_at = started_at - interval '1 hour'")
         student.run(addFile(exercise, solution)).id("createSolutionFile.id")
@@ -363,6 +442,15 @@ class SubmissionTest(@Autowired val publisher: DomainEvents, @Autowired val uplo
     }
 
     @Test
+    fun `characters that nobody sees are taken out of file names`() {
+        val exercise = createExercise()
+        val solution = createSolution(exercise)
+        student.run(addFile(exercise, solution, """ my\u0000 \u202Efdp.\r\n\u2066pdf """))
+        assertThat(student.run(forStudent(exercise)).texts("submissionExerciseByUser.solutions[0].files[*].name")).containsExactly("my fdp.pdf")
+        assertThat(student.errorOf(addFile(exercise, solution, """\u202E\u0000"""))).isEqualTo("InvalidInputException")
+    }
+
+    @Test
     fun `files of the exercise are for everybody in the course and from administrators`() {
         val exercise = createExercise()
         val mutation = """mutation { createExerciseFile(name: "sheet.zip", assessmentId: "$exercise", fileSize: 10) { id uploadUrl } }"""
@@ -425,5 +513,78 @@ class SubmissionTest(@Autowired val publisher: DomainEvents, @Autowired val uplo
         allEventsHandled()
         assertThat(stored()).isEmpty()
         assertThat(count("submission_exercise") + count("submission_solution") + count("submission_file") + count("submission_score")).isZero()
+    }
+
+    // --- what students hear ---
+
+    private fun grades() = events.of<NotificationEvent>().filter { it.serverSource == ServerSource.GRADE }.toList()
+
+    private fun named(exercise: UUID) = exercise.also {
+        every { contents.contentsByIds(listOf(exercise)) } returns listOf(mockk<Content> { every { metadata.name } returns "Heaps" })
+    }
+
+    @Test
+    fun `students hear of a grade and of a change, never of a draft`() {
+        val exercise = named(createExercise())
+        val task = createTask(exercise)
+        val solution = createSolution(exercise)
+        fun publish(status: String, score: Int) = tutor.run(grade(solution, status, task to score)).text("updateResult.status")
+        publish("pending", 3)
+        assertThat(grades()).isEmpty()
+        repeat(2) { publish("passed", 4) }
+        with(grades().single()) {
+            assertThat(title).isEqualTo("Graded: Heaps")
+            assertThat(link).isEqualTo("/courses/$course/submissions/$exercise")
+            assertThat(message).isEmpty()
+            assertThat(listOf(courseId, objectId)).containsExactly(course, exercise)
+        }
+        publish("passed", 5)
+        publish("failed", 5)
+        assertThat(grades().map { it.title }).containsExactly("Graded: Heaps", "Points changed: Heaps", "Points changed: Heaps")
+        assertThat(grades().map { it.userIds }).containsOnly(listOf(student.id))
+
+        assertThat(events.of<NotificationsWithdrawnEvent>()).isEmpty()
+        repeat(2) { publish("pending", 5) }
+        assertThat(events.of<NotificationsWithdrawnEvent>().map { it.objectIds to it.userIds }).containsExactly(listOf(exercise) to listOf(student.id))
+        publish("passed", 5)
+        assertThat(grades().last().title).isEqualTo("Graded: Heaps")
+        assertThat(grades()).hasSize(4)
+    }
+
+    @Test
+    fun `only the hand-in that students see on the page counts`() {
+        val exercise = named(createExercise())
+        val task = createTask(exercise)
+        val (old, new) = List(2) { createSolution(exercise) }
+        tutor.run(grade(old, "passed", task to 9)).text("updateResult.status")
+        tutor.run(grade(old, "pending")).text("updateResult.status")
+        assertThat(grades()).isEmpty()
+        assertThat(events.of<NotificationsWithdrawnEvent>()).isEmpty()
+        tutor.run(grade(new, "passed", task to 9)).text("updateResult.status")
+        assertThat(grades()).hasSize(1)
+    }
+
+    @Test
+    fun `whoever had points for a removed task hears of it`() {
+        val exercise = named(createExercise())
+        val (removed, kept) = createTask(exercise, 1) to createTask(exercise, 2)
+        for ((user, points) in listOf(student to 3, classmate to 0)) {
+            lecturer.run(grade(createSolution(exercise, user), "passed", removed to points, kept to 1)).text("updateResult.status")
+        }
+        lecturer.run("""mutation { mutateSubmission(assessmentId: "$exercise") { removeTask(itemId: "$removed") { tasks { itemId } } } }""")
+            .ids("mutateSubmission.removeTask.tasks[*].itemId")
+        assertThat(grades().drop(2).map { it.title to it.userIds }).containsExactly("Points changed: Heaps" to listOf(student.id))
+    }
+
+    @Test
+    fun `a grade can be read with its tasks, even if the content was locked again`() {
+        val exercise = named(createExercise())
+        val task = createTask(exercise)
+        val solution = createSolution(exercise)
+        locked += exercise
+        assertThat(student.run(forStudent(exercise)).ids("submissionExerciseByUser.tasks[*].itemId")).isEmpty()
+        tutor.run(grade(solution, "passed", task to 9)).text("updateResult.status")
+        assertThat(student.run(forStudent(exercise)).ids("submissionExerciseByUser.tasks[*].itemId")).containsExactly(task)
+        assertThat(classmate.run(forStudent(exercise)).ids("submissionExerciseByUser.tasks[*].itemId")).isEmpty()
     }
 }

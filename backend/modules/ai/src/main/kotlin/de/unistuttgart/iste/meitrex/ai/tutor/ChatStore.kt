@@ -104,7 +104,7 @@ class ChatStore(private val jdbc: JdbcClient, private val json: JsonMapper) {
 
     fun saveSteps(turnId: UUID, steps: List<StepRecord>) {
         jdbc.sql("update ai.chat_turn set steps = :steps::jsonb, heartbeat_at = now() where id = :id")
-            .param("steps", json.writeValueAsString(steps).replace("\\u0000", "")).param("id", turnId).update()
+            .param("steps", json.writeValueAsString(steps)).param("id", turnId).update()
     }
 
     /** False if the turn is gone or has ended already, because the process seemed to have died. */
