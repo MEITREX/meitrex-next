@@ -48,9 +48,10 @@ jobs:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
       # CodeQL sees Kotlin only while it is compiled, so without the cache
+      # Its extractor runs inside the Kotlin daemon, which needs more memory than for compiling alone
       - if: matrix.language == 'java-kotlin'
         working-directory: backend
-        run: ./gradlew classes --no-daemon --no-build-cache --rerun-tasks
+        run: ./gradlew classes --no-daemon --no-build-cache --rerun-tasks -Pkotlin.daemon.jvmargs=-Xmx6g
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: /language:${{ matrix.language }}

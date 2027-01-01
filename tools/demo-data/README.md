@@ -11,12 +11,12 @@ Fills a running MEITREX through its public GraphQL API with three courses, so th
 They belong to the user `lecturer` of the demo realm (`deploy/compose/realm`); `tutor`, `student1` and `student2` take part.
 `student1` has also taken the survey on player types, and bought and equipped an item. The content is in `courses.mjs`.
 
-`./dev` loads them by itself. For the finished containers:
+`./demo` starts the finished containers and loads them, and `./dev` does so for development. `./demo` runs the script in a
+container (`container.mjs`). To run it directly on a system that is already up:
 
-    docker compose -f deploy/compose/compose.yaml up -d --build
     node tools/demo-data/seed.mjs
 
-It needs Node 22 or newer, and nothing else but Git for the programming exercise. That exercise is made only if programming
+This needs Node 22 or newer, and nothing else but Git for the programming exercise. That exercise is made only if programming
 exercises are switched on, and gets submissions only if a build agent runs, see "Optional parts" in
 [`docs/operations/compose.md`](../../docs/operations/compose.md). The first build may take minutes, because the image is downloaded.
 

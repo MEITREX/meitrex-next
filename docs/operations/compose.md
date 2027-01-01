@@ -10,9 +10,11 @@ You need Docker with a recent Compose (2.24 or newer) and about 6 GiB of free me
 ## Start
 
 ```bash
-docker compose -f deploy/compose/compose.yaml up -d --build
-node tools/demo-data/seed.mjs      # three example courses, optional
+./demo
 ```
+
+builds and starts everything and loads three example courses. Without the courses:
+`docker compose -f deploy/compose/compose.yaml up -d --build`.
 
 Then open <http://localhost:3005>. The first build takes several minutes.
 
@@ -26,7 +28,7 @@ Then open <http://localhost:3005>. The first build takes several minutes.
 The password is `meitrex-demo` for all of them. The Keycloak console is at <http://localhost:9009>, user
 `admin`, password `admin`; the console of the file storage at <http://localhost:9001>, `meitrex` / `meitrex-storage`.
 
-`docker compose -f deploy/compose/compose.yaml down` stops everything; with `-v` it also deletes all data.
+`./demo stop` stops everything, `./demo reset` also deletes all data. `./demo seed` adds what is missing of the example courses.
 
 ## Optional parts
 
@@ -52,7 +54,7 @@ Other things in `.env`: ports, `TIME_ZONE` (when a day begins and ends for quest
 ## When something doesn't work
 
 - **A port is taken:** set another one in `.env`. Containers and addresses follow.
-- **Changes to the realm don't appear:** it is imported once. Change it in the console, or start afresh with `down -v`.
+- **Changes to the realm don't appear:** it is imported once. Change it in the console, or start afresh with `./demo reset`.
 - **Uploads have no preview and docproc logs `landlock_missing`:** the kernel lacks a protection against malicious files.
   Update Docker or the system; for a trial, set `DOCPROC_REQUIRE_LANDLOCK=false` in `.env`.
 - **Several copies side by side:** `docker compose -p <name>` with other ports.

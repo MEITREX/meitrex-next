@@ -1,0 +1,45 @@
+#!/bin/sh
+# MEITREX with example courses and users, for trying it out. Needs only Docker. Guide: docs/operations/compose.md
+set -eu
+cd "$(dirname "$0")"
+
+usage() {
+  cat <<'TEXT'
+Usage: ./demo [command]
+
+  up       build and start everything, load the demo data, and print address and users (default)
+  seed     add what is missing of the demo data
+  stop     stop everything; the data stays
+  reset    stop everything and delete all data of the demo
+TEXT
+}
+
+compose() { docker compose -f deploy/compose/compose.yaml "$@"; }
+seed() { compose run --rm --build --no-deps demo-data; }
+
+command=${1:-up}
+case "$command" in
+  up | seed | stop | reset) ;;
+  help | -h | --help) usage; exit ;;
+  *) usage >&2; exit 2 ;;
+esac
+
+if ! docker compose version >/dev/null 2>&1; then
+  echo "Docker with Compose is missing: https://docs.docker.com/get-started/get-docker/" >&2
+  exit 1
+fi
+if ! docker info >/dev/null 2>&1; then
+  echo "Docker does not answer. Is it running, and may you use it?" >&2
+  exit 1
+fi
+
+case "$command" in
+  up)
+    echo "Building and starting MEITREX. The first time takes several minutes."
+    compose up --detach --build
+    seed
+    ;;
+  seed) seed ;;
+  stop) compose --profile '*' down ;;
+  reset) compose --profile '*' down --volumes ;;
+esac

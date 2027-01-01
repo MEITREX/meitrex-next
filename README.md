@@ -3,6 +3,29 @@
 MEITREX is a learning platform for university courses. Lecturers put chapters, slides, videos and exercises online; students
 work through them at their own pace, see their skills grow and can ask a tutor that knows the course material.
 
+## Try it
+
+With [Docker](https://docs.docker.com/get-started/get-docker/) running, one command builds and starts everything and fills it
+with three example courses, users and student work:
+
+```bash
+./demo
+```
+
+The first time takes several minutes. Then open <http://localhost:3005> and sign in; the password is always `meitrex-demo`:
+
+| User | To see |
+|---|---|
+| `lecturer` | How courses are made, graded and evaluated |
+| `student1` | A course in progress, with points and learned skills |
+| `student2` | The same as a student who has only begun |
+| `tutor`, `admin` | Grading for a lecturer; administration of the platform |
+
+Change whatever you like: `./demo reset` deletes everything, and `./demo` starts afresh. `./demo stop` only stops it.
+On Windows, run it in WSL. AI tutor, programming exercises, other ports: [docs/operations/compose.md](docs/operations/compose.md)
+
+## What it can do
+
 - **Courses** with chapters, learning paths, prerequisites and suggestions for what to do next
 - **Material**: slides, documents and videos, with search down to the page or minute
 - **Exercises**: quizzes, flashcards with spaced repetition, assignments, UML diagrams
@@ -13,16 +36,6 @@ work through them at their own pace, see their skills grow and can ask a tutor t
 - **Gamification**: points, streaks, quests, leaderboards, each of which can be switched off
 
 Documentation for students, lecturers, administrators and developers: <https://meitrex.github.io/meitrex/>
-
-## Try it
-
-```bash
-docker compose -f deploy/compose/compose.yaml up -d --build
-node tools/demo-data/seed.mjs
-```
-
-Open <http://localhost:3005> and sign in as `lecturer` or `student1` with the password `meitrex-demo`.
-More about this: [docs/operations/compose.md](docs/operations/compose.md)
 
 ## Install it
 

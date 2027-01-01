@@ -1,5 +1,6 @@
 # The whole platform on one machine, for trying it out and for demonstrations:
-#   docker compose -f deploy/compose/compose.yaml up -d --build
+#   ./demo                                                          with example courses
+#   docker compose -f deploy/compose/compose.yaml up -d --build     without
 # Passwords are public, so every port is bound to localhost. For real use, take the Helm chart.
 # Guide, demo users and optional parts (AI, programming exercises): docs/operations/compose.md
 name: meitrex
@@ -143,6 +144,22 @@ services:
     security_opt: ["no-new-privileges:true"]
     depends_on: [core]
     restart: unless-stopped
+
+  # Example courses; ./demo in the repository root runs it once after the start
+  demo-data:
+    profiles: [demo]
+    image: meitrex/demo-data:local
+    build: {context: ../../tools/demo-data}
+    environment:
+      TZ: ${TIME_ZONE:-Europe/Berlin}
+      FRONTEND_PORT: ${FRONTEND_PORT:-3005}
+      CORE_PORT: ${CORE_PORT:-8080}
+      KEYCLOAK_PORT: ${KEYCLOAK_PORT:-9009}
+      STORAGE_PORT: ${STORAGE_PORT:-9000}
+      MEITREX_GRAPHQL_URL: http://localhost:${CORE_PORT:-8080}/graphql
+      MEITREX_OIDC_AUTHORITY: http://localhost:${KEYCLOAK_PORT:-9009}/realms/meitrex
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
 
 volumes:
   repositories:

@@ -212,7 +212,9 @@ class DockerBuildTest {
         Files.writeString(context.resolve("Dockerfile"), "FROM ${DockerImages.SHELL}\nRUN mkdir -p /cache /workspace/deep && chmod 1777 /cache\nVOLUME /cache /workspace/deep\n")
         val volumes = DockerImages.output("docker", "volume", "ls", "-q").lines().toSet()
         try {
-            assertThat(DockerImages.output("docker", "build", "-t", tag, context.toString())).contains("tagged")
+            // what a successful build prints depends on the builder
+            val build = DockerImages.output("docker", "build", "-t", tag, context.toString())
+            assertThat(DockerImages.output("docker", "image", "inspect", "-f", "{{.Id}}", tag)).describedAs(build).startsWith("sha256:")
             val job = job("generic", 30, 64).copy(image = tag)
             val input = Files.createTempFile("empty", ".tar").also { file -> TarArchiveOutputStream(Files.newOutputStream(file)).use { it.finish() } }
             executor.open(job, input).use { sandbox ->
