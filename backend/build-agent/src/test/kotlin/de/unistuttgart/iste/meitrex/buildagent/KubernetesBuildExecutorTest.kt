@@ -3,6 +3,10 @@ package de.unistuttgart.iste.meitrex.buildagent
 import de.unistuttgart.iste.meitrex.contracts.programming.BuildProtocol
 import io.fabric8.kubernetes.api.model.PodBuilder
 import io.fabric8.kubernetes.client.KubernetesClient
+import io.fabric8.kubernetes.client.KubernetesClientBuilder
+import io.fabric8.kubernetes.client.http.BasicBuilder
+import io.fabric8.kubernetes.client.http.HttpRequest
+import io.fabric8.kubernetes.client.http.Interceptor
 import io.fabric8.kubernetes.client.server.mock.EnableKubernetesMockClient
 import org.assertj.core.api.AbstractThrowableAssert
 import org.assertj.core.api.Assertions.assertThat
@@ -15,10 +19,11 @@ import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
+import java.util.function.Consumer
 import kotlin.io.path.writeText
 
 /** Against a mock of the API server: it stores objects but runs no pods, so exec and real isolation are not covered. */
-@EnableKubernetesMockClient(crud = true)
+@EnableKubernetesMockClient(crud = true, kubernetesClientBuilderCustomizer = OneRequestPerConnection::class)
 class KubernetesBuildExecutorTest {
     lateinit var client: KubernetesClient
 
@@ -140,5 +145,19 @@ class KubernetesBuildExecutorTest {
         assertThat(probe()).describedAs("nothing answers").isZero()
         command("nc", "[ \"\$3\" = 10.0.0.2 ]")
         assertThat(probe()).describedAs("the second one answers").isEqualTo(42)
+    }
+}
+
+/** On a busy machine, the mock sometimes never gets a request on a connection that was used before, and the client waits until it times out. */
+class OneRequestPerConnection : Consumer<KubernetesClientBuilder> {
+    private val close = object : Interceptor {
+        override fun before(headers: BasicBuilder, request: HttpRequest, tags: Interceptor.RequestTags) {
+            // a watch is a WebSocket, which needs this header for itself
+            if ("watch=true" !in request.uri().query.orEmpty()) headers.setHeader("Connection", "close")
+        }
+    }
+
+    override fun accept(builder: KubernetesClientBuilder) {
+        builder.withHttpClientBuilderConsumer { it.addOrReplaceInterceptor("one-request-per-connection", close) }
     }
 }
