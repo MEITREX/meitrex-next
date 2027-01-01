@@ -35,7 +35,7 @@ On Windows, run it in WSL. AI tutor, programming exercises, other ports: [docs/o
   OpenAI-compatible API
 - **Gamification**: points, streaks, quests, leaderboards, each of which can be switched off
 
-Documentation for students, lecturers, administrators and developers: <https://meitrex.github.io/meitrex/>
+Documentation for students, lecturers, administrators and developers: <https://meitrex.github.io/meitrex-next/>
 
 ## Install it
 
@@ -51,7 +51,7 @@ networkPolicy:
 ```
 
 ```bash
-helm upgrade --install meitrex oci://ghcr.io/meitrex/meitrex/charts/meitrex --version <version> \
+helm upgrade --install meitrex oci://ghcr.io/meitrex/meitrex-next/charts/meitrex --version <version> \
   --namespace meitrex --create-namespace --values values.yaml
 ```
 

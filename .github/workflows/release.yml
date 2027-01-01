@@ -265,7 +265,7 @@ jobs:
           # exactly the images of this run, whatever happens to their tags later
           for image in core build-agent frontend docproc keycloak-theme; do cat "released/$image.yaml"; done > deploy/helm/meitrex/files/digests.yaml
           # a fork publishes a chart that uses the images of the fork
-          sed -i "s#^  registry: ghcr.io/meitrex/meitrex\$#  registry: $REGISTRY#" deploy/helm/meitrex/values.yaml
+          sed -i "s#^  registry: ghcr.io/meitrex/meitrex-next\$#  registry: $REGISTRY#" deploy/helm/meitrex/values.yaml
           grep -qxF "  registry: $REGISTRY" deploy/helm/meitrex/values.yaml
           sed -i "s#\[ghcr.io/meitrex/build-java, ghcr.io/meitrex/build-python\]#[$OWNER/build-java, $OWNER/build-python]#" deploy/helm/meitrex/values.yaml
           grep -qF "[$OWNER/build-java, $OWNER/build-python]" deploy/helm/meitrex/values.yaml

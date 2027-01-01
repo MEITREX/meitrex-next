@@ -6,7 +6,7 @@ import { reference } from "./reference/index.ts";
 import { repositoryLinks } from "./repositoryLinks.ts";
 import { sidebar } from "./sidebar.ts";
 
-const repository = "https://github.com/MEITREX/meitrex";
+const repository = "https://github.com/MEITREX/meitrex-next";
 // "/repository/" on GitHub Pages, "/" on a domain of its own
 const base = process.env.DOCS_BASE ?? "/";
 

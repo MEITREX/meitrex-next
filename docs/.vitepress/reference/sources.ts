@@ -14,7 +14,7 @@ export const find = (pattern: string) =>
 
 /** The start of a generated page: "Edit this page" would lead nowhere. */
 export function page(title: string, description: string, sources: string[]) {
-  const links = sources.map((path) => `[\`${path.endsWith(".kt") ? path.split("/").at(-1) : path}\`](https://github.com/MEITREX/meitrex/tree/main/${path})`);
+  const links = sources.map((path) => `[\`${path.endsWith(".kt") ? path.split("/").at(-1) : path}\`](https://github.com/MEITREX/meitrex-next/tree/main/${path})`);
   return `---
 title: ${title}
 description: ${JSON.stringify(description.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1"))}

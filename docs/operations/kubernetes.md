@@ -35,7 +35,7 @@ networkPolicy:
 ```
 
 ```bash
-helm upgrade --install meitrex oci://ghcr.io/meitrex/meitrex/charts/meitrex --version <version> \
+helm upgrade --install meitrex oci://ghcr.io/meitrex/meitrex-next/charts/meitrex --version <version> \
   --namespace meitrex --create-namespace --values values.yaml
 helm -n meitrex test meitrex
 ```
@@ -89,7 +89,7 @@ With a mail server or a directory in `keycloak.extraEgress`, give each rule its 
 EduIDE. Images are named by digest, and you can check where a release comes from:
 
 ```bash
-gh attestation verify oci://ghcr.io/meitrex/meitrex/charts/meitrex:<version> --repo MEITREX/meitrex
+gh attestation verify oci://ghcr.io/meitrex/meitrex-next/charts/meitrex:<version> --repo MEITREX/meitrex-next
 ```
 
 ## Switches
@@ -298,7 +298,7 @@ These three variants are rendered and validated in CI, but have not been run yet
 ## Upgrades
 
 ```bash
-helm upgrade meitrex oci://ghcr.io/meitrex/meitrex/charts/meitrex --version <version> -n meitrex --values values.yaml
+helm upgrade meitrex oci://ghcr.io/meitrex/meitrex-next/charts/meitrex --version <version> -n meitrex --values values.yaml
 ```
 
 Make a backup first. The core changes its database tables when it starts, and the only way back to an older version is

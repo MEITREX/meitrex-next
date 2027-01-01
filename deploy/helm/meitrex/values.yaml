@@ -21,7 +21,7 @@ timeZone: Europe/Berlin
 
 image:
   # Our own images are <registry>/<name>:<tag>. The default is the version of the chart, with the digests of its release.
-  registry: ghcr.io/meitrex/meitrex
+  registry: ghcr.io/meitrex/meitrex-next
   tag: ""
   pullPolicy: IfNotPresent
 imagePullSecrets: []        # [{name: regcred}]
